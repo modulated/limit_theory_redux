@@ -29,7 +29,6 @@ local HEADER_H = 20
 -- Default clearance above a single-row MenuBarPanel (22 from bottom, 20 high) + 12px gap
 local BOTTOM = 22 + 20 + 12
 local BOTTOM_GAP = 12
-local DOCKED_BOTTOM = 20
 
 local scrollBack = 0 -- lines scrolled up from the newest line (0 = pinned to bottom)
 local lastCount = 0
@@ -68,6 +67,13 @@ local function formatTime(seconds)
     return string.format("%02d:%02d", m, s)
 end
 
+--- When a message came, as the log shows it.
+---@param entry MessageLogEntry
+---@return string
+function MessageLogPanel.stamp(entry)
+    return formatTime(entry.at)
+end
+
 ---@param c ColorLike|nil
 ---@return Color
 local function resolveEntryColor(c)
@@ -89,6 +95,12 @@ local function resolveEntryColor(c)
     end
     ---@cast c -Vec3f, -Vec4f
     return c
+end
+
+---@param entry MessageLogEntry
+---@return Color
+function MessageLogPanel.color(entry)
+    return resolveEntryColor(entry.color)
 end
 
 --- Flatten `messageLog` into display lines: each message's names picked
@@ -155,14 +167,37 @@ function MessageLogPanel.top()
     return HudLanes.fromBottomWindowY(bottom + headerH + 4 + visible * lineH, s)
 end
 
+--- What the station's screen keeps: there the log is a bar along its foot
+--- (StationFrame/LogBar), open or not.
+---@return StationFrameState
+local function docked()
+    return require("UI.HmGui.Views.Gameplay.StationFrame.State").state
+end
+
+--- Whether the log is up: in flight the panel, docked the open bar.
+---@return boolean
+function MessageLogPanel.isOpen()
+    if Meridian and Meridian.docked then return docked().logOpen end
+    return MessageLogPanel.shown
+end
+
+---@param open boolean
+function MessageLogPanel.setOpen(open)
+    if Meridian and Meridian.docked then
+        docked().logOpen = open
+    else
+        MessageLogPanel.shown = open
+    end
+end
+
 function MessageLogPanel.toggle()
-    MessageLogPanel.shown = not MessageLogPanel.shown
+    MessageLogPanel.setOpen(not MessageLogPanel.isOpen())
 end
 
 function MessageLogPanel.render()
     if not MessageLogPanel.shown then return end
     local game = Meridian
-    if not (game and game.playerShip and game.isTravelGame and game:isTravelGame()) then
+    if not (game and game.playerShip and game.isTravelGame and game:isTravelGame()) or game.docked then
         return
     end
     if game.isHudVisible then
@@ -208,7 +243,7 @@ function MessageLogPanel.render()
 
     local clickedExpand, clickedBottom, clickedHide = false, false, false
 
-    local bottomPad = game.docked and DOCKED_BOTTOM or flightBottomOffset(s)
+    local bottomPad = flightBottomOffset(s)
 
     Gui:beginStackContainer()
     Gui:setScale(s)
@@ -217,16 +252,8 @@ function MessageLogPanel.render()
     Gui:setPaddingEx(32, 0, 0, bottomPad)
 
     Gui:beginVerticalContainer()
-    -- Docked, a box round it: wider by its padding, so the lines and the
-    -- controls (fixed at WIDTH) are not cut off at its right edge
-    Gui:setFixedWidth(game.docked and WIDTH + 24 or WIDTH)
+    Gui:setFixedWidth(WIDTH)
     Gui:setSpacing(4)
-    if game.docked then
-        Gui:setPadding(12, 10)
-        Gui:setBackgroundColor(E.alpha(C.panel, 0.94))
-        Gui:setBorderWidth(1)
-        Gui:setBorderColor(E.alpha(C.teal, 0.35))
-    end
     local over = Gui:isMouseOver(FocusType.Scroll)
 
     -- Mouse wheel scrolling while cursor is over the log
@@ -246,16 +273,10 @@ function MessageLogPanel.render()
     Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
     Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
     Gui:setSpacing(8)
-    local full = game.docked or over or scrollBack > 0 or MessageLogPanel.expanded
-    ---@param text string
-    ---@param textFont Font
-    ---@param color Color
-    local function write(text, textFont, color)
-        if game.docked then Gui:text(text, textFont, color) else E.over(text, textFont, color) end
-    end
+    local full = over or scrollBack > 0 or MessageLogPanel.expanded
     if full then
-        write("LOG", E.font(E.type.label, "medium"), over and C.sub or C.muted)
-        write(tostring(#log), E.mono(E.type.mono), C.muted)
+        E.over("LOG", E.font(E.type.label, "medium"), over and C.sub or C.muted)
+        E.over(tostring(#log), E.mono(E.type.mono), C.muted)
     end
     if scrollBack > 0 then E.label("scrolled", C.dim) end
     Gui:endContainer()
@@ -293,7 +314,7 @@ function MessageLogPanel.render()
     Gui:setFixedWidth(WIDTH - 10)
     Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Bottom)
     if total == 0 then
-        if full then write("No messages yet.", E.font(E.type.caption), C.dim) end
+        if full then E.over("No messages yet.", E.font(E.type.caption), C.dim) end
     else
         local lastIdx = total - scrollBack
         local firstIdx = math.max(1, lastIdx - visible + 1)
@@ -309,13 +330,13 @@ function MessageLogPanel.render()
             Gui:beginStackContainer()
             Gui:setFixedWidth(stampW)
             if row.stamp ~= "" then
-                write(row.stamp, E.mono(E.type.mono), C.dim)
+                E.over(row.stamp, E.mono(E.type.mono), C.dim)
                 Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
             end
             Gui:endContainer()
-            RichText.renderLine(row.line, font, row.color, not game.docked)
+            RichText.renderLine(row.line, font, row.color, true)
             -- the same line again: how many times
-            if row.count > 1 then write("×" .. row.count, E.mono(E.type.mono), C.teal) end
+            if row.count > 1 then E.over("×" .. row.count, E.mono(E.type.mono), C.teal) end
             Gui:endContainer()
         end
     end

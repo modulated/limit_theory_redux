@@ -124,6 +124,7 @@ State.TEXT_SORT = {
 ---@field holdPopup { text: string, at: number, x?: number, y?: number }|nil
 ---@field lastActiveTab string|nil
 ---@field atlasExists boolean|nil
+---@field logOpen boolean the log at the foot of the screen (LogBar) is open
 
 ---@type StationFrameState
 local state = {
@@ -154,8 +155,22 @@ local state = {
     holdPopup = nil,
     lastActiveTab = nil,
     atlasExists = nil,
+    logOpen = false,
 }
 State.state = state
+
+--- Two lists side by side: the left and right keys go from one to the other,
+--- to the same place in it. Call before drawing them.
+---@param left string the list's id
+---@param right string
+function State.linkSides(left, right)
+    local nav = state.nav
+    if nav.side == 0 then return end
+    local to = nav.side < 0 and left or right
+    if nav.list == to then return end
+    nav.cursor[to] = nav.cursor[nav.list or ""] or 1
+    nav.list = to
+end
 
 --- The scale: the layout is drawn for 1920 x 1080
 ---@return number

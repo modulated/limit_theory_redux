@@ -1,7 +1,7 @@
 #include fragment
 
 /* What lies behind the docked screen (`UI/StationScene.lua`): on the front
-   page the view itself, dark under the list on the left; behind a tab plain
+   page the view itself, dark under the lists on both sides; behind a tab plain
    dark with a breath of the view's colours, the view showing through only in
    the strip along the top. */
 
@@ -21,10 +21,10 @@ void main() {
   vec2 at = vec2(uv.x, 1.0 - uv.y) * look.xy; /* design pixels from the top left */
 
   vec3 front = textureLod(view, uv, 0.0).xyz;
-  front *= 1.0 - 0.93 * clamp(1.35 - at.x / 620.0, 0.0, 1.0);
+  float side = min(at.x, look.x - at.x);
+  front *= 1.0 - 0.86 * smoothstep(620.0, 200.0, side);
+  front *= 1.0 - 0.6 * smoothstep(190.0, 40.0, at.y);
   front *= 1.0 - 0.5 * clamp((at.y - look.y + 220.0) / 220.0, 0.0, 1.0);
-  /* and under the buttons in the corner */
-  front *= 1.0 - 0.7 * smoothstep(look.x - 560.0, look.x - 330.0, at.x) * smoothstep(look.y - 190.0, look.y - 110.0, at.y);
 
   vec3 tab = screened(base.xyz, textureLod(colors, uv, 0.0).xyz * look.w);
   float strip = clamp(1.0 - (at.y - 60.0) / 84.0, 0.0, 1.0);

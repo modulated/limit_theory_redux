@@ -20,7 +20,8 @@ local Copy = require("Shared.Copy")
 -- closes it; F undocks as well, wherever the cursor is.
 --
 -- It opens on the front page: the view of the station's inside (StationScene)
--- with a short list of where to go. Among the tabs: the Market (the station's order book: trade at the market or
+-- with where to go on both sides of it. Along the foot of every page is the
+-- message log (StationFrame/LogBar). Among the tabs: the Market (the station's order book: trade at the market or
 -- place an order of your own), the Factory (the station's own lines and the
 -- lines the player rents), the Hangar (what the player keeps here, and moving
 -- it to and from the ship), Sector (what was last seen of the markets within
@@ -283,12 +284,6 @@ local function screen()
     ---@type UIStationTabAction[]
     local actions = {
         {
-            label = require("UI.HmGui.Views.Gameplay.MessageLogPanel").shown and "Hide log" or "Log",
-            key = ControlsHelp.keyOf(GeneralActions.MessageLog),
-            enabled = true,
-            callback = function() require("UI.HmGui.Views.Gameplay.MessageLogPanel").toggle() end,
-        },
-        {
             label = missing > 0 and string.format("Repair hull  %s", PlayerWallet.format(repairCost))
                 or "Hull intact",
             enabled = missing > 0,
@@ -300,6 +295,8 @@ local function screen()
     local undockKey = ControlsHelp.keyOf(GeneralActions.Interact)
     -- How far F has been held to undock (0..1)
     local undockHeld = math.min(1, (game.interactHold or 0) / Config.ui.general.holdToConfirm)
+    local isHome = game.homeStation ~= nil and dock ~= nil and game.homeStation.key == dock.key
+    local onSetHome = dock and function() game:setHomeStation(dock) end or nil
     ---@type fun()|nil
     local front = nil
     if Station.tab == "front" and station and dock then
@@ -313,9 +310,13 @@ local function screen()
                 tabs = tabs,
                 onTab = function(id) Station.tab = id end,
                 actions = actions,
-                undockKey = undockKey,
-                undockHeld = undockHeld,
-                onUndock = function() game:undockPlayer() end,
+                header = {
+                    isHome = isHome,
+                    onSetHome = onSetHome,
+                    undockKey = undockKey,
+                    undockHeld = undockHeld,
+                    onUndock = function() game:undockPlayer() end,
+                },
             })
         end
     end
@@ -328,11 +329,13 @@ local function screen()
         active = Station.tab,
         onTab = function(id) Station.tab = id end,
         actions = actions,
-        isHome = game.homeStation ~= nil and dock ~= nil and game.homeStation.key == dock.key,
-        onSetHome = dock and function() game:setHomeStation(dock) end or nil,
+        isHome = isHome,
+        onSetHome = onSetHome,
         onUndock = function() game:undockPlayer() end,
         undockKey = undockKey,
         undockHeld = undockHeld,
+        log = game.messageLog or {},
+        logKey = ControlsHelp.keyOf(GeneralActions.MessageLog),
         body = function(W, H) drawTab(station, W, H) end,
     })
 end
@@ -364,10 +367,6 @@ Station:addContent({
 -- Dismissible item gain & reputation alerts (top-center)
 local AckAlertsPanel = require("UI.HmGui.Views.Gameplay.AckAlertsPanel")
 Station:addContent({ render = function() if not mapOpen() then AckAlertsPanel.render() end end })
-
--- Message log drawer bottom-left (toggled with L while docked)
-local MessageLogPanel = require("UI.HmGui.Views.Gameplay.MessageLogPanel")
-Station:addContent({ render = function() if not mapOpen() then MessageLogPanel.render() end end })
 
 -- What the player gains (the gain feed) and milestone banners
 local UIJuice = require("UI.HmGui.Components.Hud.UIJuice")
