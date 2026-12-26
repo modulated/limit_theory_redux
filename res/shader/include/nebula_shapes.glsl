@@ -95,10 +95,13 @@ Gas arc(vec2 p0, vec4 shape, float z) {
   vec2 rel = p + vec2(0.0, R);
   float r = length(rel);
   vec2 way = rel / max(r, 1e-4);
-  float along = atan(rel.x, rel.y) * R / shape.w;
+  float turn = atan(rel.x, rel.y);
+  float along = turn * R / shape.w;
   float wide = (0.75 + 0.45 * along) * (1.0 + 0.7 * billow(vec3(way * R * 1.3, z + 3.0), 2));
   float d = (r - R) / max(wide, 0.25);
-  float ends = exp(-1.3 * pow(abs(along), 3.0));
+  // (gone where its two ends meet behind a ring, for they differ, and at the
+  // ring's middle, where all its rays meet in a point)
+  float ends = exp(-1.3 * pow(abs(along), 3.0)) * (1.0 - smoothstep(2.2, 3.1, abs(turn))) * smoothstep(0.0, 0.6 * R, r);
 
   float front = d > 0.0 ? exp(-d * d / 0.012) : exp(d / 0.24);
   float halo = exp(-abs(d) / 0.42);

@@ -19,6 +19,7 @@ local HeadlessEnv = {}
 ---@field getUniformRange fun(self: HeadlessRNG, lo: number, hi: number): number
 ---@field getInt fun(self: HeadlessRNG, lo: integer, hi: integer): integer
 ---@field getGaussian fun(self: HeadlessRNG): number
+---@field getSign fun(self: HeadlessRNG): number
 ---@field getDir3 fun(self: HeadlessRNG): { x: number, y: number, z: number }
 ---@field get31 fun(self: HeadlessRNG): integer
 ---@field get64 fun(self: HeadlessRNG): integer
@@ -64,6 +65,7 @@ function HeadlessEnv.createRNG(seed)
         getUniformRange = function(self, lo, hi) return lo + (hi - lo) * self:getUniform() end,
         getInt = function(self, lo, hi) return lo + math.floor(self:getUniform() * (hi - lo + 1 - 1e-12)) end,
         getGaussian = function(self) return (self:getUniform() + self:getUniform() + self:getUniform() - 1.5) * 2 end,
+        getSign = function(self) return self:getUniform() < 0.5 and -1 or 1 end,
         getDir3 = function(self)
             local x, y, z = self:getGaussian(), self:getGaussian(), self:getGaussian()
             local l = math.sqrt(x * x + y * y + z * z)
