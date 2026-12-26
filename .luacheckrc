@@ -190,6 +190,7 @@ files["script/Shared/UserSettings.lua"] = {
                     fields = {
                         moonTexRes = { read_only = false }, planetTexRes = { read_only = false },
                         planetAirSteps = { read_only = false }, planetMotion = { read_only = false },
+                        stationSceneSize = { read_only = false },
                     },
                 },
                 render = {

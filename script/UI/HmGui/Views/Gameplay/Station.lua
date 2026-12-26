@@ -1,7 +1,10 @@
 ---@class (exact) StationView: UIView
 ---@field tab string
+---@field arrive fun() just docked: the front page
+---@field updateScene fun(dt: number)
 local Station = UICore.View {
-    name = "Station"
+    name = "Station",
+    noDarken = true -- the view of the station's inside (StationScene) is behind it
 }
 
 local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
@@ -16,7 +19,8 @@ local Copy = require("Shared.Copy")
 -- way out. Docking opens it (Meridian:dockPlayer) and undocking
 -- closes it; F undocks as well, wherever the cursor is.
 --
--- Four tabs: the Market (the station's order book: trade at the market or
+-- It opens on the front page: the view of the station's inside (StationScene)
+-- with a short list of where to go. Among the tabs: the Market (the station's order book: trade at the market or
 -- place an order of your own), the Factory (the station's own lines and the
 -- lines the player rents), the Hangar (what the player keeps here, and moving
 -- it to and from the ship), Sector (what was last seen of the markets within
@@ -33,7 +37,7 @@ local Copy = require("Shared.Copy")
 --- The market trades out of the hangar, as it must: an order has to be backed
 --- by goods that are at the station. The Hangar tab moves goods between the
 --- hangar and the ship.
-Station.tab = "market"
+Station.tab = "front"
 
 -- The look is StationFrame's: slate panels, amber for what you act on,
 -- cyan for values
@@ -43,6 +47,7 @@ local StationTabs = require("UI.HmGui.Views.Gameplay.StationTabs")
 ---@param id string
 StationTabs.goTo = function(id) Station.tab = id end
 local C = StationFrame.C
+local StationScene = require("UI.StationScene")
 
 ---@return Entity|nil station the station the player is docked at
 local function dockedStation()
@@ -65,7 +70,7 @@ local function stationName()
 end
 
 --- The tabs, in the strip's order, in groups (a divider before each
---- group's first): trade, the ship, work, making and keeping things, the
+--- group's first): the front page, trade, the ship, work, making and keeping things, the
 --- powers that be, then the Academy.
 ---@return { id: string, label: string, divider: boolean }[]
 local function tabList()
@@ -78,6 +83,8 @@ local function tabList()
     local function group(tabs)
         if #tabs > 0 then groups[#groups + 1] = tabs end
     end
+
+    group({ { id = "front", label = Copy.stationTabLabel("front") } })
 
     -- Trade: the market, a hideout's fence, the region's goings-on
     ---@type { id: string, label: string, divider?: boolean }[]
@@ -218,6 +225,34 @@ local function ammoAction(station, dock)
     }
 end
 
+--- What sort of station it is, in words, by its archetype.
+local KINDS = { tradeHub = "Trade hub", refinery = "Refinery", shipyard = "Shipyard", hideout = "Pirate hideout" }
+
+--- A station's archetype, as far as the pilot is to know it: the scene
+--- behind the screen and the line under its name go by it.
+---@param station Entity|nil
+---@param dock StationDock|nil
+---@return string
+local function archetype(station, dock)
+    if dock and (dock.hideout or dock.playerHideout) then return "hideout" end
+    return station and station.stationArchetype or "outpost"
+end
+
+--- Just docked: the front page, whatever tab the last station was left at.
+function Station.arrive()
+    Station.tab = "front"
+    StationScene.front = true
+end
+
+--- Move the view behind the screen on (Meridian:onRender, no pass open).
+---@param dt number
+function Station.updateScene(dt)
+    local dock = Meridian.docked
+    if not dock then return end
+    StationScene.front = Station.tab == "front"
+    StationScene.update(archetype(dockedStation(), dock), dock.key, dt)
+end
+
 local function screen()
     local game = Meridian
     local station = dockedStation()
@@ -245,33 +280,59 @@ local function screen()
         facts[#facts + 1] = { label = "Owner", value = Factions.name(dock.faction), color = E.rgb({ r, g, b }, 1) }
     end
 
+    ---@type UIStationTabAction[]
+    local actions = {
+        {
+            label = require("UI.HmGui.Views.Gameplay.MessageLogPanel").shown and "Hide log" or "Log",
+            key = ControlsHelp.keyOf(GeneralActions.MessageLog),
+            enabled = true,
+            callback = function() require("UI.HmGui.Views.Gameplay.MessageLogPanel").toggle() end,
+        },
+        {
+            label = missing > 0 and string.format("Repair hull  %s", PlayerWallet.format(repairCost))
+                or "Hull intact",
+            enabled = missing > 0,
+            callback = function() game:repairHull() end,
+        },
+        ammoAction(station, dock),
+    }
+    local tabs = tabList()
+    local undockKey = ControlsHelp.keyOf(GeneralActions.Interact)
+    -- How far F has been held to undock (0..1)
+    local undockHeld = math.min(1, (game.interactHold or 0) / Config.ui.general.holdToConfirm)
+    ---@type fun()|nil
+    local front = nil
+    if Station.tab == "front" and station and dock then
+        ---@type string[]
+        local kind = { KINDS[archetype(station, dock)] or "Outpost" }
+        for _, fact in ipairs(facts) do kind[#kind + 1] = fact.value end
+        front = function()
+            StationTabs.front(station, dock, {
+                title = stationName(),
+                kind = table.concat(kind, "  ·  "),
+                tabs = tabs,
+                onTab = function(id) Station.tab = id end,
+                actions = actions,
+                undockKey = undockKey,
+                undockHeld = undockHeld,
+                onUndock = function() game:undockPlayer() end,
+            })
+        end
+    end
+
     StationFrame.draw({
         title = stationName(),
         facts = facts,
-        tabs = tabList(),
+        front = front,
+        tabs = tabs,
         active = Station.tab,
         onTab = function(id) Station.tab = id end,
-        actions = {
-            {
-                label = require("UI.HmGui.Views.Gameplay.MessageLogPanel").shown and "Hide log" or "Log",
-                key = ControlsHelp.keyOf(GeneralActions.MessageLog),
-                enabled = true,
-                callback = function() require("UI.HmGui.Views.Gameplay.MessageLogPanel").toggle() end,
-            },
-            {
-                label = missing > 0 and string.format("Repair hull  %s", PlayerWallet.format(repairCost))
-                    or "Hull intact",
-                enabled = missing > 0,
-                callback = function() game:repairHull() end,
-            },
-            ammoAction(station, dock),
-        },
+        actions = actions,
         isHome = game.homeStation ~= nil and dock ~= nil and game.homeStation.key == dock.key,
         onSetHome = dock and function() game:setHomeStation(dock) end or nil,
         onUndock = function() game:undockPlayer() end,
-        undockKey = ControlsHelp.keyOf(GeneralActions.Interact),
-        -- How far F has been held to undock (0..1)
-        undockHeld = math.min(1, (game.interactHold or 0) / Config.ui.general.holdToConfirm),
+        undockKey = undockKey,
+        undockHeld = undockHeld,
         body = function(W, H) drawTab(station, W, H) end,
     })
 end
