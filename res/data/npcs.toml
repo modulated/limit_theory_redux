@@ -840,6 +840,25 @@ detectRange = 24
 sensor = 1.25
 offenseTier = 3
 
+[npc.roles.garrisonCapital]
+faction = "security"
+label = "Garrison Dreadnought"
+gunship = true
+hull = 6
+archetype = "capital"
+scale = 0.056
+sizeClass = "capital"
+maxHealth = 42000
+maxShield = 20000
+shieldRegen = 120
+armor = 22
+maxSpeed = 0.24
+accel = 0.08
+turnRate = 0.4
+detectRange = 24
+sensor = 1.25
+offenseTier = 6
+
 # The rarest things out there (Modules/NPC/Encounters)
 [npc.roles.ironGun]
 faction = "outcast"

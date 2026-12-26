@@ -688,6 +688,7 @@ end
 ---@field hardpoints StationTurretHardpoint[]
 ---@field ports StationModelPort[]
 ---@field berths StationModelBerth[]|nil where the ships of a garrison lie
+---@field muzzle StationModelMuzzle|nil of its great gun
 
 --- Generate a station. Pirate hideouts (`hideout`) and belt mining outposts
 --- (`miningOutpost`) are built into carved asteroids (AsteroidBaseModels);
@@ -703,8 +704,9 @@ function StationModels.generate(seed, config)
         local garrison = GarrisonModels.FAMILIES[config.family or ""] or GarrisonModels.FAMILIES.ravelin
         local kit = StationKit.new({ cool = 0.10, accent = 0.05 })
         garrison.build(kit, floor(rng:getUniform() * 1000))
-        local meshes, parts, core, hardpoints, ports, berths = kit:finish(GarrisonModels.LOOK, garrison.scale, config.material)
-        return { mesh = core, meshes = meshes, parts = parts, archetype = archetype, hardpoints = hardpoints, ports = ports, berths = berths }
+        local meshes, parts, core, hardpoints, ports, berths, muzzle = kit:finish(GarrisonModels.LOOK, garrison.scale, config.material)
+        return { mesh = core, meshes = meshes, parts = parts, archetype = archetype, hardpoints = hardpoints, ports = ports, berths = berths,
+            muzzle = muzzle }
     end
     if not archetype or not FAMILY_OF[archetype] then
         local pool = { "tradeHub", "refinery", "shipyard", "outpost", "miningOutpost" }

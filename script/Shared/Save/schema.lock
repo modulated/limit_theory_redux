@@ -1,5 +1,5 @@
 {
-  "schema": 60,
+  "schema": 61,
   "functions": {
     "Modules/Constructs/Managers/PlayerFleet.lua:PlayerFleet:restore": "985dcc9a59a52455",
     "Modules/Economy/Components/StockComponent.lua:StockComponent:restore": "1aae443f59ab9afc",
@@ -56,8 +56,8 @@
     "Modules/NPC/Encounters.lua:Encounters.snapshot": "8cb31a77dd703ad8",
     "Modules/NPC/FactionRanks.lua:FactionRanks:restore": "62fccf0e1eb51c96",
     "Modules/NPC/FactionRanks.lua:FactionRanks:snapshot": "75ff2fae7a457189",
-    "Modules/NPC/Garrisons.lua:Garrisons.restore": "bd313391b3980c7a",
-    "Modules/NPC/Garrisons.lua:Garrisons.snapshot": "621850b31c521e63",
+    "Modules/NPC/Garrisons.lua:Garrisons.restore": "89a5ae247c477cb7",
+    "Modules/NPC/Garrisons.lua:Garrisons.snapshot": "3b9b8242ae86a4b5",
     "Modules/NPC/LostDrones.lua:LostDrones.restore": "50bc5814bc7decb8",
     "Modules/NPC/LostDrones.lua:LostDrones.snapshot": "8507c39be2b2a0c6",
     "Modules/NPC/Managers/MiningField.lua:MiningField.restore": "d7c1b9b93439441b",

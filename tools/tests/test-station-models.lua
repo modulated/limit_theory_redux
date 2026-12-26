@@ -106,7 +106,7 @@ local STATIONS = {
     { archetype = "tradeHub", family = "skyline" }, { archetype = "tradeHub", family = "vigil" },
     { archetype = "tradeHub", family = "lantern" }, { archetype = "refinery" }, { archetype = "shipyard" },
     { archetype = "outpost" }, { archetype = "hideout" },
-    { archetype = "garrison", family = "ravelin", guns = 15, batteries = 9, berths = 24 },
+    { archetype = "garrison", family = "ravelin", guns = 15, batteries = 9, berths = 18 },
     { archetype = "garrison", family = "columbarium", guns = 14, batteries = 8, berths = 30 },
     { archetype = "garrison", family = "culverin", guns = 14, batteries = 8, berths = 12 },
 }

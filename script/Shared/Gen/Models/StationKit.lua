@@ -79,6 +79,14 @@ local abs, floor, max, min, sqrt = math.abs, math.floor, math.max, math.min, mat
 ---@field out number[] where its bow points, which is the way it leaves
 ---@field up number[]
 ---@field class "capital"|"warship"|"escort"
+---@field exit number[] which way it is clear of the station, where that isn't straight ahead
+---@field turnIn number how far ahead it turns that way
+
+--- The muzzle of a great gun, and the way it points.
+---@class (exact) StationKitMuzzle
+---@field place number[]
+---@field out number[]
+---@field bore number half the width of its bore
 
 ---@class (exact) StationKit
 ---@field __index StationKit
@@ -105,6 +113,7 @@ local abs, floor, max, min, sqrt = math.abs, math.floor, math.max, math.min, mat
 ---@field guns StationKitGun[] where the guns stand
 ---@field ports StationKitPort[] where ships dock
 ---@field berths StationKitBerth[] where the ships of a garrison lie
+---@field muzzle StationKitMuzzle|nil of its great gun (Worldbreaker)
 ---@field window number[]
 ---@field pitch number[]
 ---@field accentShare number
@@ -891,9 +900,13 @@ end
 ---@param out number[] where its bow points
 ---@param up number[]
 ---@param class "capital"|"warship"|"escort"
-function StationKit:berth(at, out, up, class)
+---@param exit number[]|nil which way it is clear of the station, in the station's own frame, if not straight ahead
+---@param turnIn number|nil how far ahead it turns that way
+function StationKit:berth(at, out, up, class, exit, turnIn)
+    local ahead = unit(self:direction(out))
     self.berths[#self.berths + 1] = {
-        place = self:point(at[1], at[2], at[3]), out = unit(self:direction(out)), up = unit(self:direction(up)), class = class,
+        place = self:point(at[1], at[2], at[3]), out = ahead, up = unit(self:direction(up)), class = class,
+        exit = exit and unit(exit) or ahead, turnIn = turnIn or 1,
     }
 end
 
@@ -1094,6 +1107,14 @@ end
 ---@field out Vec3f
 ---@field up Vec3f
 ---@field class "capital"|"warship"|"escort"
+---@field exit Vec3f
+---@field turnIn number
+
+--- The muzzle of a great gun (StationKitMuzzle), as the model has it.
+---@class (exact) StationModelMuzzle
+---@field place Vec3f
+---@field out Vec3f
+---@field bore number
 
 --- The station's meshes, its turning parts, the mesh of its `core`, where its
 --- guns stand and where ships dock, all `scale` times the size they were built at.
@@ -1106,6 +1127,7 @@ end
 ---@return StationTurretHardpoint[] hardpoints
 ---@return StationModelPort[] ports
 ---@return StationModelBerth[] berths
+---@return StationModelMuzzle|nil muzzle
 function StationKit:finish(look, scale, material)
     ---@param kit StationKit
     local function resize(kit)
@@ -1155,13 +1177,19 @@ function StationKit:finish(look, scale, material)
     ---@type StationModelBerth[]
     local berths = {}
     for i, berth in ipairs(self.berths) do
-        local p, o, u = berth.place, berth.out, berth.up
+        local p, o, u, e = berth.place, berth.out, berth.up, berth.exit
         berths[i] = {
             place = Vec3f(p[1] * scale, p[2] * scale, p[3] * scale), out = Vec3f(o[1], o[2], o[3]), up = Vec3f(u[1], u[2], u[3]),
-            class = berth.class,
+            class = berth.class, exit = Vec3f(e[1], e[2], e[3]), turnIn = berth.turnIn * scale,
         }
     end
-    return assemble(self), parts, self.core:getMesh(), hardpoints, ports, berths
+    ---@type StationModelMuzzle|nil
+    local muzzle
+    if self.muzzle then
+        local p, o = self.muzzle.place, self.muzzle.out
+        muzzle = { place = Vec3f(p[1] * scale, p[2] * scale, p[3] * scale), out = Vec3f(o[1], o[2], o[3]), bore = self.muzzle.bore * scale }
+    end
+    return assemble(self), parts, self.core:getMesh(), hardpoints, ports, berths, muzzle
 end
 
 return StationKit

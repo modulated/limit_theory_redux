@@ -29,16 +29,19 @@ HeadlessEnv.setPreload("Modules.Physics.BuildShapes", function()
     return { body = function() return env.makeRigidBody(Position(0, 0, 0), 1) end }
 end)
 
+local BerthApproach = require("Modules.Exploration.Managers.BerthApproach")
 local CoreComponents = env.CoreComponents
 local Factions = require("Modules.NPC.Factions")
 local GalaxyGenerator = require("Modules.Navigation.Managers.GalaxyGenerator")
 local GarrisonSites = require("Modules.NPC.GarrisonSites")
+local Firepower = require("Modules.NPC.Firepower")
 local Garrisons = require("Modules.NPC.Garrisons")
 local NpcComponents = require("Modules.NPC.Components")
 local PhysicsComponents = env.PhysicsComponents
 local Polities = require("Modules.NPC.Polities")
 local ScaleConfig = require("Config.Gen.UniverseScaleConfig")
 local StationSieges = require("Modules.NPC.StationSieges")
+local Worldbreaker = require("Modules.NPC.Worldbreaker")
 
 local passed, failed = 0, 0
 ---@param cond boolean
@@ -114,9 +117,9 @@ local station = env.makeMockShip({ name = "Garrison", health = 1000, shield = 0,
 do
     ---@type StationModelBerth[]
     local berths = {}
-    for i = 1, 4 do berths[i] = { place = Vec3f(i, 0, 0), out = Vec3f(0, 0, 1), up = Vec3f(0, 1, 0), class = "warship" } end
-    for i = 5, 12 do berths[i] = { place = Vec3f(i - 4, 1, 0), out = Vec3f(0, 0, 1), up = Vec3f(0, 1, 0), class = "escort" } end
-    berths[13] = { place = Vec3f(0, 2, 0), out = Vec3f(0, 0, 1), up = Vec3f(0, 1, 0), class = "capital" }
+    for i = 1, 4 do berths[i] = { place = Vec3f(i, 0, 0), out = Vec3f(0, 0, 1), up = Vec3f(0, 1, 0), exit = Vec3f(0, 0, 1), turnIn = 1, class = "warship" } end
+    for i = 5, 12 do berths[i] = { place = Vec3f(i - 4, 1, 0), out = Vec3f(0, 0, 1), up = Vec3f(0, 1, 0), exit = Vec3f(0, 0, 1), turnIn = 1, class = "escort" } end
+    berths[13] = { place = Vec3f(0, 2, 0), out = Vec3f(0, 0, 1), up = Vec3f(0, 1, 0), exit = Vec3f(0, 0, 1), turnIn = 1, class = "capital" }
     station.stationBerths = berths
 end
 rawset(assert(station:get(PhysicsComponents.RigidBody)):getRigidBody(), "getBoundingRadius", function() return 7 end)
@@ -129,6 +132,8 @@ local laid = {}
 ---@type NpcRecord[]
 local flying = {}
 rawset(game, "simTime", 100)
+rawset(game, "shipToughness", function() return 1 end)
+rawset(game, "isPlayerUnit", function() return false end)
 rawset(game, "logMessage",
     ---@param _ HeadlessMockGame
     ---@param text string
@@ -187,9 +192,27 @@ rawset(game, "npcs", {
 local function pass(seconds)
     for _ = 1, seconds do
         rawset(game, "simTime", assert(game.simTime) + 1)
-        Garrisons.update(game)
+        Garrisons.update(game, 1)
     end
 end
+--- What the foes near it are armed with (Firepower)
+---@type WeaponContact[]
+local contacts = {}
+rawset(station, "weaponBattery", { targetCandidates = contacts })
+---@type table<EntityId, number>
+local power = {}
+rawset(Firepower, "byShip", function() return power end)
+---@param guns number
+---@param sizeClass string
+---@return Entity
+local function raider(guns, sizeClass)
+    local hull = env.makeMockShip({ name = "Raider", health = 60000, shield = 0, armor = 0, sizeClass = sizeClass, pos = { x = 0, y = 0, z = -9 } })
+    contacts[#contacts + 1] = { id = hull.id, entity = hull, body = assert(hull:get(PhysicsComponents.RigidBody)):getRigidBody(), enabled = true,
+        team = "raiders", sizeClass = sizeClass, label = "", position = Position(0, 0, -9), healthFraction = 1, frame = 0 }
+    power[hull.id] = guns
+    return hull
+end
+
 ---@param near boolean whether there is a foe about
 local function foe(near)
     StationSieges.watched[station] = near and { dock = dock, hitAt = math.huge, cry = 0 } or nil
@@ -214,7 +237,7 @@ pass(90)
 check(#flying == cfg.most and #laid == 13 - cfg.most, string.format("never more than %d", cfg.most))
 local stays = false
 for _, berth in ipairs(assert(Garrisons.here).berths) do stays = stays or berth.spec.class == "capital" and berth.ship ~= nil end
-check(stays, "and never a capital")
+check(stays, "and no capital, for a foe with no firepower")
 local ctx = assert(game.npcs)
 check(assert(Garrisons.job(flying[1], ctx)):getName() == "Defending the garrison", "they circle it when nobody is in reach")
 check(Garrisons.job(spawn(nil, "garrisonEscort", Position(0, 0, 0), 1, { faction = realm.id }), ctx) == nil, "a ship of no garrison has no part in it")
@@ -223,33 +246,50 @@ table.remove(flying)
 flying[1].dead = true
 table.remove(flying, 1)
 pass(1)
-check(assert(Garrisons.losses["1:9"]).count == 1, "one shot down is missed")
+check((Garrisons.losses["1:9"].warship or Garrisons.losses["1:9"].escort).count == 1, "one shot down is missed")
 
-for _, record in ipairs(flying) do record.body:setPos(Position(60, 0, 60)) end
+for _, record in ipairs(flying) do
+    record.body:setPos(Position(60, 0, 60))
+    record.pilot.glide = nil -- (out of its lane)
+end
+rawset(BerthApproach, "sizeOf", function() return 0.05, 0.2 end)
 foe(false)
 pass(cfg.calm + 2)
 check(assert(Garrisons.job(flying[1], ctx)):getName() == "Returning to its berth", "it is quiet: they are called back")
 for _, record in ipairs(flying) do
     record.pilot.glide = nil
-    for _, berth in ipairs(assert(Garrisons.here).berths) do
-        if berth.out == record then record.body:setPos(Garrisons.doorOf(station, berth.spec)) end
-    end
+    record.body:setPos(Position(-9, 0, 0)) -- all on one side
 end
 pass(1)
-local backing = 0
+local backing, smooth = 0, true
+---@type table<string, boolean>
+local ends = {}
 for _, record in ipairs(flying) do
     local glide = record.pilot.glide
-    if glide and glide.to then
+    local path = glide and glide.lane and glide.path
+    if path then
         backing = backing + 1
-        record.body:setPos(glide.to)
+        local last = path.points[#path.points]
+        ends[string.format("%.2f %.2f %.2f", last.x, last.y, last.z)] = true
+        -- (no step of the way is a jump, or a sharp corner)
+        local longest = 0
+        for k = 0, 200 do
+            local a, b = BerthApproach.at(path, path.roundTime * k / 200), BerthApproach.at(path, path.roundTime * (k + 1) / 200)
+            longest = math.max(longest, math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2 + (a.z - b.z) ^ 2))
+        end
+        smooth = smooth and longest < path.length * 0.02
+        record.body:setPos(Position(last.x, last.y, last.z))
         record.pilot.glide = nil
     end
 end
-check(backing == cfg.most, "each backs into its own berth")
+local places = 0
+for _ in pairs(ends) do places = places + 1 end
+check(backing == cfg.most and places == cfg.most, "the station takes every one in, each to a berth of its own")
+check(smooth, "on a way without a jump in it")
 pass(1)
 check(#flying == 0 and #laid == 12, "and lies there again, one berth empty")
 
-print("Test 3: saves, and its end")
+print("Test 3: saves")
 local saved = Garrisons.snapshot()
 Garrisons.restore(nil)
 check(next(Garrisons.losses) == nil, "a new game has lost none")
@@ -257,10 +297,58 @@ Garrisons.restore(saved)
 laid = {}
 Garrisons.moor(game, station, "1:9")
 check(#laid == 12, "a loaded game remembers the empty berth")
-rawset(game, "simTime", assert(game.simTime) + cfg.rebuild)
+rawset(game, "simTime", assert(game.simTime) + cfg.rebuild.warship)
 laid = {}
 Garrisons.moor(game, station, "1:9")
 check(#laid == 13 and Garrisons.losses["1:9"] == nil, "a ship is sent to fill it in time")
+print("Test 4: its capitals, and the great gun")
+local strong = raider(cfg.capitals.from * 0.9, "large")
+pass(cfg.capitals.every * 2)
+---@return integer
+local function capitals()
+    local n = 0
+    for _, record in ipairs(flying) do
+        if record.role == "garrisonCapital" then n = n + 1 end
+    end
+    return n
+end
+check(#flying > 0 and capitals() == 0, "a few raiders: its capitals stay")
+raider(cfg.capitals.from * 0.2, "large")
+pass(cfg.capitals.every * 2)
+check(capitals() == 1, "a fleet with the firepower for it: one goes")
+local health = assert(strong:get(CoreComponents.Health))
+check(Worldbreaker.shot == nil, "a ravelin has no great gun")
+rawset(station, "stationMuzzle", { place = Vec3f(0, 0, -5), out = Vec3f(0, 0, -1), bore = 0.5 })
+local gun = cfg.worldbreaker
+---@param seconds number
+local function aim(seconds)
+    for _ = 1, seconds * 20 do
+        rawset(game, "simTime", assert(game.simTime) + 0.05)
+        Garrisons.update(game, 0.05)
+    end
+end
+aim(gun.charge * 0.8)
+check(Worldbreaker.shot ~= nil and health:getCurrentHealth() == 60000, "a culverin's charges first")
+aim(gun.charge * 0.2 + gun.seconds + 1)
+check(Worldbreaker.shot == nil and math.abs(60000 - health:getCurrentHealth() - gun.damage * gun.seconds) <= gun.damage * 0.5,
+    string.format("and burns for %d seconds", gun.seconds))
+aim(gun.charge + gun.seconds)
+check(Worldbreaker.shot == nil, "then it is cold")
+local kept = Garrisons.snapshot().cold["1:9"]
+check(kept ~= nil and kept > assert(game.simTime), "and a save remembers that")
+rawset(game, "simTime", kept)
+for _, contact in ipairs(contacts) do contact.position = Position(0, 0, 12) end
+aim(1)
+check(Worldbreaker.shot == nil, "it does not fire at a ship behind it")
+for _, contact in ipairs(contacts) do contact.position, contact.sizeClass = Position(0, 0, -9), "small" end
+aim(1)
+check(Worldbreaker.shot == nil, "nor at a small one")
+for i = #contacts, 1, -1 do contacts[i] = nil end
+Garrisons.restore(nil)
+flying, laid = {}, {}
+Garrisons.moor(game, station, "1:9")
+
+print("Test 5: its end")
 StationSieges.restore({ states = { ["1:9"] = { lost = true } } })
 pass(1)
 check(#laid == 13, "a station that begins to blow up still holds its ships")

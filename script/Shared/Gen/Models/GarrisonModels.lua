@@ -6,12 +6,14 @@ local StationKit = require("Shared.Gen.Models.StationKit")
 ---                moored in the notches between them. What most realms build
 ---   columbarium  a curved wall of lit niches with a warship in each, armoured
 ---                behind: the garrison of a realm's home system
----   culverin     one great gun with a harbour round it, and beam batteries
----                meant for capital ships
+---   culverin     one great gun, a Worldbreaker, with a harbour round it, and
+---                beam batteries meant for capital ships
 ---
 --- The batteries' footings are part of the station; the gun houses on them
 --- (`gunHouse`) are turrets that turn and fire (Meridian:attachStationWeaponBattery).
---- The ships in the berths are put there by Modules/NPC/Garrisons.lua.
+--- The ships in the berths are put there by Modules/NPC/Garrisons.lua, and the
+--- great gun is fired by Modules/NPC/Worldbreaker.lua. Each has docks for
+--- guests on more than one side, so nobody has to go all the way round.
 local GarrisonModels = {}
 
 local sin, cos, pi, floor = math.sin, math.cos, math.pi, math.floor
@@ -81,7 +83,7 @@ end
 ---@param i integer
 ---@param s number
 local function notch(k, i, s)
-    if i % 3 == 0 then
+    if i % 2 == 0 then
         k:bay({ -1.05, 0, 5.0 }, { 0, 0, 1 }, 1.15, 90 + i + s)
         k:cradle({ 1.05, 0, 5.0 }, { 0, 0, 1 }, 1.15, 96 + i + s)
         return
@@ -208,7 +210,8 @@ local function niches(k, c, w, s)
                 local class = n > 0.62 and "capital" or n > 0.34 and "warship" or "escort"
                 -- (two of the smaller ones side by side)
                 for _, x in ipairs(class == "capital" and { 0 } or { -0.24, 0.24 }) do
-                    k:berth({ x * w, y + 0.74, 0.36 }, { 0, 0, 1 }, UP, class)
+                    -- (they all look at the keep: they leave over the top of it, or under, clear of its bridges)
+                    k:berth({ x * w, y + 0.74, 0.36 }, { 0, 0, 1 }, UP, class, { 0, r > SHELVES / 2 and 1 or -1, 0.35 }, 4)
                 end
             end
         end
@@ -270,6 +273,13 @@ local function buildColumbarium(k, s)
         k:quickGun({ side * 0.5, 4.75, 3.4 }, UP, { side, 0, 0.5 }, 0.5)
     end
     k:floodlights(-1, 1, 3, 0.3)
+    -- Guests are taken in through the armour too: at the middle of its back,
+    -- and near each end
+    k:bay(onWall(0, WALL + 1.75, 0), { 0, 0, -1 }, 1.3, 97 + s)
+    for _, u in ipairs({ -0.39, 0.39 }) do
+        local a = u * SPAN
+        k:cradle(onWall(a, WALL + 1.75, 0), { sin(a), 0, -cos(a) }, 1.2, 98 + s + u)
+    end
 end
 
 -------------------------------------------------------------------------------
@@ -328,6 +338,7 @@ local function greatGun(k, s)
     k:body(ring(8), { { -1, 1.5 }, { 11.2, 1.2 } })
     k:solid(k.hull, ring(8), { { 10.6, 1.45 }, { 11.3, 1.5 }, { 11.5, 1.35 }, { 11.5, 1.0 }, { 10.6, 1.05 } }, "closed")
     k:solid(k.paint, ring(8), { { 10.8, 1.50 }, { 11.15, 1.515 } }, "open")
+    k.muzzle = { place = k:point(0, 11.3, 0), out = k:direction({ 0, 1, 0 }), bore = 0.62 }
     -- The engines that turn it
     for i = 0, 5 do
         local a = i / 6 * 2 * pi + pi / 6
@@ -353,15 +364,17 @@ local function quay(k, side, s)
     local out = { 0, 0, side }
     for i = 0, 8 do
         local x = -6.2 + i * 1.5
-        -- (the middle of the quay is kept for guests)
+        -- (the middle of each quay is kept for guests)
         if i == 4 then
-            if side > 0 then k:bay({ x, -0.6, side * 5.3 }, out, 1.0, 90 + s) else k:cradle({ x, -0.6, side * 5.3 }, out, 1.0, 92 + s) end
+            k:bay({ x, -0.6, side * 5.3 }, out, 1.0, 90 + s)
+        elseif i == 5 then
+            k:cradle({ x, -0.6, side * 5.3 }, out, 1.0, 92 + s)
         else
             if chance(i * 3.3 + side + s) > 0.1 then
                 k:berth({ x, -0.55, side * 6.35 }, out, UP, i % 4 == 1 and "capital" or i % 2 == 0 and "warship" or "escort")
             end
         end
-        if i ~= 3 and i ~= 4 then
+        if i < 3 or i > 5 then
             k:strut(k.trim, { x + 0.7, -0.6, side * 5.2 }, { x + 0.7, -0.6, side * 7.3 }, 0.055, 6)
             k:lamp(x + 0.7, -0.6, side * 7.35, 0.035)
         end

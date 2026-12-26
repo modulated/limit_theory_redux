@@ -22,6 +22,7 @@ local NameComponent     = require("Modules.Core.Components.NameComponent")
 ---@field systemRuleset string|nil
 ---@field _baseRenderMeshes MeshWithMaterial[]|nil
 ---@field turretHandles WeaponMount[]|nil
+---@field stationMuzzle StationModelMuzzle|nil of a culverin's great gun (Worldbreaker)
 ---@field stationGuns WeaponMount[]|nil a station's turrets (they go when it bursts: DeathBlasts)
 ---@field turrets WeaponMount[]|nil
 ---@field turretHardpoints StationTurretHardpoint[]|nil

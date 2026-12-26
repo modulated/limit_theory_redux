@@ -20,8 +20,7 @@ local RenderComp        = require("Modules.Rendering.Components").Render
 ---@field from Position|nil the way out: where it starts,
 ---@field out Vec3f|nil which way it goes,
 ---@field run number|nil and how far
----@field to Position|nil or where it backs into (Garrisons),
----@field turn Quat|nil and how it lies there
+---@field lane boolean|nil `path` is a lane of its garrison, in or out (Garrisons)
 ---@field seconds number
 ---@field elapsed number
 ---@field lining boolean
@@ -197,19 +196,19 @@ function DockGlide.step(_ctx, npc, dt)
     if glide.path then
         -- (another order: it breaks off)
         local top = pilot:currentAction()
-        if not (top and top.dock == glide.dock) then
+        if not glide.lane and not (top and top.dock == glide.dock) then
             DockGlide.drop(npc)
             return false
         end
-        local _, lining = BerthApproach.fly(rb, glide.path, glide.elapsed, glide.lining, dt)
+        local atRest, lining = BerthApproach.fly(rb, glide.path, glide.elapsed, glide.lining, dt)
         glide.lining = lining
-    elseif glide.to then
-        local from, to, turn = assert(glide.from), assert(glide.to), assert(glide.turn)
-        local u = math.min(1, glide.elapsed / glide.seconds)
-        local by = u * u * (3 - 2 * u)
-        rb:setPos(Position(from.x + (to.x - from.x) * by, from.y + (to.y - from.y) * by, from.z + (to.z - from.z) * by))
-        rb:setRot(u >= 1 and turn or rb:getRot():slerp(turn, 1 - math.exp(-1.2 * dt)))
-        if u >= 1 then pilot.glide = nil end
+        if glide.lane and atRest then
+            -- (it flies on as fast as it was going)
+            local way, speed = glide.path.lane, glide.path.entrySpeed
+            v.x, v.y, v.z = way.x * speed, way.y * speed, way.z * speed
+            pilot.glide = nil
+            return true
+        end
     else
         local from, out = assert(glide.from), assert(glide.out)
         local u = math.min(1, glide.elapsed / glide.seconds)

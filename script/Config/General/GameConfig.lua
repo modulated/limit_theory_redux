@@ -498,7 +498,8 @@ Config.game = {
         -- Its ships launch when a foe comes within `alarm` of it, one every
         -- `every` seconds: `ships` of them, and `perHull` more by the time its
         -- hull is gone, never over `most`. They go for whoever it is, and come
-        -- home when it has been quiet for `calm` seconds
+        -- home when it has been quiet for `calm` seconds. Within `home` of the
+        -- station, on any side, it flies them in
         alarm     = Units.km(160),
         every     = 6,
         ships     = 2,
@@ -507,11 +508,19 @@ Config.game = {
         calm      = 40,
         clear     = Units.km(5),  -- they keep this much further from it than ships that pass by
         standoff  = Units.km(10), -- ...and this much more while they wait for a foe to come closer
-        run       = Units.km(15), -- sliding out of a berth: how far, and the seconds it takes
-        seconds   = 5,
-        home      = Units.km(10), -- how near the place it lines up at is near enough to back in,
-        backing   = 12,           -- and the seconds that takes
-        rebuild   = 1800, -- seconds until a lost ship is replaced, each
+        home      = Units.km(25),
+        rebuild   = { warship = 1800, escort = 1800, capital = 5400 },  -- seconds until a lost ship is replaced, each
+        -- A capital launches when the foes near it have this much firepower
+        -- between them (Firepower: damage a second), and one more for every
+        -- `each` beyond that
+        capitals  = { from = 1450, each = 1000, most = 2, every = 15 },
+        -- A culverin's great gun (Modules/NPC/Worldbreaker.lua): `charge`
+        -- seconds of warning, then it burns for `seconds`, and then it is cold for
+        -- `reload`. It turns its beam no further than `arc` from the way it
+        -- points, `aims` a second as it charges and `sweeps` as it burns;
+        -- everyone hostile within `width` of the beam takes `damage` a second
+        worldbreaker = { charge = 7, seconds = 4, reload = 360, range = Units.km(160), arc = math.rad(32),
+                         aims = math.rad(12), sweeps = math.rad(1.5), width = Units.km(0.9), damage = 9000 },
     },
 
     -- The two that hunt (Modules/NPC/RiftHunters.lua). `meets`: how close a

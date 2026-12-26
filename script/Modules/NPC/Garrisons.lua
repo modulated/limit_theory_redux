@@ -1,20 +1,26 @@
+local BerthLanes = require("Modules.NPC.BerthLanes")
 local BuildShapes = require("Modules.Physics.BuildShapes")
 local CoreComponents = require("Modules.Core.Components")
 local Entity = require("Core.ECS.Entity")
 local Factions = require("Modules.NPC.Factions")
+local Firepower = require("Modules.NPC.Firepower")
 local NpcLifecycle = require("Modules.NPC.NpcLifecycle")
 local PhysicsComponents = require("Modules.Physics.Components")
 local Polities = require("Modules.NPC.Polities")
 local RenderComponents = require("Modules.Rendering.Components")
 local StationSieges = require("Modules.NPC.StationSieges")
+local Worldbreaker = require("Modules.NPC.Worldbreaker")
 
 --- The ships of a garrison (GarrisonSites, GarrisonModels). They lie in its
 --- berths, dark, until someone it has guns for comes near or it is attacked.
 --- Then they launch, a few at first and more as its hull goes, and when it is
---- quiet again they come back and lie down. One destroyed leaves its berth
---- empty until another is sent to take its place.
+--- quiet again they come back and lie down, each in the nearest berth that is
+--- free (BerthLanes). One destroyed leaves a berth empty until another is sent
+--- to take its place.
 ---
---- Only its warships and escorts launch: the capitals wait on navigators.
+--- Its warships and escorts go first. A capital launches only when the foes
+--- have the firepower between them (Firepower) to be worth it: a siege, or an
+--- invasion.
 ---@class (exact) GarrisonBerth
 ---@field spec StationModelBerth
 ---@field ship Entity|nil the hull that lies in it
@@ -30,6 +36,10 @@ local StationSieges = require("Modules.NPC.StationSieges")
 ---@field quietAt number when it was last under threat
 ---@field alarmed boolean
 ---@field nextAt number when the next ship can launch
+---@field nextCapitalAt number
+---@field countedAt number when `foes` was last counted
+---@field foes number the firepower of the foes near it, all together
+---@field called boolean its capitals have been called on since the alarm
 ---@field breaks number|nil when a station that has begun to blow up lets go of its ships
 
 ---@class (exact) GarrisonLosses
@@ -37,29 +47,31 @@ local StationSieges = require("Modules.NPC.StationSieges")
 ---@field at number when the last was lost, or replaced
 
 ---@class (exact) GarrisonsSave
----@field losses table<string, GarrisonLosses> by station key
+---@field losses table<string, table<string, GarrisonLosses>> by station key, and class of ship
+---@field cold table<string, number> when a Worldbreaker can fire again, by station key
 
 ---@class (exact) Garrisons
 ---@field PLACE integer
 ---@field here GarrisonHere|nil
----@field losses table<string, GarrisonLosses>
+---@field losses table<string, table<string, GarrisonLosses>>
 ---@field reset fun()
 ---@field leave fun()
 ---@field moor fun(game: Meridian, station: Entity, key: string)
 ---@field job fun(npc: NpcRecord, ctx: NpcSystem): NpcAction|nil
----@field doorOf fun(station: Entity, spec: StationModelBerth): Position
----@field update fun(game: Meridian)
+---@field update fun(game: Meridian, dt: number)
 ---@field snapshot fun(): GarrisonsSave
 ---@field restore fun(state: GarrisonsSave|nil)
 local Garrisons = { PLACE = require("Shared.Generation.StationNames").GARRISON, here = nil, losses = {} }
 
 local WARN, PALE = { 1.0, 0.45, 0.35 }, { 0.75, 0.80, 0.85 }
 
---- What lies in each class of berth, and who flies it (Config.game.npc.roles;
---- nobody: it stays)
----@type table<string, { archetype: string, scale: number, role: string|nil }>
+-- Seconds between counts of the firepower around it
+local COUNT_EVERY = 1
+
+--- What lies in each class of berth, and who flies it (Config.game.npc.roles)
+---@type table<string, { archetype: string, scale: number, role: string }>
 local HULLS = {
-    capital = { archetype = "capital", scale = 0.056 },
+    capital = { archetype = "capital", scale = 0.056, role = "garrisonCapital" },
     warship = { archetype = "titan", scale = 0.042, role = "garrisonWarship" },
     escort = { archetype = "compact", scale = 0.028, role = "garrisonEscort" },
 }
@@ -82,18 +94,6 @@ local function hullOf(class)
     return hull
 end
 
---- Where a berth is, and how a ship lies in it.
----@param station Entity
----@param spec StationModelBerth
----@return Position
----@return Quat
-local function placeOf(station, spec)
-    local rb = station:get(PhysicsComponents.RigidBody):getRigidBody()
-    local pos, rot, scale = rb:getPos(), rb:getRot(), rb:getScale()
-    local p = rot:mulV(Vec3f(spec.place.x * scale, spec.place.y * scale, spec.place.z * scale))
-    return Position(pos.x + p.x, pos.y + p.y, pos.z + p.z), rot * Quat.FromLookUp(spec.out, spec.up)
-end
-
 --- How far from a station the pilots stay that are not docking (Avoidance),
 --- and a little more.
 ---@param station Entity
@@ -102,22 +102,6 @@ local function clearOf(station)
     local c = assert(Config.game.npc.avoidance)
     local rb = station:get(PhysicsComponents.RigidBody):getRigidBody()
     return rb:getBoundingRadius() * (1 + c.stationMargin) + c.minClearance + cfg().clear
-end
-
---- Where a ship lines up to back into its berth: straight out from it, clear
---- of the station.
----@param station Entity
----@param spec StationModelBerth
----@return Position
-function Garrisons.doorOf(station, spec)
-    local centre = station:get(PhysicsComponents.RigidBody):getRigidBody():getPos()
-    local berth, turn = placeOf(station, spec)
-    ---@type Vec3f, number
-    local out, far = assert(turn:getForward()), clearOf(station)
-    local x, y, z = berth.x - centre.x, berth.y - centre.y, berth.z - centre.z
-    local along = x * out.x + y * out.y + z * out.z
-    local run = math.sqrt(math.max(0, along * along + far * far - x * x - y * y - z * z)) - along
-    return Position(berth.x + out.x * run, berth.y + out.y * run, berth.z + out.z * run)
 end
 
 ---@param a Position
@@ -135,7 +119,7 @@ local function layDown(game, station, berth)
     local hull = hullOf(berth.spec.class)
     local entity = Entity.Create("BerthedShip", PhysicsComponents.Transform(), PhysicsComponents.RigidBody(),
         RenderComponents.Render(hull.meshes))
-    local place, turn = placeOf(station, berth.spec)
+    local place, turn = BerthLanes.placeOf(station, berth.spec)
     local body = BuildShapes.body(hull.mesh)
     body:setKinematic(true)
     body:setPos(place)
@@ -146,18 +130,23 @@ local function layDown(game, station, berth)
     berth.ship, berth.out, berth.homing = entity, nil, nil
 end
 
---- Ships are sent to make up for the ones lost, one every `rebuild` seconds.
+--- Ships are sent to make up for the ones lost, one of each class at a time.
 ---@param key string
+---@param class string
 ---@param now number
 ---@return integer lost how many are still missing
-local function missing(key, now)
-    local loss = Garrisons.losses[key]
+local function missing(key, class, now)
+    local losses = Garrisons.losses[key]
+    local loss = losses and losses[class]
     if not loss then return 0 end
-    local sent = math.floor((now - loss.at) / cfg().rebuild)
+    ---@type number
+    local each = cfg().rebuild[class]
+    local sent = math.floor((now - loss.at) / each)
     if sent > 0 then
-        loss.count, loss.at = loss.count - sent, loss.at + sent * cfg().rebuild
+        loss.count, loss.at = loss.count - sent, loss.at + sent * each
         if loss.count <= 0 then
-            Garrisons.losses[key] = nil
+            losses[class] = nil
+            if not next(losses) then Garrisons.losses[key] = nil end
             return 0
         end
     end
@@ -166,10 +155,14 @@ end
 
 function Garrisons.reset()
     Garrisons.here, Garrisons.losses = nil, {}
+    Worldbreaker.reset()
 end
 
 --- The player leaves the system (its scene goes, and the ships with it).
-function Garrisons.leave() Garrisons.here = nil end
+function Garrisons.leave()
+    Garrisons.here = nil
+    Worldbreaker.leave()
+end
 
 --- Put the ships in the berths of a garrison just built.
 ---@param game Meridian
@@ -178,20 +171,40 @@ function Garrisons.leave() Garrisons.here = nil end
 function Garrisons.moor(game, station, key)
     ---@type GarrisonBerth[]
     local berths = {}
-    local gone = missing(key, game.simTime or 0)
+    ---@type table<string, integer>
+    local gone = {}
+    for class in pairs(HULLS) do gone[class] = missing(key, class, game.simTime or 0) end
     ---@type StationModelBerth[]
     local specs = station.stationBerths or {}
     for i, spec in ipairs(specs) do
         ---@type GarrisonBerth
         local berth = { spec = spec }
         berths[i] = berth
-        if HULLS[spec.class].role and gone > 0 then
-            gone = gone - 1
+        local n = gone[spec.class] or 0
+        if n > 0 then
+            gone[spec.class] = n - 1
         else
             layDown(game, station, berth)
         end
     end
-    Garrisons.here = { game = game, station = station, key = key, berths = berths, quietAt = -math.huge, alarmed = false, nextAt = 0 }
+    Garrisons.here = { game = game, station = station, key = key, berths = berths, quietAt = -math.huge,
+        alarmed = false, nextAt = 0, nextCapitalAt = 0, countedAt = -math.huge, foes = 0, called = false }
+end
+
+--- The foes near enough to launch at.
+---@param here GarrisonHere
+---@return Entity[]
+local function foesOf(here)
+    local battery = here.station.weaponBattery
+    local at = here.station:get(PhysicsComponents.RigidBody):getRigidBody():getPos()
+    ---@type WeaponContact[]
+    local contacts = battery and battery.targetCandidates or {}
+    ---@type Entity[]
+    local foes = {}
+    for _, contact in ipairs(contacts) do
+        if contact.enabled and contact.position and apart(contact.position, at) < cfg().alarm then foes[#foes + 1] = contact.entity end
+    end
+    return foes
 end
 
 --- Whether there is someone for its ships to fight.
@@ -203,28 +216,31 @@ local function threatened(here, now)
     if watch and now - watch.hitAt < cfg().calm then return true end
     local siege = StationSieges.siege
     if siege and siege.records and #siege.records > 0 then return true end
-    local battery = here.station.weaponBattery
-    local at = here.station:get(PhysicsComponents.RigidBody):getRigidBody():getPos()
-    ---@type WeaponContact[]
-    local contacts = battery and battery.targetCandidates or {}
-    for _, contact in ipairs(contacts) do
-        local p = contact.position
-        if contact.enabled and p then
-            local x, y, z = p.x - at.x, p.y - at.y, p.z - at.z
-            if x * x + y * y + z * z < cfg().alarm * cfg().alarm then return true end
-        end
+    return #foesOf(here) > 0
+end
+
+--- How many of its capitals the foes around it are worth.
+---@param here GarrisonHere
+---@param now number
+---@return integer
+local function capitalsWanted(here, now)
+    local c = cfg().capitals
+    if now - here.countedAt >= COUNT_EVERY then
+        here.countedAt, here.foes = now, 0
+        local power = Firepower.byShip(here.game)
+        for _, foe in ipairs(foesOf(here)) do here.foes = here.foes + (power[foe.id] or 0) end
     end
-    return false
+    if here.foes < c.from then return 0 end
+    return math.min(c.most, 1 + math.floor((here.foes - c.from) / c.each))
 end
 
 --- The ship in a berth launches.
 ---@param here GarrisonHere
 ---@param berth GarrisonBerth
----@param role string
 ---@param faction string
-local function launch(here, berth, role, faction)
-    local place, turn = placeOf(here.station, berth.spec)
-    local record = here.game.npcs:spawn(role, place, math.random(1, 2 ^ 30), { faction = faction })
+local function launch(here, berth, faction)
+    local place, turn = BerthLanes.placeOf(here.station, berth.spec)
+    local record = here.game.npcs:spawn(HULLS[berth.spec.class].role, place, math.random(1, 2 ^ 30), { faction = faction })
     if not record then return end
     if berth.ship then here.game:removeSceneEntity(berth.ship) end
     berth.ship, berth.out = nil, record
@@ -233,9 +249,31 @@ local function launch(here, berth, role, faction)
     record.body:setRot(turn)
     local dock = StationSieges.dockOf(here.game, here.station)
     if dock then
-        record.pilot.glide = { dock = dock, from = place, out = turn:getForward(), run = cfg().run, seconds = cfg().seconds,
-            elapsed = 0, lining = false }
+        record.pilot.glide = { dock = dock, lane = true,
+            path = BerthLanes.launch(here.station, berth.spec, clearOf(here.station), record.pilot.stats.maxSpeed or 0.3), seconds = 0, elapsed = 0, lining = false }
     end
+end
+
+--- The berth a ship on its way home is to lie in: the nearest to it of its
+--- class that is empty. A ship still out takes over the one it leaves.
+---@param here GarrisonHere
+---@param own GarrisonBerth
+---@param ship NpcRecord
+---@return GarrisonBerth
+local function berthFor(here, own, ship)
+    local from, clear = ship.body:getPos(), clearOf(here.station)
+    local best, least = own, apart(from, BerthLanes.doorOf(here.station, own.spec, clear))
+    for _, berth in ipairs(here.berths) do
+        local free = not berth.ship and not (berth.out and berth.out.pilot.glide)
+        if free and berth.spec.class == own.spec.class then
+            local d = apart(from, BerthLanes.doorOf(here.station, berth.spec, clear))
+            if d < least then best, least = berth, d end
+        end
+    end
+    if best ~= own then
+        own.out, own.homing, best.out, best.homing = best.out, best.homing, own.out, own.homing
+    end
+    return best
 end
 
 ---@param here GarrisonHere
@@ -246,30 +284,32 @@ local function tend(here, berth, now)
     if not ship then return end
     if not NpcLifecycle:isAlive(ship) then
         berth.out, berth.homing = nil, nil
-        local loss = Garrisons.losses[here.key]
-        Garrisons.losses[here.key] = { count = (loss and loss.count or 0) + 1, at = loss and loss.at or now }
+        local losses = Garrisons.losses[here.key] or {}
+        local loss = losses[berth.spec.class]
+        losses[berth.spec.class] = { count = (loss and loss.count or 0) + 1, at = loss and loss.at or now }
+        Garrisons.losses[here.key] = losses
         return
     end
+    local glide = ship.pilot.glide
     local homing = not here.alarmed or nil
-    if homing ~= berth.homing then
+    -- (one still in the station's hands goes on to the end of its lane)
+    if homing ~= berth.homing and not glide then
         berth.homing = homing
         ship.pilot:clearActions(ship) -- it asks again (Garrisons.job)
-        ship.pilot.glide = nil
     end
-    if not berth.homing then return end
-    if ship.pilot.glide then return end
-    local place, turn = placeOf(here.station, berth.spec)
+    if not berth.homing or glide then return end
     local from = ship.body:getPos()
-    if apart(from, place) < 0.05 then
+    if apart(from, (BerthLanes.placeOf(here.station, berth.spec))) < 0.02 then
         here.game.npcs:remove(ship, "berthed")
         layDown(here.game, here.station, berth)
-    elseif apart(from, Garrisons.doorOf(here.station, berth.spec)) < cfg().home then
-        local dock = StationSieges.dockOf(here.game, here.station)
-        if dock then
-            ship.pilot.glide = { dock = dock, from = from, to = place, turn = turn, seconds = cfg().backing, elapsed = 0,
-                lining = false }
-        end
+        return
     end
+    local rb = here.station:get(PhysicsComponents.RigidBody):getRigidBody()
+    local dock = StationSieges.dockOf(here.game, here.station)
+    if not dock or apart(from, rb:getPos()) > clearOf(here.station) + cfg().home then return end
+    local own = berthFor(here, berth, ship)
+    ship.pilot.glide = { dock = dock, path = BerthLanes.home(ship, dock, own.spec, clearOf(here.station)), lane = true,
+        seconds = 0, elapsed = 0, lining = false }
 end
 
 --- Where a ship of the garrison goes (Think); nil for one that is not.
@@ -283,8 +323,11 @@ function Garrisons.job(npc, ctx)
         if berth.out == npc then
             local Actions = require("Modules.NPC.Actions")
             if berth.homing then
-                local door = Garrisons.doorOf(here.station, berth.spec)
-                return Actions.MoveTo({ x = door.x, y = door.y, z = door.z }, cfg().home * 0.5, "Returning to its berth")
+                -- Straight back: the station takes it from there, whichever side it is on
+                local at, from = here.station:get(PhysicsComponents.RigidBody):getRigidBody():getPos(), npc.body:getPos()
+                local k = clearOf(here.station) / math.max(1e-6, apart(at, from))
+                return Actions.MoveTo({ x = at.x + (from.x - at.x) * k, y = at.y + (from.y - at.y) * k, z = at.z + (from.z - at.z) * k },
+                    cfg().home * 0.5, "Returning to its berth")
             end
             local foe = ctx:findHostile(npc, cfg().alarm)
             if foe then return Actions.Attack(foe, { entity = here.station, distance = cfg().alarm }) end
@@ -298,12 +341,14 @@ end
 
 --- Each step.
 ---@param game Meridian
-function Garrisons.update(game)
+---@param dt number
+function Garrisons.update(game, dt)
     local here = Garrisons.here
     if not here or here.game ~= game or not here.station:isValid() then return end
     local now = game.simTime or 0
     if StationSieges.isLost(here.key) then
         -- Its ships go with it, as it bursts
+        Worldbreaker.leave()
         here.breaks = here.breaks or now + Config.weapons.deathBlast.critical.opens
         if now >= here.breaks then
             for _, berth in ipairs(here.berths) do
@@ -318,27 +363,40 @@ function Garrisons.update(game)
     local faction = owner and owner.kind == Factions.Security and owner.id or nil
     local alarmed = now - here.quietAt < cfg().calm and faction ~= nil and StationSieges.closedFor(here.key, now) == nil
     if alarmed ~= here.alarmed then
-        here.alarmed = alarmed
+        here.alarmed, here.called = alarmed, false
         if alarmed then
             game:logMessage("The garrison is launching its ships.", WARN)
         else
             game:logMessage("The garrison has called its ships back.", PALE)
         end
     end
-    local out = 0
+    Worldbreaker.update(game, here.station, here.key, alarmed, dt)
+    local out, capitals = 0, 0
+    -- (a ship can change berths as it comes home, so the ones out are counted after)
+    for _, berth in ipairs(here.berths) do tend(here, berth, now) end
     for _, berth in ipairs(here.berths) do
-        tend(here, berth, now)
-        if berth.out then out = out + 1 end
+        if berth.out and berth.spec.class == "capital" then capitals = capitals + 1 elseif berth.out then out = out + 1 end
     end
-    if not alarmed or not faction or now < here.nextAt then return end
+    if not alarmed or not faction then return end
+    if now >= here.nextCapitalAt and capitals < capitalsWanted(here, now) then
+        for _, berth in ipairs(here.berths) do
+            if berth.ship and berth.spec.class == "capital" then
+                here.nextCapitalAt = now + cfg().capitals.every
+                if not here.called then game:logMessage("The garrison is sending out its capital ships.", WARN) end
+                here.called = true
+                launch(here, berth, faction)
+                return
+            end
+        end
+    end
+    if now < here.nextAt then return end
     local health = here.station:get(CoreComponents.Health)
     local hurt = health and 1 - health:getCurrentHealth() / health:getMaxHealth() or 0
     if out >= math.min(cfg().most, cfg().ships + math.floor(hurt * cfg().perHull)) then return end
     for _, berth in ipairs(here.berths) do
-        local role = HULLS[berth.spec.class].role
-        if berth.ship and role then
+        if berth.ship and berth.spec.class ~= "capital" then
             here.nextAt = now + cfg().every
-            launch(here, berth, role, faction)
+            launch(here, berth, faction)
             return
         end
     end
@@ -346,19 +404,31 @@ end
 
 ---@return GarrisonsSave
 function Garrisons.snapshot()
-    ---@type table<string, GarrisonLosses>
+    ---@type table<string, table<string, GarrisonLosses>>
     local losses = {}
-    for key, loss in pairs(Garrisons.losses) do losses[key] = { count = loss.count, at = loss.at } end
-    return { losses = losses }
+    for key, lost in pairs(Garrisons.losses) do
+        ---@type table<string, GarrisonLosses>
+        local copy = {}
+        for class, loss in pairs(lost) do copy[class] = { count = loss.count, at = loss.at } end
+        losses[key] = copy
+    end
+    ---@type table<string, number>
+    local cold = {}
+    for key, at in pairs(Worldbreaker.cold) do cold[key] = at end
+    return { losses = losses, cold = cold }
 end
 
 ---@param state GarrisonsSave|nil
 function Garrisons.restore(state)
     Garrisons.reset()
     if not state then return end
-    for key, loss in pairs(state.losses) do
-        Garrisons.losses[key] = { count = math.floor(tonumber(loss.count) or 0), at = tonumber(loss.at) or 0 }
+    for key, lost in pairs(state.losses) do
+        ---@type table<string, GarrisonLosses>
+        local copy = {}
+        for class, loss in pairs(lost) do copy[class] = { count = loss.count, at = loss.at } end
+        Garrisons.losses[key] = copy
     end
+    for key, at in pairs(state.cold) do Worldbreaker.cold[key] = at end
 end
 
 return Garrisons
