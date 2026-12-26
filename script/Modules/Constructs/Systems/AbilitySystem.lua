@@ -1,5 +1,6 @@
 local ConstructComponents = require("Modules.Constructs.Components")
 local CoreComponents = require("Modules.Core.Components")
+local PhysicsComponents = require("Modules.Physics.Components")
 local CombatStatusHelper = require("Modules.Constructs.Systems.CombatStatusHelper")
 local ModuleTraits = require("Modules.Constructs.Systems.ModuleTraits")
 local FeedbackCue = require("Shared.Audio.FeedbackCue")
@@ -84,7 +85,6 @@ local function shouldNotifyNpcAbility(ship, game)
     if game.target == ship then return true end
     local playerShip = game.playerShip
     if not playerShip or not playerShip:isValid() then return false end
-    local PhysicsComponents = require("Modules.Physics.Components")
     local sTr = ship:get(PhysicsComponents.Transform)
     local pTr = playerShip:get(PhysicsComponents.Transform)
     local sPos = sTr and sTr:getPos()
@@ -477,7 +477,6 @@ end
 ---@param game Meridian
 ---@return boolean, string|nil
 HANDLERS.gravField = function(ship, fitting, game)
-    local PhysicsComponents = require("Modules.Physics.Components")
     local tr = ship:get(PhysicsComponents.Transform)
     local pos = tr and tr:getPos()
     if not pos then return false, "cannot determine ship position" end
@@ -520,7 +519,6 @@ end
 ---@param game Meridian
 ---@return boolean, string|nil
 HANDLERS.interdictPulse = function(ship, fitting, game)
-    local PhysicsComponents = require("Modules.Physics.Components")
     local tr = ship:get(PhysicsComponents.Transform)
     local pos = tr and tr:getPos()
     if not pos then return false, "cannot determine ship position" end
@@ -876,6 +874,8 @@ HANDLERS.conjoinedFate = function(ship, fitting, game)
     local target = game.target
     local record = target and game.npcs and game.npcs:recordOf(target)
     if not record or not game.npcs:isAlive(record) then return false, "lock a ship first" end
+    local cmp = ship:get(PhysicsComponents.RigidBody)
+    if require("Modules.Exploration.QuietField").holds(cmp and cmp:getRigidBody()) then return false, "nothing fires here" end
     local here = game:shipPosition()
     if not here or game.npcs:distance(record, here) > Units.km(60) then return false, "the target is beyond 60 km" end
     local lasts = fitting.ability.duration or 20

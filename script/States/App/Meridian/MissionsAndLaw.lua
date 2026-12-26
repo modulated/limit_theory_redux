@@ -623,7 +623,7 @@ function Meridian:updateScans(dt)
 end
 
 --- Deterministic check for whether the current system spawns a pirate hideout
---- on its last station (`docks[#docks]`). Shared between station model
+--- on the last of its own stations. Shared between station model
 --- generation (`WorldAndScene`) and hideout marking (`markHideout`).
 ---@param stationCount integer
 ---@return boolean
@@ -648,10 +648,15 @@ end
 ---@param docks StationDock[] this system's stations' docks
 function Meridian:markHideout(docks)
     local places = self.stationPlaces or #docks
+    local key = self:stationKey(places)
     if not self:systemHasHideout(places) then return end
     -- (the last of those the system came with: gone, once destroyed)
-    local dock = docks[#docks]
-    if not dock or dock.key ~= self:stationKey(places) then return end
+    ---@type StationDock|nil
+    local dock = nil
+    for _, d in ipairs(docks) do
+        if d.key == key then dock = d end
+    end
+    if not dock then return end
     dock.faction = Factions.here(Factions.Pirate)
     dock.hideout = true
     -- Stormed and taken, it flies the player's flag

@@ -449,6 +449,7 @@ function MeridianSensors:handleInput(game, dt)
             if sensor then sensor:requestPulse() end
             WorldLabelRenderSystem.pulse()
             FeedbackCue.emit("sensor_pulse")
+            require("Modules.Exploration.Managers.Landmarks"):pulsed(game)
             if wasCloaked then msg = msg .. " Cloak broken by active pulse." end
             game:notify(msg, { 1.0, 0.85, 0.40 })
         elseif self.pulseToastCooldown <= 0 then

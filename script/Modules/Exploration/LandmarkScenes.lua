@@ -1,8 +1,11 @@
 local LandmarkModels = require("Shared.Gen.Models.LandmarkModels")
+local LandmarkGlow = require("Modules.Exploration.LandmarkGlow")
 local PhysicalEntity = require("Modules.PhysicalEntity")
 local PhysicsComponents = require("Modules.Physics.Components")
+local QuietField = require("Modules.Exploration.QuietField")
 local Registry = require("Core.ECS.Registry")
 local RenderingComponents = require("Modules.Rendering.Components")
+local StrayHelm = require("Modules.Exploration.StrayHelm")
 
 --- What stands at the hidden places (Managers/Landmarks), and what it does.
 --- A scene is there only while the player is near; it is built a step a
@@ -40,6 +43,8 @@ local LandmarkScenes = {}
 ---@field parts LandmarkPart[]
 ---@field steps (fun())[] what is still to be built
 ---@field act LandmarkStep|nil
+---@field pulse fun()|nil what a sensor pulse sent beside it does
+---@field gone fun()|nil done as it is taken down
 ---@field __index LandmarkScene|nil
 local Scene = {}
 Scene.__index = Scene
@@ -81,7 +86,7 @@ function Scene:later(step)
     self.steps[#self.steps + 1] = step
 end
 
----@param meshes MeshWithMaterial[]
+---@param meshes MeshWithMaterial[]|RenderComponentFn
 ---@param opts LandmarkPartOpts
 ---@return LandmarkPart
 function Scene:add(meshes, opts)
@@ -148,6 +153,7 @@ function Scene:update(game, dt, d)
 end
 
 function Scene:clear()
+    if self.gone then self.gone() end
     for _, part in ipairs(self.parts) do
         if part.inWorld and self.world then self.world:removeRigidBody(part.body) end
         if part.entity:isValid() then
@@ -547,6 +553,227 @@ function LandmarkScenes.builders.hollow(scene, rng)
     return function(_, dt)
         t = t + dt
         for i, part in ipairs(dust) do scene:turn(part, turned(0.06, 1, 0.04, t * (i == 1 and 0.004 or 0.0065))) end
+    end
+end
+
+--- A gate nobody has fuelled for centuries. Come close and it burns, leaning
+--- towards the ship, and goes out; it will again once they have been away.
+---@param scene LandmarkScene
+---@param rng RNG
+---@return LandmarkStep
+function LandmarkScenes.builders.unlitGate(scene, rng)
+    local RADIUS, NEAR, AWAY, BURNS = 0.5, 1.7, 3.2, 7.0
+    local seed, turn = rng:getInt(1, 100000), rng:getUniform() * 2 * math.pi
+    local flame = LandmarkGlow.flame(scene.place.position, RADIUS, seed % 97)
+    ---@type LandmarkPart|nil
+    local fire = nil
+    scene:later(function()
+        local gate = require("Shared.Gen.Models.PropModels").buildJumpGateModel(seed)
+        scene:add(LandmarkModels.cold(gate, { 0.30, 0.28, 0.27, 0.9 }), { scale = RADIUS, rot = facing(math.cos(turn), 0.06, math.sin(turn)) })
+        fire = scene:add(flame.render, { light = { color = { 1.0, 0.95, 0.84 }, radius = 2.4, power = 0, flood = 30 } })
+        scene:glow(0.4 * math.cos(turn), 0.5, 0.4 * math.sin(turn), 1.2, 1.4)
+    end)
+    ---@type number, boolean
+    local burnt, ready = BURNS, true
+    ---@param game Meridian
+    ---@param dt number
+    ---@param d number away from its middle
+    return function(game, dt, d)
+        if d > AWAY and burnt >= BURNS then ready = true end
+        if ready and d < NEAR and fire then
+            ready, burnt = false, 0
+            require("Shared.Audio.FeedbackCue").emit("landmark_wakes")
+        end
+        burnt = math.min(BURNS, burnt + dt)
+        flame.clock = flame.clock + dt
+        flame.level = ease(burnt / 1.4) * ease((BURNS - burnt) / 2.2)
+        local x, _, z = shipFrom(scene, game)
+        local far = math.max(1e-6, math.sqrt(x * x + z * z))
+        -- It turns after the ship, a little late
+        local k = 1 - math.exp(-1.6 * dt)
+        flame.leanX = flame.leanX + (x / far - flame.leanX) * k
+        flame.leanZ = flame.leanZ + (z / far - flame.leanZ) * k
+        if fire and fire.light then
+            fire.light:setIntensity(7 * flame.level * (0.92 + 0.08 * math.sin(flame.clock * 5.3)))
+        end
+    end
+end
+
+--- Old dishes in a ring. A sensor pulse sent beside it, and for a while they
+--- all listen for whoever sent it (Landmarks.hearing).
+---@param scene LandmarkScene
+---@param rng RNG
+---@return LandmarkStep
+function LandmarkScenes.builders.listeningRing(scene, rng)
+    local RADIUS, COUNT, SIZE = 0.55, 12, 0.17
+    ---@type { part: LandmarkPart, lamp: LandmarkPart, x: number, z: number, px: number, py: number, pz: number }[]
+    local dishes = {}
+    scene:later(function() scene:glow(0, 0.35, 0, 1.4, 2) end)
+    for i = 1, COUNT do
+        local a = (i - 1) / COUNT * 2 * math.pi
+        local x, z = math.cos(a), math.sin(a)
+        -- As they were left: most looking up and out, each its own way
+        local px, py, pz = x * 0.7 + rng:getGaussian() * 0.3, 0.55 + rng:getUniform() * 0.5, z * 0.7 + rng:getGaussian() * 0.3
+        local torn = i % 5 == 2
+        scene:later(function()
+            local part = scene:add(LandmarkModels.dish(), { at = { x * RADIUS, 0, z * RADIUS }, scale = SIZE, solid = true, rot = facing(-px, -py, -pz) })
+            local lamp = scene:add(LandmarkModels.lamp(), { at = { x * RADIUS * 1.03, -0.085, z * RADIUS * 1.03 }, scale = 0.0001,
+                light = { color = { 0.55, 0.85, 1.0 }, radius = 0.35, power = 0 } })
+            dishes[i] = { part = part, lamp = lamp, x = x, z = z, px = px, py = py, pz = pz }
+            if not torn then
+                scene:add(LandmarkModels.ringSpan(RADIUS, a, a + 2 * math.pi / COUNT), { at = { 0, -0.075, 0 } })
+            end
+        end)
+    end
+    local Landmarks = require("Modules.Exploration.Managers.Landmarks")
+    scene.pulse = function()
+        Landmarks.hearing = Landmarks.HEARS
+        require("Shared.Audio.FeedbackCue").emit("landmark_wakes")
+    end
+    ---@type number
+    local awake = 0
+    ---@param game Meridian
+    ---@param dt number
+    return function(game, dt)
+        local want = Landmarks.hearing > 0 and 1 or 0
+        if want == awake and awake == 0 then return end
+        awake = awake + (want - awake) * (1 - math.exp(-1.8 * dt))
+        if want == 0 and awake < 0.005 then awake = 0 end
+        local sx, sy, sz = shipFrom(scene, game)
+        for _, dish in ipairs(dishes) do
+            -- Every one of them turns to the ship
+            local x, y, z = sx - dish.part.x, sy - dish.part.y, sz - dish.part.z
+            local far = math.max(1e-6, math.sqrt(x * x + y * y + z * z))
+            local e = ease(awake)
+            scene:turn(dish.part, facing(-(dish.px * (1 - e) + x / far * e), -(dish.py * (1 - e) + y / far * e), -(dish.pz * (1 - e) + z / far * e)))
+            if dish.lamp.light then dish.lamp.light:setIntensity(2.4 * awake) end
+            dish.lamp.body:setScale(math.max(0.0001, 0.02 * awake))
+            assert(dish.lamp.entity:get(PhysicsComponents.Transform)):setScale(math.max(0.0001, 0.02 * awake))
+        end
+    end
+end
+
+--- A circle of station guns facing outwards, torn off what they guarded.
+--- Between them no gun fires (QuietField).
+---@param scene LandmarkScene
+---@param rng RNG
+---@return LandmarkStep
+function LandmarkScenes.builders.quietField(scene, rng)
+    local RADIUS, COUNT, HOLDS = 0.62, 18, 1.4
+    local KINDS = { "Railgun", "LaserBlue", "FlakCannon", "Laser", "Plasma" }
+    scene:later(function() scene:glow(0, 0.3, 0, 1.5, 2) end)
+    for i = 1, COUNT do
+        local a = (i - 1) / COUNT * 2 * math.pi + rng:getUniformRange(-0.04, 0.04)
+        local kind = KINDS[rng:getInt(1, #KINDS)]
+        local size, rise = rng:getUniformRange(0.022, 0.032), rng:getUniformRange(-0.03, 0.03)
+        local fallen = rng:getUniform() < 0.35
+        local tip = fallen and turned(rng:getGaussian(), rng:getGaussian(), rng:getGaussian() + 0.01, rng:getUniformRange(0.4, 1.3)) or nil
+        scene:later(function()
+            local Weapons = require("Shared.Registries.WeaponRegistry")
+            local x, z = math.cos(a), math.sin(a)
+            local at = { x * RADIUS, rise, z * RADIUS }
+            local rot = facing(x, 0, z)
+            if tip then rot = tip * rot end
+            local guns = require("Shared.Gen.Models.WeaponModels").getTurretMeshes(assert(Weapons:get(Enums.Weapon.Type[kind])))
+            scene:add(LandmarkModels.cold(guns), { at = at, scale = size, rot = rot, solid = true })
+            local low = rot:mulV(Vec3f(0, -size * 0.8, 0))
+            scene:add(LandmarkModels.gunFoot(), { at = { at[1] + low.x, at[2] + low.y, at[3] + low.z }, scale = size, rot = rot })
+        end)
+    end
+    QuietField.at, QuietField.radius = scene.place.position, HOLDS
+    scene.gone = function() QuietField.at = nil end
+    ---@type boolean
+    local said = false
+    ---@param game Meridian
+    ---@param _ number
+    ---@param d number away from its middle
+    return function(game, _, d)
+        if d > HOLDS then said = false return end
+        local ShipActions = require("Input.ActionBindings.ShipActions")
+        if not said and ShipActions.Fire:get() > 0.5 then
+            said = true
+            game:notify("Your guns are ready, and will not fire.", { 0.96, 0.93, 0.84 })
+        end
+    end
+end
+
+--- A lump of remnant, spinning. Whoever passes close is thrown on, the way
+--- they were going (StrayHelm).
+---@param scene LandmarkScene
+---@param rng RNG
+---@return LandmarkStep
+function LandmarkScenes.builders.slingstone(scene, rng)
+    local SIZE, CLOSE, AWAY = 0.09, 0.42, 1.5
+    local ax, az = rng:getUniformRange(-0.4, 0.4), rng:getUniformRange(-0.4, 0.4)
+    ---@type LandmarkPart|nil
+    local stone = nil
+    scene:later(function()
+        stone = scene:add(LandmarkModels.slingstone(rng), { scale = SIZE, solid = true,
+            light = { color = { 0.66, 0.50, 1.0 }, radius = 0.5, power = 1.6 } })
+        require("Shared.Helpers.AsteroidVisuals").setEntityState(stone.entity,
+            { r = 0.30, g = 0.24, b = 0.46, roughness = 0.42, sx = 1, sy = 1, sz = 1, crackGlow = 0 })
+        scene:glow(0.15, 0.2, 0.1, 0.6, 2)
+    end)
+    ---@type number, boolean
+    local angle, ready = rng:getUniform() * 6, true
+    ---@param game Meridian
+    ---@param dt number
+    ---@param d number away from its middle
+    return function(game, dt, d)
+        if stone then
+            angle = (angle + dt * 0.9) % (2 * math.pi)
+            scene:turn(stone, turned(ax, 1, az, angle))
+        end
+        if d > AWAY then ready = true end
+        if not ready or d > CLOSE or speedOf(game) < 0.004 then return end
+        ready = false
+        local Landmarks = require("Modules.Exploration.Managers.Landmarks")
+        local solids, safe = Landmarks.keepClear(game)
+        if StrayHelm.throw(game, solids, safe) then
+            require("Shared.Audio.FeedbackCue").emit("landmark_throw")
+            game:notify("Something has thrown the ship.", { 0.82, 0.74, 1.0 })
+        end
+    end
+end
+
+--- A laboratory with one core still running. Hold still beside it, and it
+--- flies the ship round one loop (StrayHelm).
+---@param scene LandmarkScene
+---@param rng RNG
+---@return LandmarkStep
+function LandmarkScenes.builders.oldPilot(scene, rng)
+    local SIZE, NEAR, AWAY, WAIT = 0.11, 1.0, 1.6, 3.0
+    ---@type LandmarkPart|nil
+    local window = nil
+    scene:later(function()
+        local rot = turned(0.2, 1, 0.1, rng:getUniform() * 6)
+        scene:add(LandmarkModels.lab(rng), { scale = SIZE, solid = true, rot = rot })
+        local at = rot:mulV(Vec3f(0.42 * SIZE, 0.06 * SIZE, 0.42 * SIZE))
+        window = scene:add({}, { at = { at.x, at.y, at.z }, light = { color = { 0.45, 0.80, 1.0 }, radius = 0.16, power = 1.6 } })
+        scene:glow(0.16, 0.2, 0.1, 0.7, 2)
+    end)
+    ---@type number, number, boolean
+    local t, still, ready = 0, 0, true
+    ---@param game Meridian
+    ---@param dt number
+    ---@param d number away from its middle
+    return function(game, dt, d)
+        t = t + dt
+        local flying = StrayHelm.active ~= nil
+        if window and window.light then
+            -- (it thinks a little faster while it has a ship to fly)
+            window.light:setIntensity(1.6 + 0.7 * math.sin(t * (flying and 7 or 1.7)) * math.sin(t * 2.9))
+        end
+        if d > AWAY then ready = true end
+        if flying or not ready or d > NEAR then still = 0 return end
+        still = speedOf(game) < 0.006 and still + dt or 0
+        if still < WAIT then return end
+        still = 0
+        if StrayHelm.loop(game, scene.place.position, SIZE * 1.4) then
+            ready = false
+            require("Shared.Audio.FeedbackCue").emit("landmark_wakes")
+            game:notify("The helm is moving by itself. Touch the thrust to take it back.", { 0.62, 0.84, 1.0 })
+        end
     end
 end
 

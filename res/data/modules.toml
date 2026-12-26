@@ -33,7 +33,8 @@
 #                  Stats: maxShield, shieldRegen, shieldResist, armor, maxHealth,
 #                  cargoMass, hiddenCargo, weaponDamage, weaponTracking,
 #                  weaponRange, thrust, turn, warpSpool, scanRange, miningRate,
-#                  marketReach, signatureRange, signatureAccuracy, jumpRange,
+#                  marketReach, signatureRange, signatureAccuracy, placeRange,
+#                  jumpRange,
 #                  cradle, fleetAura, and those that do more than raise a figure
 #                  (Modules/Constructs/Systems/ModuleTraits.lua): hullThrust,
 #                  wellThrust, exposedArmor, learnedResist, thorns, mournveil,
@@ -42,6 +43,8 @@
 #                  crowsight, warpscent, dread, ledger, hush, covenant
 #   blackMarket    true for a fitting only the pirate hideouts' fences sell,
 #                  made by no recipe (Config.game.hideouts.fittings)
+#   conclave       true for a module only the Astral Conclave's observatories
+#                  sell, made by no recipe
 #   forbidden      true for a weapon outlawed everywhere: contraband to a scan,
 #                  sold nowhere, found in the worst wrecks or built from a
 #                  recipe found there
@@ -2200,4 +2203,13 @@ class = "C"
 description = "Parts the beam of a Worldbreaker round the ship, and thins any capital beam. Shields fill slower for it, and guns hit softer. The people who made the gun made this too, and charged more."
 effects = { add = { breakerWard = 0.8 }, scale = { shieldRegen = 0.75, weaponDamage = 0.9 } }
 
-# The next free module id: 223
+[[module]]
+id = 223
+name = "Deep Astrolabe"
+item = "Deep Astrolabe"
+slot = "module"
+description = "Hears the places no chart shows from much further away. They stay faint, and without a name, until you go and look."
+effects.scale = { placeRange = 2.5 }
+conclave = true
+
+# The next free module id: 224

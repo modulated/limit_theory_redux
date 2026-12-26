@@ -9,7 +9,7 @@
 local StationIconSheet = {
     texture = "ui/station_icons",
     frames = 40,
-    count = 18,
+    count = 19,
     room = 1.1667,
     rows = {
         market = 0,
@@ -29,7 +29,8 @@ local StationIconSheet = {
         relief = 14,
         research = 15,
         academy = 16,
-        undock = 17,
+        conclave = 17,
+        undock = 18,
     },
 }
 
