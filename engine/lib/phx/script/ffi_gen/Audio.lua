@@ -35,6 +35,8 @@ function Loader.defineType()
             void           Audio_SetProceduralMusicState  (Audio*, float intensity, float warp, float docked, float hostility, uint32 seed);
             bool           Audio_StartFlightAudio         (Audio*, float volume);
             void           Audio_StopFlightAudio          (Audio*);
+            bool           Audio_PlayStationAudio         (Audio*, cstr archetype, float volume);
+            void           Audio_StopStationAudio         (Audio*);
             void           Audio_SetFlightAudioVolume     (Audio*, float volume);
             void           Audio_SetFlightAudioState      (Audio*, float flight, float boost, float charge, float travel, float well, float docked);
             void           Audio_SetFlightAudioTimbre     (Audio*, float timbre);
@@ -83,6 +85,8 @@ function Loader.defineType()
                 setProceduralMusicState  = libphx.Audio_SetProceduralMusicState,
                 startFlightAudio         = libphx.Audio_StartFlightAudio,
                 stopFlightAudio          = libphx.Audio_StopFlightAudio,
+                playStationAudio         = libphx.Audio_PlayStationAudio,
+                stopStationAudio         = libphx.Audio_StopStationAudio,
                 setFlightAudioVolume     = libphx.Audio_SetFlightAudioVolume,
                 setFlightAudioState      = libphx.Audio_SetFlightAudioState,
                 setFlightAudioTimbre     = libphx.Audio_SetFlightAudioTimbre,
