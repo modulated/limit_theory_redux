@@ -976,15 +976,24 @@ LUALS_DIAGNOSTIC_CODES = frozenset({
 def load_luals_diagnostic_codes(luals_bin: str | None = None) -> frozenset[str]:
     """Return valid LuaLS diagnostic codes from the installed LuaLS, else the pinned 3.19.2 set."""
     if luals_bin:
-        diag_lua = Path(luals_bin).resolve().parent.parent / "script" / "proto" / "diagnostic.lua"
-        if diag_lua.is_file():
+        bin_path = Path(luals_bin)
+        if bin_path.is_file():
+            diag_lua = bin_path.resolve().parent.parent / "script" / "proto" / "diagnostic.lua"
+            if not diag_lua.is_file():
+                raise CheckError(
+                    f"lua-language-server diagnostic registry not found at {diag_lua} "
+                    f"(derived from {luals_bin})"
+                )
             text = diag_lua.read_text(encoding="utf-8", errors="replace")
             no_comments = "\n".join(re.sub(r"--.*$", "", line) for line in text.splitlines())
             codes: set[str] = set()
             for block in re.findall(r"m\.register\s*\{(.*?)\}", no_comments, re.DOTALL):
                 codes.update(re.findall(r"""['"]([a-z0-9-]+)['"]""", block))
-            if codes:
-                return frozenset(codes)
+            if not codes:
+                raise CheckError(
+                    f"no diagnostic codes parsed from {diag_lua}; LuaLS diagnostic registry format may have changed"
+                )
+            return frozenset(codes)
     return LUALS_DIAGNOSTIC_CODES
 
 
@@ -1732,11 +1741,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.mode == "changed":
         target_files = get_changed_lua_files(args.base_ref)
         if not target_files:
-            early_diags = (
-                []
-                if args.skip_python_checks
-                else check_luarc_globals() + check_luarc_diagnostics() + check_libphx_stub_sync()
+            early_luals_bin = (
+                None if args.skip_luals else resolve_luals(args.luals_bin, luals_dir, not args.no_install)
             )
+            early_diags: list[Diagnostic] = []
+            if not args.skip_python_checks:
+                early_diags.extend(check_luarc_globals())
+            if early_luals_bin is not None or not args.skip_python_checks:
+                early_diags.extend(check_luarc_diagnostics(luals_bin=early_luals_bin))
+            if not args.skip_python_checks:
+                early_diags.extend(check_libphx_stub_sync())
             if early_diags:
                 print("\n=== .luarc.json config & libphx stub sync ===")
                 for d in early_diags:
@@ -1934,18 +1948,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     luarc_diag_diags: list[Diagnostic] = []
     namespace_sync_diags: list[Diagnostic] = []
     libphx_stub_diags: list[Diagnostic] = []
+    if luals_bin is not None or not args.skip_python_checks:
+        print("\n=== .luarc.json diagnostics ===")
+        luarc_diag_diags = check_luarc_diagnostics(luals_bin=luals_bin)
+        for d in luarc_diag_diags:
+            print(f"{d.file}:{d.line}:{d.col}: [ERROR] ({d.code}) {d.message}")
+        print(f"found {len(luarc_diag_diags)} invalid diagnostic config issue(s) in .luarc.json.")
+
     if not args.skip_python_checks:
         print("\n=== .luarc.json globals ===")
         luarc_global_diags = check_luarc_globals()
         for d in luarc_global_diags:
             print(f"{d.file}:{d.line}:{d.col}: [ERROR] ({d.code}) {d.message}")
         print(f"found {len(luarc_global_diags)} untyped global(s) in .luarc.json.")
-
-        print("\n=== .luarc.json diagnostics ===")
-        luarc_diag_diags = check_luarc_diagnostics(luals_bin=luals_bin)
-        for d in luarc_diag_diags:
-            print(f"{d.file}:{d.line}:{d.col}: [ERROR] ({d.code}) {d.message}")
-        print(f"found {len(luarc_diag_diags)} invalid diagnostic config issue(s) in .luarc.json.")
 
         print("\n=== global namespace sync ===")
         namespace_sync_diags = check_namespace_sync()
