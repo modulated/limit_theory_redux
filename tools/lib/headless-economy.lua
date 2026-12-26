@@ -134,6 +134,7 @@ function HeadlessEconomy.setup(opts)
         ComponentStub = stub
         ---@param name string
         function ComponentStub:setComponentName(name) self.componentName = name end
+        ---@return string|nil
         function ComponentStub:getComponentName() return self.componentName end
         package.loaded["Core.ECS.Component"] = ComponentStub
     end
@@ -150,6 +151,7 @@ function HeadlessEconomy.setup(opts)
             ---@param seed integer
             function(self, seed) self.seed = seed end)
         SeedStub = stub
+        ---@return integer
         function SeedStub:getSeed() return self.seed end
         function SeedStub:setComponentName() end
         package.loaded["Modules.Core.Components"] = { Seed = SeedStub }

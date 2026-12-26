@@ -388,6 +388,7 @@ do
         defComp:setCurrentShield(1000)
         local fullOk = AbilitySystem:trigger(ship, "shieldBoost", game)
         check(not fullOk, "shieldBoost refuses when shield is already full")
+        ---@return number
         local function shieldBoostRemaining()
             for _, row in ipairs(AbilitySystem:status(ship)) do
                 if row.key == "shieldBoost" then return row.remaining end

@@ -38,10 +38,12 @@ rawset(table, "unpack", table.unpack or rawget(_G, "unpack"))
 local QuatMT = {}
 QuatMT.__index = QuatMT
 local identityQuat = setmetatable({ x = 0, y = 0, z = 0, w = 1 }, QuatMT)
+---@return BenchPdQuat
 function QuatMT:__mul(_) return identityQuat end
 ---@param v Vec3f
 ---@return Vec3f
 function QuatMT:mulV(v) return Vec3f(v.x, v.y, v.z) end
+---@return BenchPdQuat
 function QuatMT:inverse() return identityQuat end
 
 HeadlessEnv.setGlobal("Quat", {
@@ -76,6 +78,7 @@ local function createMockShotField()
     function field:clearContacts() end
     function field:addContact() end
     function field:setGuidance() end
+    ---@return integer
     function field:step() return 0 end
 
     ---@param x number
@@ -206,16 +209,23 @@ local ProjectileSystem = require("Modules.Constructs.Systems.ProjectileSystem")
 local BenchPdBodyMT = {}
 BenchPdBodyMT.__index = BenchPdBodyMT
 
+---@return Position
 function BenchPdBodyMT:getPos() return self._pos end
 ---@param p Position
 function BenchPdBodyMT:setPos(p) self._pos.x, self._pos.y, self._pos.z = p.x, p.y, p.z end
+---@return Quat
 function BenchPdBodyMT:getRot() return self._rot end
 ---@param r Quat
 function BenchPdBodyMT:setRot(r) self._rot = r end
+---@return Vec3f
 function BenchPdBodyMT:getVelocity() return self._vel end
+---@return Vec3f
 function BenchPdBodyMT:getVelocityA() return self._angVel end
+---@return number
 function BenchPdBodyMT:getScale() return self._scale end
+---@return number
 function BenchPdBodyMT:getBoundingRadius() return self._radius end
+---@return Position
 function BenchPdBodyMT:toWorldScaled(_) return self._pos end
 
 ---@param x number

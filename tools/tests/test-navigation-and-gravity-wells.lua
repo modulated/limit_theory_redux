@@ -207,6 +207,7 @@ HeadlessEnv.setGlobal("Window", {
 ---@field get fun(self: NavMockEntity, cls: ComponentType): TransformComponent|RigidBodyComponent|ShipFlightControlComponent|nil
 local NavMockEntityMethods = {}
 NavMockEntityMethods.__index = NavMockEntityMethods
+---@return string
 function NavMockEntityMethods:__tostring() return self._name end
 
 ---@param name string

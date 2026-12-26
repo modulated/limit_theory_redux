@@ -39,7 +39,9 @@ end
 ---@field mask integer
 local BodyMT = {}
 BodyMT.__index = BodyMT
+---@return Position
 function BodyMT:getPos() return self.pos end
+---@return number
 function BodyMT:getBoundingRadius() return 0.5 end
 ---@param mask integer
 function BodyMT:setCollisionMask(mask) self.mask = mask end
