@@ -2933,6 +2933,7 @@ dependencies = [
  "luajit-ffi-gen",
  "memory-stats",
  "mlua",
+ "naga",
  "notify",
  "parley",
  "rapier3d-f64",

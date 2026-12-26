@@ -241,6 +241,112 @@ fn recorded_layout_matches_naga_for_every_shader() {
     assert!(checked_blocks > 0 && checked_textures > 0);
 }
 
+/// Compile `code` through Naga's GLSL frontend, validator, and SPIR-V backend
+/// with Vulkan `BoundsCheckPolicy::Restrict` policies enabled.
+fn compile_to_spv(
+    code: &str,
+    stage: wgpu::naga::ShaderStage,
+    layout: &ShaderLayout,
+) -> Result<Vec<u32>, String> {
+    let adapted = adapt_single_stage(code, stage, layout)?;
+    let module = parse_adapted(stage, &adapted)?;
+    let info = naga::valid::Validator::new(
+        naga::valid::ValidationFlags::all(),
+        naga::valid::Capabilities::all(),
+    )
+    .validate(&module)
+    .map_err(|e| {
+        format!(
+            "naga validation failed: {}",
+            e.emit_to_string(&adapted.code)
+        )
+    })?;
+
+    let bounds_check_policies = naga::proc::BoundsCheckPolicies {
+        index: naga::proc::BoundsCheckPolicy::Restrict,
+        buffer: naga::proc::BoundsCheckPolicy::Restrict,
+        image_load: naga::proc::BoundsCheckPolicy::Restrict,
+        binding_array: naga::proc::BoundsCheckPolicy::Restrict,
+    };
+    let options = naga::back::spv::Options {
+        bounds_check_policies,
+        ..Default::default()
+    };
+    naga::back::spv::write_vec(&module, &info, &options, None)
+        .map_err(|e| format!("naga SPIR-V codegen failed: {e}"))
+}
+
+fn panic_payload_to_string(payload: Box<dyn std::any::Any + Send>) -> String {
+    if let Some(s) = payload.downcast_ref::<&str>() {
+        (*s).to_string()
+    } else if let Some(s) = payload.downcast_ref::<String>() {
+        s.clone()
+    } else {
+        "non-string panic payload".to_string()
+    }
+}
+
+#[test]
+fn every_shader_compiles_to_spv() {
+    let root = repo_root();
+    let files = shader_files(&root);
+    assert!(
+        files.len() >= 120,
+        "expected 120+ shaders, got {}",
+        files.len()
+    );
+
+    let mut compiled = 0;
+    let mut problems: Vec<String> = Vec::new();
+
+    for file in &files {
+        let rel = file
+            .strip_prefix(&root)
+            .unwrap()
+            .to_string_lossy()
+            .replace('\\', "/");
+        let stage = if rel.contains("/vertex/") {
+            wgpu::naga::ShaderStage::Vertex
+        } else {
+            wgpu::naga::ShaderStage::Fragment
+        };
+        let pre = preprocess(&root, file);
+        let (layout, errors) = ShaderLayout::merge(&[&pre.layout]);
+        if !errors.is_empty() {
+            problems.push(format!("{rel}: layout errors {errors:?}"));
+            continue;
+        }
+
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            compile_to_spv(&pre.code, stage, &layout)
+        })) {
+            Ok(Ok(words)) if !words.is_empty() => {
+                compiled += 1;
+            }
+            Ok(Ok(_)) => {
+                problems.push(format!("{rel}: SPIR-V codegen produced empty output"));
+            }
+            Ok(Err(e)) => {
+                problems.push(format!("{rel}: {e}"));
+            }
+            Err(payload) => {
+                problems.push(format!(
+                    "{rel}: panicked during SPIR-V codegen: {}",
+                    panic_payload_to_string(payload)
+                ));
+            }
+        }
+    }
+
+    println!("spv codegen: compiled {compiled} shader stages to SPIR-V");
+    assert!(
+        problems.is_empty(),
+        "SPIR-V codegen failures:\n  {}",
+        problems.join("\n  ")
+    );
+    assert_eq!(compiled, files.len());
+}
+
 #[test]
 fn view_block_matches_the_rust_struct() {
     let root = repo_root();

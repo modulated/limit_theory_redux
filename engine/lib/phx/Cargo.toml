@@ -94,6 +94,9 @@ rayon = "1.10"
 [dev-dependencies]
 test-log = "0.2"
 criterion = "0.8"
+# Enable Naga's SPIR-V backend in tests on all OS targets (wgpu only enables
+# spv-out when building the Vulkan backend).
+naga = { version = "30", features = ["spv-out"] }
 
 [[bench]]
 name = "worker"
