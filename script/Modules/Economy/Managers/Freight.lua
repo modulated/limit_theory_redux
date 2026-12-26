@@ -345,6 +345,7 @@ function Freight.arriveAt(systemId, manifest)
             if left > 0 and target and not ledger.isHideout then
                 local room = math.floor(target * cfg().exportAbove - (ledger.stock[stack.id] or 0))
                 if room > 0 then
+                    ---@type integer
                     local units = math.min(room, left)
                     ledger.stock[stack.id] = (ledger.stock[stack.id] or 0) + units
                     left = left - units
