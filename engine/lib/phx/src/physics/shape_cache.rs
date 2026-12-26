@@ -98,7 +98,7 @@ impl ShapeCache {
         indices: &[[u32; 3]],
     ) -> rp::SharedShape {
         let decomposed = crate::engine::catch_panic_quietly(|| {
-            rp::SharedShape::convex_decomposition(vertices, indices)
+            super::shape_store::convex_decomposition(vertices, indices)
         });
         if let Ok(shape) = decomposed {
             return shape;

@@ -9,6 +9,7 @@
 ---@field Stop fun()
 ---@field Step fun(budget: number): boolean
 ---@field StepFor fun(budgetMs: number, chunkKB: integer): boolean
+---@field BudgetFor fun(frameMs: number, pressure: number): number
 ---@field UnregisterCallback fun(fn: fun())
 local GC        = {}
 
@@ -118,6 +119,27 @@ function GC.StepFor(budgetMs, chunkKB)
     GC.debug.lastMem = GC.GetMemory()
     GC.debug.spreadFrames = GC.debug.spreadFrames + 1
     return done
+end
+
+-- Share of the frame's time a cycle under way may take, and its bounds (ms).
+local SHARE, SHARE_MIN_MS, SHARE_MAX_MS = 0.15, 0.75, 4
+-- The budget (ms) once the heap is a whole margin over its threshold, and the pressure it starts to rise at.
+local BEHIND_MS, BEHIND_FROM = 16, 0.5
+
+-- How long (ms) the collector may work this frame. An even share of the frame's time: a cycle then runs over
+-- many frames, each a little longer, and no frame stands out. (A budget that grew by 2 ms with each frame of a
+-- cycle made a run of frames 2, 4 ... 12 ms longer twice a second: a visible stutter.)
+-- `pressure`: how far the heap is past its threshold, in margins. Past half a margin the game allocates faster
+-- than the share collects: the budget rises, past a whole one without limit, so the heap stays bounded (and with
+-- it the Rust memory that finalizers free). Longer frames are the price.
+---@param frameMs number the last frame's time
+---@param pressure number
+---@return number
+function GC.BudgetFor(frameMs, pressure)
+    local share = math.max(SHARE_MIN_MS, math.min(SHARE_MAX_MS, frameMs * SHARE))
+    if pressure <= BEHIND_FROM then return share end
+    if pressure >= 1 then return BEHIND_MS * pressure end
+    return share + (BEHIND_MS - share) * (pressure - BEHIND_FROM) / (1 - BEHIND_FROM)
 end
 
 ---@param fn fun()

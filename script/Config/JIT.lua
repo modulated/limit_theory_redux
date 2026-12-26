@@ -15,7 +15,7 @@ if (Config.jit.profile or Config.jit.verbose or Config.jit.loom) and Config.jit.
 end
 
 Config.jit.tune = {
-    maxTrace   = 10000,  -- [1000] Max traces in the cache
+    maxTrace   = 40000,  -- [1000] Max traces in the cache
     maxRecord  = 10000,  -- [4000] Max recorded IR instructions in trace
     maxConst   = 1000,   -- [500] Max IR constants of a trace
     maxSide    = 100,    -- [100] Max side traces per trace
@@ -28,7 +28,7 @@ Config.jit.tune = {
     callUnroll = 3,      -- [3] Max unroll factor for pseudo-recursive calls
     recUnroll  = 2,      -- [2] Min unroll factor for true recursion
     sizeMCode  = 2 ^ 13, -- [32] Size (KB) of each mcode area
-    maxMCode   = 2 ^ 13, -- [512] Total size (KB) of all mcode areas
+    maxMCode   = 2 ^ 16, -- [512] Total size (KB) of all mcode areas
 }
 
 return Config

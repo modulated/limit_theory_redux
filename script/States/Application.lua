@@ -28,6 +28,7 @@ local Survive = require('Core.Util.Survive')
 ---@field gcAdaptive boolean|nil
 ---@field timeScale number|nil
 ---@field prevMem number|nil
+---@field postRenderAt number|nil when the last frame's onPostRender began (Engine:getTime)
 ---@field cleaning boolean|nil
 ---@field gcBehindWarned boolean|nil
 ---@field doScreenshot boolean|nil
@@ -336,6 +337,9 @@ function Application:onPostRender(data)
     Profiler.Begin('App.onPostRender')
 
     local currentMem = GC.GetMemory()
+    local now = Engine:getTime()
+    local frameMs = self.postRenderAt and (now - self.postRenderAt) * 1000 or 0
+    self.postRenderAt = now
 
     -- Initialize previous memory if needed
     if not self.prevMem then
@@ -353,6 +357,14 @@ function Application:onPostRender(data)
         self.gcThresholdKB = currentMem + marginFor(currentMem)
     end
 
+    -- A full collection elsewhere (`collectgarbage('collect')` once a scene is torn down) leaves two things to
+    -- put right. It turns LuaJIT's own collector back on, which then works at any allocation; and it leaves a
+    -- heap far below a threshold set for the old one.
+    GC.Stop()
+    if self.gcAdaptive then
+        self.gcThresholdKB = math.min(self.gcThresholdKB, currentMem + marginFor(currentMem))
+    end
+
     -- Start cleaning if memory exceeds threshold
     if not self.cleaning and currentMem > self.gcThresholdKB then
         self.cleaning = true
@@ -364,23 +376,11 @@ function Application:onPostRender(data)
 
         -- GC work a frame is bounded by time (`GC.StepFor`), not by an amount of memory. Steps sized in KB
         -- became long pauses on a large heap: LuaJIT does GC work in proportion to the KB asked, in one go.
-        --
-        -- A cycle must still end within a few frames. Its last step (LuaJIT's atomic phase) can't be split, and
-        -- it re-scans every table written while the cycle ran, so a cycle spread over dozens of frames ends in
-        -- one long pause. So the budget grows with each frame the cycle has run
-        -- (`spreadFrames`), and with the overshoot above the threshold for a heap that allocates fast. A small
-        -- heap finishes its cycle inside the base budget and pays no more.
-        --
-        -- Past one margin of overshoot the cap gives way: the budget grows with the overshoot without limit. If
-        -- the game allocates faster than the capped budget collects, the heap would otherwise grow for good (and
-        -- with it the Rust memory that finalizers free). Longer frames are the price; the heap stays bounded.
-        local GC_BUDGET_MS, GC_BUDGET_MAX_MS, GC_BUDGET_GROWTH_MS, GC_CHUNK_KB = 2, 16, 2, 32
+        local GC_CHUNK_KB = 32
         local overshoot = math.max(0, currentMem - self.gcThresholdKB)
         local pressure = overshoot / marginFor(self.gcThresholdKB)
-        local budgetMs = math.min(GC_BUDGET_MAX_MS, GC_BUDGET_MS + GC_BUDGET_GROWTH_MS * GC.debug.spreadFrames
-            + (GC_BUDGET_MAX_MS - GC_BUDGET_MS) * math.min(1, pressure))
+        local budgetMs = GC.BudgetFor(frameMs, pressure)
         if pressure > 1 then
-            budgetMs = GC_BUDGET_MAX_MS * pressure
             if not self.gcBehindWarned then
                 self.gcBehindWarned = true
                 Log.Warn("GC is behind the allocation rate: heap %.0f MB, %.1fx its margin over the threshold; "
@@ -406,7 +406,7 @@ function Application:onPostRender(data)
             end
         end
 
-        -- **! seems to be a bug: engine restarts GC on collect, so we stop it again**
+        -- A step restarts LuaJIT's own collector
         GC.Stop()
 
         Profiler.End()

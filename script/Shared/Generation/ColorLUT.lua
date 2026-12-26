@@ -31,34 +31,36 @@ local function GenerateColorLUT(rng, iterations, variation, rough)
         v = v * rough
     end
 
-    -- Evaluate the generated bezier at each of the 256 texel locations
-    ---@type List<Vec3f>
-    local points = List()
+    -- Evaluate the generated bezier at each of the 256 texel locations. A
+    -- channel at a time, in one list of numbers folded in place: with a new
+    -- vector for each step, a table made over 100,000 of them, and a sky makes
+    -- up to a dozen tables.
+    local count = #cPoints
+    ---@type number[][]
+    local channels = { {}, {}, {} }
+    for i = 1, count do
+        local p = cPoints[i]
+        channels[1][i], channels[2][i], channels[3][i] = p.x, p.y, p.z
+    end
+    ---@type number[]
+    local texels = {}
+    ---@type number[]
+    local fold = {}
     for i = 0, 255 do
         local t = i / 255
-        ---@type List<Vec3f>
-        local interp = cPoints:clone()
-        while #interp > 1 do
-            ---@type List<Vec3f>
-            local newInterp = List()
-            for j = 1, #interp - 1 do
-                local p0 = interp[j + 0]
-                local p1 = interp[j + 1]
-                newInterp:add(p0:lerp(p1, t))
+        for channel = 1, 3 do
+            local values = channels[channel]
+            for j = 1, count do fold[j] = values[j] end
+            for last = count - 1, 1, -1 do
+                for j = 1, last do fold[j] = fold[j] + t * (fold[j + 1] - fold[j]) end
             end
-            interp = newInterp
+            texels[i * 3 + channel] = fold[1]
         end
-        points:add(interp[1])
     end
 
     do                                          -- Write the output into a byte buffer and transfer to texture
         local bytes = Bytes.Create(256 * 3 * 4) -- Transfer in RGB32F format
-        for i = 1, #points do
-            local point = points[i]
-            bytes:writeF32(point.x)
-            bytes:writeF32(point.y)
-            bytes:writeF32(point.z)
-        end
+        for i = 1, #texels do bytes:writeF32(texels[i]) end
 
         self:setDataBytes(bytes, PixelFormat.RGB, DataFormat.Float)
     end

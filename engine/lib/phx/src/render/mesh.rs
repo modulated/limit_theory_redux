@@ -610,6 +610,18 @@ impl Mesh {
         self.shared.as_ref().collision_shapes.scaled_count()
     }
 
+    /// A mesh that takes over the buffers of one made elsewhere (a worker thread).
+    pub(crate) fn from_buffers(vertices: Vec<Vertex>, indices: Vec<i32>) -> Mesh {
+        let mesh = Mesh::new();
+        {
+            let shared = &mut *mesh.shared.as_mut();
+            shared.vertex = vertices;
+            shared.index = indices;
+            shared.version += 1;
+        }
+        mesh
+    }
+
     pub fn get_vertex_data(&self) -> Ref<'_, [Vertex]> {
         Ref::map(self.shared.as_ref(), |shared| shared.vertex.as_slice())
     }
