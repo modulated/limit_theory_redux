@@ -703,5 +703,219 @@ StationSieges.reset()
 ContractBoard:reset()
 Relief:reset()
 
+print("8. Cross-system fallback for crewed ships and insured replacements")
+local CrewedShips = require("Modules.Economy.Managers.CrewedShips")
+local GalaxyEconomy = require("Modules.Economy.Managers.GalaxyEconomy")
+local PlayerForces = require("Modules.Economy.Managers.PlayerForces")
+local PlayerStations = require("Modules.Economy.Managers.PlayerStations")
+local K = PlayerForces.Kind
+
+---@param sKey string
+---@param systemId integer
+---@param label string
+---@param isHideout? boolean
+---@return GalaxyLedger
+local function mockLedger(sKey, systemId, label, isHideout)
+    ---@type GalaxyLedger
+    local ledger = {
+        systemId = systemId,
+        label = label,
+        isHideout = isHideout,
+        at = 0,
+        stock = {},
+        target = {},
+        recipes = {},
+        seed = 1,
+    }
+    GalaxyEconomy.stations[sKey] = ledger
+    return ledger
+end
+
+-- 8a. Last friendly station falls; skips hideouts, destroyed outposts, and lost stations,
+-- relocates crewed ships and parked insured hulls to surviving GalaxyEconomy station.
+StationSieges.reset()
+PlayerForces:reset()
+PlayerFleet:reset()
+ShipInsurance:reset()
+PlayerStations:reset()
+GalaxyEconomy.stations = {}
+rawset(mock, "homeStation", nil)
+said = {}
+for i = #docks, 1, -1 do docks[i] = nil end
+for i = #spots, 1, -1 do spots[i] = nil end
+local soloFrontier = build(1, "tradeHub")
+local soloHideout = build(3, "hideout")
+docks[1], docks[2] = soloFrontier, soloHideout
+spots[1], spots[2] = soloFrontier.position, soloHideout.position
+StationSieges.enter(game)
+
+-- Distractors that must be skipped
+StationSieges.states["2:0"] = { lost = true }
+mockLedger("2:0", 2, "Lost Hub")
+mockLedger("2:1", 2, "Pirate Den", true)
+mockLedger("2:2", 2, "Haven Exchange")
+mockLedger("3:1", 3, "Farther Port")
+PlayerStations.stations[1] = {
+    id = 1, kind = "depot", name = "Ruined Outpost", systemId = 2, anchorId = "o:2:1",
+    position = { x = 0, y = 0, z = 0 }, defense = { destroyed = true },
+    income = { taxes = 0, sales = 0, purchases = 0 },
+}
+
+PlayerWallet.balance = 1e7
+local crewInsuredShip = assert(PlayerFleet:commission(assert(Hulls:getByName("Behemoth")), soloFrontier.key))
+assert(ShipInsurance:buy(crewInsuredShip, "hull"))
+local crewUninsuredShip = assert(PlayerFleet:commission(assert(Hulls:getByName("Scarab")), soloFrontier.key))
+local parkedInsuredShip = assert(PlayerFleet:commission(assert(Hulls:getByName("Harpy")), soloFrontier.key))
+assert(ShipInsurance:buy(parkedInsuredShip, "hull"))
+
+assert(PlayerForces:hire(K.Trader, 1, soloFrontier.key, 0, crewInsuredShip))
+assert(PlayerForces:hire(K.Trader, 1, soloFrontier.key, 0, crewUninsuredShip))
+assert(PlayerForces:hire(K.Trader, 1, soloFrontier.key, 0))
+
+StationSieges.fall(game, soloFrontier, "siege")
+check(#PlayerFleet:parkedAt(soloFrontier.key) == 0,
+    "zero ships remain or commission at destroyed frontier station")
+check(#PlayerFleet:parkedAt("2:0") == 0 and #PlayerFleet:parkedAt("2:1") == 0 and #PlayerFleet:parkedAt("p:1") == 0,
+    "lost stations, pirate hideouts, and destroyed outposts are skipped as fallback")
+local atHaven = PlayerFleet:parkedAt("2:2")
+check(#atHaven == 3 and crewInsuredShip.stationKey == "2:2" and crewUninsuredShip.stationKey == "2:2",
+    "both crewed ships and parked insured replacement land at surviving cross-system fallback")
+check(crewInsuredShip.crewId == nil and crewUninsuredShip.crewId == nil,
+    "relocated crewed ships are cleanly detached from departed crews")
+check(told("2 crewed ships relocated to Haven Exchange."),
+    "settlement log reports relocated crewed ships with destination station name")
+check(told("1 ship insured: a bare hull for each is waiting at Haven Exchange."),
+    "settlement log reports insured replacement at cross-system fallback")
+check(told("3 crews left your service: no berths for them."),
+    "settlement log still reports crew berth departures")
+
+-- 8b. Priority: game.homeStation > surviving PlayerStations outpost (lowest id) > GalaxyEconomy
+StationSieges.reset()
+PlayerForces:reset()
+PlayerFleet:reset()
+ShipInsurance:reset()
+PlayerStations:reset()
+GalaxyEconomy.stations = {}
+said = {}
+for i = #docks, 1, -1 do docks[i] = nil end
+for i = #spots, 1, -1 do spots[i] = nil end
+local outpostTestDock = build(1, "tradeHub")
+docks[1] = outpostTestDock
+spots[1] = outpostTestDock.position
+StationSieges.enter(game)
+PlayerStations.stations[5] = {
+    id = 5, kind = "depot", name = "Outpost Five", systemId = 2, anchorId = "o:2:5",
+    position = { x = 0, y = 0, z = 0 }, income = { taxes = 0, sales = 0, purchases = 0 },
+}
+PlayerStations.stations[2] = {
+    id = 2, kind = "depot", name = "Outpost Two", systemId = 3, anchorId = "o:3:2",
+    position = { x = 0, y = 0, z = 0 }, income = { taxes = 0, sales = 0, purchases = 0 },
+}
+mockLedger("4:1", 4, "Distant Hub")
+rawset(mock, "homeStation", { key = "4:1", systemId = 4, name = "Distant Hub" })
+local homeShip = assert(PlayerFleet:commission(assert(Hulls:getByName("Behemoth")), outpostTestDock.key))
+assert(PlayerForces:hire(K.Trader, 1, outpostTestDock.key, 0, homeShip))
+StationSieges.fall(game, outpostTestDock, "siege")
+check(homeShip.stationKey == "4:1" and told("1 crewed ship relocated to Distant Hub."),
+    "valid cross-system game.homeStation takes priority as fallback")
+
+-- Now without homeStation, lowest-id surviving PlayerStation takes priority over GalaxyEconomy
+StationSieges.reset()
+PlayerForces:reset()
+PlayerFleet:reset()
+ShipInsurance:reset()
+rawset(mock, "homeStation", nil)
+said = {}
+for i = #docks, 1, -1 do docks[i] = nil end
+for i = #spots, 1, -1 do spots[i] = nil end
+local outpostTestDock2 = build(2, "refinery")
+docks[1] = outpostTestDock2
+spots[1] = outpostTestDock2.position
+StationSieges.enter(game)
+local outpostShip = assert(PlayerFleet:commission(assert(Hulls:getByName("Behemoth")), outpostTestDock2.key))
+assert(PlayerForces:hire(K.Trader, 1, outpostTestDock2.key, 0, outpostShip))
+StationSieges.fall(game, outpostTestDock2, "siege")
+check(outpostShip.stationKey == "p:2" and told("1 crewed ship relocated to Outpost Two."),
+    "lowest-id surviving player outpost is selected deterministically over GalaxyEconomy")
+
+-- 8c. No surviving friendly station anywhere in the galaxy
+StationSieges.reset()
+PlayerForces:reset()
+PlayerFleet:reset()
+ShipInsurance:reset()
+PlayerStations:reset()
+GalaxyEconomy.stations = {}
+rawset(mock, "homeStation", nil)
+said = {}
+for i = #docks, 1, -1 do docks[i] = nil end
+for i = #spots, 1, -1 do spots[i] = nil end
+local lastStation = build(1, "tradeHub")
+local lastHideout = build(3, "hideout")
+docks[1], docks[2] = lastStation, lastHideout
+spots[1], spots[2] = lastStation.position, lastHideout.position
+StationSieges.enter(game)
+mockLedger("2:9", 2, "Only Hideout", true)
+PlayerStations.stations[9] = {
+    id = 9, kind = "depot", name = "Broken Base", systemId = 2, anchorId = "o:2:9",
+    position = { x = 0, y = 0, z = 0 }, defense = { destroyed = true },
+    income = { taxes = 0, sales = 0, purchases = 0 },
+}
+
+PlayerWallet.balance = 1e7
+local doomedInsured = assert(PlayerFleet:commission(assert(Hulls:getByName("Behemoth")), lastStation.key))
+assert(ShipInsurance:buy(doomedInsured, "hull"))
+local doomedUninsured = assert(PlayerFleet:commission(assert(Hulls:getByName("Scarab")), lastStation.key))
+local doomedParked = assert(PlayerFleet:commission(assert(Hulls:getByName("Harpy")), lastStation.key))
+assert(ShipInsurance:buy(doomedParked, "hull"))
+
+assert(PlayerForces:hire(K.Trader, 1, lastStation.key, 0, doomedInsured))
+assert(PlayerForces:hire(K.Trader, 1, lastStation.key, 0, doomedUninsured))
+assert(PlayerForces:hire(K.Trader, 1, lastStation.key, 0))
+
+StationSieges.fall(game, lastStation, "siege")
+check(#PlayerFleet:parkedAt(lastStation.key) == 0,
+    "no surviving station: zero insured replacements commissioned at destroyed key")
+check(PlayerFleet:get(doomedInsured.id) == nil and PlayerFleet:get(doomedUninsured.id) == nil
+    and PlayerFleet:get(doomedParked.id) == nil,
+    "no surviving station: destroyed crewed and parked ships are removed cleanly")
+local ghostShips = 0
+for id in pairs(PlayerFleet.ships) do
+    if id ~= PlayerFleet.activeId then ghostShips = ghostShips + 1 end
+end
+check(ghostShips == 0, "no surviving station: zero ghost replacement ships commissioned anywhere")
+check(told("2 crewed ships lost with it: no surviving station to relocate to."),
+    "no surviving station: lost crewed ships are logged distinctly from crew departures")
+check(told("3 crews left your service: no berths for them."),
+    "no surviving station: crew departures are still logged")
+
+-- 8d. CrewedShips.lose / PlayerForces:remove lost-station guard and destKey override
+StationSieges.reset()
+PlayerForces:reset()
+PlayerFleet:reset()
+ShipInsurance:reset()
+StationSieges.states["5:1"] = { lost = true }
+local guardedShip = assert(PlayerFleet:commission(assert(Hulls:getByName("Behemoth")), "5:1"))
+assert(ShipInsurance:buy(guardedShip, "hull"))
+local guardedUnit = assert(PlayerForces:hire(K.Trader, 5, "5:1", 0, guardedShip))
+PlayerForces:remove(guardedUnit.id)
+check(#PlayerFleet:parkedAt("5:1") == 0 and PlayerFleet:get(guardedShip.id) == nil,
+    "PlayerForces:remove skips commissioning at a station marked lost by StationSieges.isLost")
+
+local redirectedShip = assert(PlayerFleet:commission(assert(Hulls:getByName("Behemoth")), "5:1"))
+assert(ShipInsurance:buy(redirectedShip, "hull"))
+local redirectedUnit = assert(PlayerForces:hire(K.Trader, 5, "5:1", 0, redirectedShip))
+CrewedShips.lose(redirectedUnit, "5:2")
+local atRedirect = PlayerFleet:parkedAt("5:2")
+check(#atRedirect == 1 and atRedirect[1].hullId == redirectedShip.hullId,
+    "CrewedShips.lose commissions insured replacement at explicit live destKey")
+
+StationSieges.reset()
+PlayerForces:reset()
+PlayerFleet:reset()
+ShipInsurance:reset()
+PlayerStations:reset()
+GalaxyEconomy.stations = {}
+rawset(mock, "homeStation", nil)
+
 print(string.format("test-station-sieges: %d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

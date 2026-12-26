@@ -1,5 +1,6 @@
 local Hulls = require("Shared.Registries.Hulls")
 local Fittings = require("Shared.Registries.Fittings")
+local Loaded = require("Shared.Helpers.Loaded")
 local PlayerFleet = require("Modules.Constructs.Managers.PlayerFleet")
 local ShipInsurance = require("Modules.Economy.Managers.ShipInsurance")
 
@@ -26,7 +27,7 @@ local ShipInsurance = require("Modules.Economy.Managers.ShipInsurance")
 ---@field wage fun(kindConfig: PlayerForceKindConfig, ship: PlayerShip): integer
 ---@field board fun(unit: PlayerUnit, ship: PlayerShip)
 ---@field park fun(unit: PlayerUnit, stationKey: string): PlayerShip|nil
----@field lose fun(unit: PlayerUnit): PlayerShip|nil
+---@field lose fun(unit: PlayerUnit, destKey?: string): PlayerShip|nil
 ---@field roleStats fun(unit: PlayerUnit, ship: PlayerShip, role: NpcRoleStats): NpcRoleStats
 local CrewedShips = {
     --- What a pilot can do with a ship of the player's, by the kinds of
@@ -180,17 +181,25 @@ function CrewedShips.park(unit, stationKey)
 end
 
 --- A unit is gone, and the ship it had with it. A covered one is replaced by
---- a bare hull at the unit's home base.
+--- a bare hull at `destKey` (defaulting to the unit's home base), unless the
+--- destination is missing or lost.
 ---@param unit PlayerUnit
+---@param destKey? string
 ---@return PlayerShip|nil lost
-function CrewedShips.lose(unit)
+function CrewedShips.lose(unit, destKey)
     local ship = CrewedShips.shipOf(unit)
     unit.shipId = nil
     if not ship then return nil end
     local hullId = ShipInsurance:claim(ship)
     local hull = hullId and Hulls:get(hullId)
     PlayerFleet.ships[ship.id] = nil
-    if hull then PlayerFleet:commission(hull, unit.homeKey) end
+    ---@type string|nil
+    local targetKey = destKey ~= nil and destKey or unit.homeKey
+    local stationSieges = Loaded.get("Modules.NPC.StationSieges")
+    local lost = targetKey ~= nil and stationSieges ~= nil and stationSieges.isLost(targetKey)
+    if hull and targetKey and not lost then
+        PlayerFleet:commission(hull, targetKey)
+    end
     return ship
 end
 
