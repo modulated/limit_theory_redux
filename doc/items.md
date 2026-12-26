@@ -458,6 +458,13 @@ with the game, hull and shields as last seen.
   sensor together into a **Warhound Drone** (recipes 50–52, about 52,000 credits of goods).
 - **Mercenaries** are hired for `mercenary.hireCost` and paid `mercenary.wagePerHour` for every
   hour of game time, wherever you are. When the wages cannot be paid, they leave.
+- **A pilot for one of your ships** (`Modules/Economy/Managers/CrewedShips.lua`,
+  `forces.ownShip`): a ship parked at the station you are docked at can be given to a miner,
+  harvester, trader or escort for a quarter of the fee and 40% of the wage (more in a large or
+  capital hull). A miner needs a mining laser fitted, a harvester a tractor beam, siphon or
+  collector, an escort a gun. What they bring in goes by the ship's hold and tools, from half to
+  twice what a hired pilot does; in the system you are in they fly the ship itself, with its fit.
+  Dismissed, they park it at their home base. Destroyed, it is lost, hull cover aside.
 
 Outposts, with the state of their defences, are saved with the game, and built again from their
 records whenever the player comes back to the system.

@@ -4,6 +4,7 @@ local OreData = require("Shared.Data.OreData")
 local LunarOps = require("Modules.Economy.Managers.LunarOps")
 local Gatefire = require("Modules.Navigation.Managers.Gatefire")
 local Copy = require("Shared.Copy")
+local CrewedShips = require("Modules.Economy.Managers.CrewedShips")
 
 --- The ships and crew that work for the player:
 ---   * Combat units: drones (launched from an outpost hangar) and hired
@@ -118,6 +119,7 @@ local PlayerForces = {
 ---@field awaySystemId integer|nil a harvester working another system than its home's
 ---@field awayJumps integer|nil how far that is
 ---@field ward integer|nil the crew a Security chief has this warship escort
+---@field shipId integer|nil the player's own ship it flies (CrewedShips)
 ---@field at NpcPoint|nil where a warship left behind in another system than its home waits
 
 PlayerForces.Kind = {
@@ -280,6 +282,8 @@ end
 ---@return number
 function PlayerForces.unitWage(unit)
     local kc = unit and PlayerForces.configOf(unit.kind)
+    local ship = CrewedShips.shipOf(unit)
+    if kc and ship then return CrewedShips.wage(kc, ship) end
     return (kc and kc.wagePerHour) or 0
 end
 
@@ -408,8 +412,9 @@ end
 ---@param systemId integer
 ---@param homeKey string
 ---@param now number game time
+---@param ship PlayerShip|nil the player's parked ship to put them in: a lower fee and wage (CrewedShips)
 ---@return PlayerUnit|nil unit, string|nil reason
-function PlayerForces:hire(kind, systemId, homeKey, now)
+function PlayerForces:hire(kind, systemId, homeKey, now, ship)
     if not PlayerForces.isValidKind(kind) or kind == PlayerForces.Kind.Drone then
         return nil, "unknown crew role"
     end
@@ -417,7 +422,9 @@ function PlayerForces:hire(kind, systemId, homeKey, now)
         return nil, "this base has all the crew/ships it can berth"
     end
     local kc = PlayerForces.configOf(kind)
-    local fee = (kc and kc.hireCost) or 5000
+    local refusal = ship and CrewedShips.refusal(kind, ship)
+    if refusal then return nil, refusal end
+    local fee = (kc and ship and CrewedShips.fee(kc, ship)) or (kc and kc.hireCost) or 5000
     local gear = PlayerForces.gearOf(kind)
     local hangar = #gear > 0 and require("Modules.Economy.Managers.PlayerFactories"):hangar(homeKey)
     if hangar then
@@ -440,7 +447,12 @@ function PlayerForces:hire(kind, systemId, homeKey, now)
     end
     -- Settle accrued wages before adding a new earner
     if (self.paidUntil or 0) < (now or 0) then self:payWages(now or 0) end
-    return newUnit(self, kind, systemId, homeKey, now or 0)
+    local unit = newUnit(self, kind, systemId, homeKey, now or 0)
+    if ship then
+        CrewedShips.board(unit, ship)
+        unit.name = ship.name
+    end
+    return unit
 end
 
 --- What a crew takes out of storage to be hired, and gives back when
@@ -496,9 +508,13 @@ function PlayerForces:setHome(id, systemId, homeKey)
     return true
 end
 
---- Take a unit off the books (dismissed, recalled, or destroyed).
+--- Take a unit off the books (dismissed, recalled, or destroyed). A ship of
+--- the player's it still has goes with it: one dismissed parks it first
+--- (`CrewedShips.park`).
 ---@param id integer
 function PlayerForces:remove(id)
+    local unit = self.units[id]
+    if unit then CrewedShips.lose(unit) end
     self.units[id] = nil
 end
 
@@ -606,6 +622,7 @@ function PlayerForces:payWages(now)
             PlayerForces.recordLedger(entry.unit, now, "wage", "Wages paid", -share)
         else
             PlayerForces.returnGear(entry.unit)
+            CrewedShips.park(entry.unit, entry.unit.homeKey)
             self.units[entry.unit.id] = nil
             left[#left + 1] = entry.unit.id
             events[#events + 1] = {
@@ -877,10 +894,11 @@ end
 ---@param basePerCycle number
 ---@param bonus number
 ---@param cycles integer
+---@param output number what its ship does against a hired pilot's own
 ---@return integer
-local function cappedCycleUnits(basePerCycle, bonus, cycles)
+local function cappedCycleUnits(basePerCycle, bonus, cycles, output)
     local maxPerCycle = math.min(MAX_OFFSCREEN_CARGO, math.ceil(basePerCycle * 1.5))
-    local perCycle = math.min(maxPerCycle, math.floor(basePerCycle * (1 + bonus)))
+    local perCycle = math.floor(math.min(maxPerCycle, basePerCycle * (1 + bonus)) * output + 1e-6)
     return math.max(0, perCycle * cycles)
 end
 
@@ -1091,7 +1109,7 @@ local function settleOffscreenExtraction(
     unit, item, hangar, systemId, hostility, cycles, kc, crewBonus, now, getLedgerIndex, events, spec
 )
     local baseUnits = (kc and kc.unitsPerCycle) or spec.defaultUnitsPerCycle
-    local units = cappedCycleUnits(baseUnits, crewBonus, cycles)
+    local units = cappedCycleUnits(baseUnits, crewBonus, cycles, CrewedShips.outputOf(unit))
     if not item or units <= 0 then return end
 
     local unitPrice, sellLedger = offscreenSaleQuote(
@@ -1203,9 +1221,10 @@ function PlayerForces:workUnits(list, now)
                         Logistics:crewBonus(unit), now, getLedgerIndex, events, HARVESTER_EXTRACTION)
 
                 elseif unit.kind == PlayerForces.Kind.Trader then
+                    local output = CrewedShips.outputOf(unit)
                     if unit.order == PlayerForces.Order.Deposit then
                         -- Supply Home Hangar: buy missing inputs for active leases at homeKey
-                        local budget = cycles * ((kc and kc.supplyBudget) or 4500)
+                        local budget = math.floor(cycles * ((kc and kc.supplyBudget) or 4500) * output)
                         local boughtUnits = 0
                         local spent = 0
                         for _, lease in ipairs(PlayerFactories:leases(unit.homeKey)) do
@@ -1238,7 +1257,7 @@ function PlayerForces:workUnits(list, now)
                         else
                             -- Nothing needed by factories: run bounded market arbitrage instead
                             local cr, tradedUnits, tradedName = runOffscreenTrade(
-                                getLedgerIndex(), aroundCache, systemId, cycles, kc, 0.75)
+                                getLedgerIndex(), aroundCache, systemId, cycles, kc, 0.75 * output)
                             if cr > 0 then
                                 PlayerWallet:add(cr, unit.name .. " trade profit")
                                 unit.earned = (unit.earned or 0) + cr
@@ -1250,7 +1269,7 @@ function PlayerForces:workUnits(list, now)
                         end
                     else
                         local cr, tradedUnits, tradedName = runOffscreenTrade(
-                            getLedgerIndex(), aroundCache, systemId, cycles, kc, 1.0)
+                            getLedgerIndex(), aroundCache, systemId, cycles, kc, output)
                         if cr > 0 then
                             PlayerWallet:add(cr, unit.name .. " trade profit")
                             unit.earned = (unit.earned or 0) + cr
@@ -1366,6 +1385,7 @@ function PlayerForces:snapshot()
             awayJumps = unit.awayJumps,
             ward = unit.ward,
             at = unit.at,
+            shipId = unit.shipId,
         }
     end
     table.sort(units, function(a, b) return a.id < b.id end)

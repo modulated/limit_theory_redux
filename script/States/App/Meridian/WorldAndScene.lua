@@ -918,7 +918,7 @@ end
 ---@return ArmedShipConstruction|nil
 function Meridian:armedConstruction(construction)
     if not construction then return nil end
-    local loadout = self.playerShip and self.playerShip:get(ConstructComponents.Loadout)
+    local loadout = construction.ship:get(ConstructComponents.Loadout)
     if not loadout then return construction end
     ---@type WeaponMount[]
     local turrets = {}
@@ -937,7 +937,7 @@ function Meridian:armedConstruction(construction)
         end
     end
     if #turrets == 0 then
-        Log.Debug("The player's ship has nothing in its mounts: flying unarmed")
+        Log.Debug("A ship of the player's has no gun in its mounts: flying unarmed")
         return nil
     end
     if #turrets == #(construction.turrets or {}) then return construction end

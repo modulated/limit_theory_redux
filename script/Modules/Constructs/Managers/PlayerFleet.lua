@@ -42,6 +42,7 @@ local ShipFittingSystem = require("Modules.Constructs.Systems.ShipFittingSystem"
 ---@field traitOf fun(ship: PlayerShip|nil): FittingDefinition|nil
 ---@field fittingCount fun(ship: PlayerShip|LoadoutComponent|nil): integer
 ---@field fittingIds fun(ship: PlayerShip|LoadoutComponent|nil): integer[]
+---@field fitOut fun(ship: PlayerShip|nil, entity: Entity, turrets: WeaponMount[], handBack?: fun(def: FittingDefinition)): LoadoutComponent|nil
 ---@field recordMountSizes fun(ship: PlayerShip, entity: Entity)
 ---@field describe fun(ship: PlayerShip|nil): string
 ---@field classLine fun(ship: PlayerShip|nil): string
@@ -60,7 +61,8 @@ local PlayerFleet = {
 ---@field hullId integer
 ---@field name string what its pilot calls it: its hull's name until renamed
 ---@field mountSizes table<string, string>|nil mount id -> its size class, from the built ship
----@field stationKey string|nil where it is parked (nil while it is flown)
+---@field stationKey string|nil where it is parked (nil while it is flown, by the player or a pilot)
+---@field crewId integer|nil the unit it is given to (PlayerForces, CrewedShips)
 ---@field weapons table<string, integer> mount id -> fitting id
 ---@field modules table<integer, integer> slot -> fitting id
 ---@field auxiliaries table<integer, integer>|nil auxiliary slot -> fitting id
@@ -184,6 +186,7 @@ end
 function PlayerFleet:setActive(ship, stationKey)
     if not ship or not self.ships[ship.id] then return false, "no such ship" end
     if ship.id == self.activeId then return false, "you are flying it" end
+    if ship.crewId then return false, "one of your pilots has it" end
     if stationKey and ship.stationKey ~= stationKey then
         return false, "that ship is not at this station"
     end
@@ -202,6 +205,7 @@ end
 function PlayerFleet:decommission(ship, store)
     if not ship or not self.ships[ship.id] then return false, "no such ship" end
     if ship.id == self.activeId then return false, "you are flying it" end
+    if ship.crewId then return false, "one of your pilots has it" end
     if self.fittingCount(ship) > 0 then
         return false, "it still has fittings in it: strip it first"
     end
@@ -370,19 +374,15 @@ function PlayerFleet.recordMountSizes(ship, entity)
     end
 end
 
---- Put the active ship's fit onto an entity that has just been built, and
---- work the stats out. Anything the hull has no room for is handed back --
---- which should not happen, since a fit is made on the hull it is for, but a
---- changed hull definition should not swallow a module.
+--- Put a ship's fit onto an entity that has just been built for it. The
+--- caller works the stats out after (`ShipFittingSystem:apply`).
+---@param ship PlayerShip|nil
 ---@param entity Entity
 ---@param turrets WeaponMount[] the builder's turret records
----@param spare StockComponent|nil where fittings with nowhere to go are put
----@return integer returned how many were handed back
----@return integer lost how many of those there was no `spare` for
-function PlayerFleet:restore(entity, turrets, spare)
-    if not entity then return 0, 0 end
-    local ship = self:active()
-    local hull = self.hullOf(ship)
+---@param handBack? fun(def: FittingDefinition) takes each fitting the hull has no room for
+---@return LoadoutComponent|nil
+function PlayerFleet.fitOut(ship, entity, turrets, handBack)
+    local hull = PlayerFleet.hullOf(ship)
     local moduleSlots = hull and hull.moduleSlots or 0
     local auxiliarySlots = hull and hull.auxiliarySlots or 0
     local keystoneSlots = hull and hull.keystoneSlots or 0
@@ -390,8 +390,7 @@ function PlayerFleet:restore(entity, turrets, spare)
     if not loadout then
         loadout = entity:add(ConstructComponents.Loadout(moduleSlots, auxiliarySlots, keystoneSlots))
     end
-    if not loadout then return 0, 0 end
-    loadout.flownByPlayer = true
+    if not loadout then return nil end
     loadout:setModuleSlots(moduleSlots)
     loadout:setAuxiliarySlots(auxiliarySlots)
     loadout:setKeystoneSlots(keystoneSlots)
@@ -407,21 +406,13 @@ function PlayerFleet:restore(entity, turrets, spare)
         targetable:setSizeClass(HullSizeClass.forHull(hull))
     end
     ShipFittingSystem:setMounts(entity, turrets)
-    if ship then PlayerFleet.recordMountSizes(ship, entity) end
-    if not ship then
-        ShipFittingSystem:apply(entity)
-        return 0, 0
-    end
+    if not ship then return loadout end
+    PlayerFleet.recordMountSizes(ship, entity)
 
-    local returned, lost = 0, 0
     ---@param def FittingDefinition
-    local function handBack(def)
-        returned = returned + 1
-        -- (over a full hold if need be: a hull whose mounts have changed since
-        -- the game was saved must not cost its pilot a gun)
-        if not spare or spare:restore(def.itemId, 1) < 1 then lost = lost + 1 end
+    local function noRoom(def)
+        if handBack then handBack(def) end
     end
-
     ---@type table<string, { mountId: string, sizeClass: string|nil, turret: TurretComponent, entity: Entity|nil, body: RigidBody|nil, minimumTurretScale: number|nil }>
     local mounts = {}
     for _, mount in ipairs(ShipFittingSystem:mounts(entity)) do
@@ -438,8 +429,62 @@ function PlayerFleet:restore(entity, turrets, spare)
         if def and mount and fitsSize and ShipFittingSystem:weaponFits(def, mount.sizeClass) then
             loadout:setWeapon(mountId, def)
         elseif def then
-            handBack(def)
+            noRoom(def)
         end
+    end
+    for slot, id in pairs(ship.modules or {}) do
+        local def = Fittings:get(id)
+        if def and slot <= moduleSlots and ShipFittingSystem:moduleFits(def, loadout.hullClass) then
+            loadout:setModule(slot, def)
+        elseif def then
+            noRoom(def)
+        end
+    end
+    for slot, id in pairs(ship.auxiliaries or {}) do
+        local def = Fittings:get(id)
+        if def and slot <= auxiliarySlots and ShipFittingSystem:auxiliaryFits(def, loadout.hullClass) then
+            loadout:setAuxiliary(slot, def)
+        elseif def then
+            noRoom(def)
+        end
+    end
+    for slot, id in pairs(ship.keystones or {}) do
+        local def = Fittings:get(id)
+        if def and slot <= keystoneSlots and ShipFittingSystem:keystoneFits(def, loadout.hullClass) then
+            loadout:setKeystone(slot, def)
+        elseif def then
+            noRoom(def)
+        end
+    end
+    return loadout
+end
+
+--- Put the active ship's fit onto an entity that has just been built, and
+--- work the stats out. Anything the hull has no room for is handed back --
+--- which should not happen, since a fit is made on the hull it is for, but a
+--- changed hull definition should not swallow a module.
+---@param entity Entity
+---@param turrets WeaponMount[] the builder's turret records
+---@param spare StockComponent|nil where fittings with nowhere to go are put
+---@return integer returned how many were handed back
+---@return integer lost how many of those there was no `spare` for
+function PlayerFleet:restore(entity, turrets, spare)
+    if not entity then return 0, 0 end
+    local ship = self:active()
+    local returned, lost = 0, 0
+    ---@param def FittingDefinition
+    local function handBack(def)
+        returned = returned + 1
+        -- (over a full hold if need be: a hull whose mounts have changed since
+        -- the game was saved must not cost its pilot a gun)
+        if not spare or spare:restore(def.itemId, 1) < 1 then lost = lost + 1 end
+    end
+    local loadout = PlayerFleet.fitOut(ship, entity, turrets, handBack)
+    if not loadout then return 0, 0 end
+    loadout.flownByPlayer = true
+    if not ship then
+        ShipFittingSystem:apply(entity)
+        return 0, 0
     end
     -- A starting gun: in the smallest free mount that takes it
     if ship.pendingWeapons then
@@ -469,30 +514,6 @@ function PlayerFleet:restore(entity, turrets, spare)
             if def and not placed then handBack(def) end
         end
         ship.pendingWeapons = nil
-    end
-    for slot, id in pairs(ship.modules or {}) do
-        local def = Fittings:get(id)
-        if def and slot <= moduleSlots and ShipFittingSystem:moduleFits(def, loadout.hullClass) then
-            loadout:setModule(slot, def)
-        elseif def then
-            handBack(def)
-        end
-    end
-    for slot, id in pairs(ship.auxiliaries or {}) do
-        local def = Fittings:get(id)
-        if def and slot <= auxiliarySlots and ShipFittingSystem:auxiliaryFits(def, loadout.hullClass) then
-            loadout:setAuxiliary(slot, def)
-        elseif def then
-            handBack(def)
-        end
-    end
-    for slot, id in pairs(ship.keystones or {}) do
-        local def = Fittings:get(id)
-        if def and slot <= keystoneSlots and ShipFittingSystem:keystoneFits(def, loadout.hullClass) then
-            loadout:setKeystone(slot, def)
-        elseif def then
-            handBack(def)
-        end
     end
 
     ShipFittingSystem:apply(entity)

@@ -19,6 +19,9 @@ return function(MeridianClass, D)
     local Wanted = D.Wanted
     local StolenGoods = D.StolenGoods
     local PlayerForces = D.PlayerForces
+    local PlayerFleet = D.PlayerFleet
+    local CrewedShips = require("Modules.Economy.Managers.CrewedShips")
+    local ShipFittingSystem = require("Modules.Constructs.Systems.ShipFittingSystem")
     local LunarOps = D.LunarOps
     local Logistics = require("Modules.Economy.Managers.Logistics")
     local LootSystem = D.LootSystem
@@ -456,6 +459,26 @@ function Meridian:armyNodes(fleet, ship, tacticalOrder, anchorPos)
     return nodes
 end
 
+--- Fit out a ship of the player's for the pilot it is given to.
+---@param ship PlayerShip
+---@param construction ArmedShipConstruction
+---@return ArmedShipConstruction|nil armed its guns, for the battery
+function Meridian:fitCrewedShip(ship, construction)
+    PlayerFleet.fitOut(ship, construction.ship, construction.turrets)
+    ShipFittingSystem:apply(construction.ship)
+    -- Its fit may add to its hull and shields: it sets out with them full
+    local health = construction.ship:get(CoreComponentsAll.Health)
+    local defense = construction.ship:get(ConstructComponents.Defense)
+    if health then health:setCurrentHealth(health:getMaxHealth()) end
+    if defense then defense:setCurrentShield(defense:getMaxShield()) end
+    local armed = self:armedConstruction(construction)
+    ---@type table<string, boolean>
+    local guns = {}
+    for _, mountId in ipairs(armed and armed.mountIds or {}) do guns[mountId] = true end
+    self.weaponCombat:addRiders(construction, guns)
+    return armed
+end
+
 --- Fly one unit: an NPC ship of its role near its home station/outpost, with
 --- its order as its job and its hull and shields as last seen.
 ---@param unit PlayerUnit
@@ -489,7 +512,11 @@ function Meridian:spawnUnit(unit)
         if not post then return nil end
         spot, lunarMoon = post, moon
     end
-    local record = self.npcs:spawn(role, spot, 7919 * unit.id + 101)
+    -- In a ship of the player's: that hull, with what is fitted to it
+    local ship = CrewedShips.shipOf(unit)
+    local record = self.npcs:spawn(role, spot, 7919 * unit.id + 101,
+        ship and CrewedShips.roleStats(unit, ship, Config.game.npc.roles[role]) or nil,
+        ship and function(construction) return self:fitCrewedShip(ship, construction) end or nil)
     if not record then return nil end
     record.unit = unit
     record.label = unit.name
@@ -745,15 +772,18 @@ function Meridian:updatePlayerForces(dt)
     end
     for id, record in pairs(self.forceRecords or {}) do
         local unit = PlayerForces:get(id)
-        if not unit or NpcSystem:isRemoved(record) then
+        -- (one whose wreck is cleared already, in a long frame, was still destroyed)
+        if not unit or (NpcSystem:isRemoved(record) and not NpcSystem:isDead(record)) then
             -- Lost elsewhere (an escort with a crew off-screen)
             if not NpcSystem:isRemoved(record) then self.npcs:remove(record, "lost") end
             self.forceRecords[id] = nil
         elseif NpcSystem:isDead(record) then
+            local ship = CrewedShips.shipOf(unit)
             PlayerForces:remove(id)
             Logistics:reportLoss(unit, self.galaxy.systems[self.currentSystemId or 1].name, self.simTime or 0)
             self.forceRecords[id] = nil
-            self:alert("SHIP LOST", string.format("%s was destroyed.", unit.name), { 1.0, 0.4, 0.3 })
+            self:alert("SHIP LOST", string.format(ship and "%s was destroyed, and its pilot with it." or "%s was destroyed.",
+                unit.name), { 1.0, 0.4, 0.3 })
             ShipVoice.play("crew_lost")
         elseif record.entity:isValid() then
             local health = record.entity:get(CoreComponentsAll.Health)
@@ -1012,6 +1042,8 @@ function Meridian:unitStatus(unit)
     local role = PlayerForces.roleOf(unit.kind)
     ---@type { maxHealth: number, maxShield: number }
     local stats = Config.game.npc.roles[role] or Config.game.npc.roles.hiredMercenary
+    local hull = PlayerFleet.hullOf(CrewedShips.shipOf(unit))
+    if hull then stats = hull.stats end
     status.maxHull, status.maxShield = stats.maxHealth, stats.maxShield
     status.hull, status.shield = unit.hull or stats.maxHealth, unit.shield or stats.maxShield
     if record and record.entity:isValid() then
@@ -1052,14 +1084,15 @@ end
 --- Hire any crew member or mercenary at any docked NPC station or player outpost.
 ---@param kind string one of PlayerForces.HIREABLE_ORDER
 ---@param homeKey string|nil defaults to the currently docked station/outpost
+---@param ship PlayerShip|nil the player's parked ship to put them in (CrewedShips)
 ---@return PlayerUnit|nil
-function Meridian:hireCrew(kind, homeKey)
+function Meridian:hireCrew(kind, homeKey, ship)
     local dock = self.docked
     local key = homeKey or (dock and dock.key)
     if not key then return nil end
     local outpost = PlayerStations:byKey(key)
     local targetSys = (outpost and outpost.systemId) or (self.currentSystemId or 1)
-    local unit, reason = PlayerForces:hire(kind, targetSys, key, self.simTime or 0)
+    local unit, reason = PlayerForces:hire(kind, targetSys, key, self.simTime or 0, ship)
     if not unit then
         self:notify("Cannot hire: " .. tostring(reason), { 1.0, 0.4, 0.3 })
         return nil
@@ -1068,6 +1101,12 @@ function Meridian:hireCrew(kind, homeKey)
         self:spawnUnit(unit)
     end
     local kc = PlayerForces.configOf(kind) or {}
+    if ship then
+        self:notify(string.format("%s has a pilot: %s paid, %s/hr, based at %s.", unit.name,
+            PlayerWallet.format(CrewedShips.fee(kc, ship)), PlayerWallet.format(PlayerForces.unitWage(unit)),
+            self:baseName(key)), { 0.3, 1.0, 0.45 })
+        return unit
+    end
     self:notify(string.format("%s hired for %s (%s/hr) at %s.",
         unit.name, PlayerWallet.format(kc.hireCost or 0),
         PlayerWallet.format(kc.wagePerHour or 0), self:baseName(key)),
@@ -1154,7 +1193,11 @@ function Meridian:releaseUnit(unit)
         self:notify(unit.name .. " recalled to storage.", { 0.6, 0.9, 1.0 })
     else
         local gear = PlayerForces.gearOf(unit.kind)
-        if #gear > 0 then
+        local ship = CrewedShips.park(unit, unit.homeKey)
+        if ship then
+            self:notify(string.format("%s's pilot dismissed: the ship is parked at %s.", ship.name,
+                self:baseName(unit.homeKey)), { 0.6, 0.9, 1.0 })
+        elseif #gear > 0 then
             ---@type string[]
             local names = {}
             for _, def in ipairs(gear) do names[#names + 1] = def.displayName end

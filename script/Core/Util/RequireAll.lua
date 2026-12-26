@@ -118,9 +118,10 @@ function collectAllLuaFiles(path, processFile, processResults)
         ---@type string
         local fileName = files[i]
         if fileName:sub(-4) == ".lua" then
-            fileName = fileName:gsub('%..*$', '')
-            if fileName:len() > 0 then
-                results[fileName] = processFile(fileName, path .. '.' .. fileName)
+            ---@type string
+            local moduleName = fileName:gsub('%..*$', '')
+            if moduleName:len() > 0 then
+                results[moduleName] = processFile(moduleName, path .. '.' .. moduleName)
             end
         end
     end

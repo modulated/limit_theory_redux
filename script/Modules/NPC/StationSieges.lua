@@ -393,6 +393,8 @@ local function settle(game, dock)
         if to and PlayerForces:setHome(unit.id, game.currentSystemId or 1, to.key) then
             moved = moved + 1
         else
+            -- (a ship of the player's they had waits where the rest went)
+            if to then require("Modules.Economy.Managers.CrewedShips").park(unit, to.key) end
             PlayerForces:remove(unit.id)
             left = left + 1
         end

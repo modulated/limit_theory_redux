@@ -2,6 +2,7 @@ local Action = require("Modules.NPC.Actions.Action")
 local Actions = require("Modules.NPC.Actions")
 local Factions = require("Modules.NPC.Factions")
 local PlayerForces = require("Modules.Economy.Managers.PlayerForces")
+local CrewedShips = require("Modules.Economy.Managers.CrewedShips")
 local PlayerFactories = require("Modules.Economy.Managers.PlayerFactories")
 local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
 local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
@@ -528,7 +529,7 @@ local function pickSupplyRun(npc, ctx, unit, homeDock)
     if not hangar then return nil end
 
     local kc = PlayerForces.configOf(unit.kind)
-    local budget = math.min((kc and kc.supplyBudget) or 4500, PlayerWallet:get())
+    local budget = math.min(((kc and kc.supplyBudget) or 4500) * CrewedShips.outputOf(unit), PlayerWallet:get())
     if budget <= 0 then return nil end
 
     for _, lease in ipairs(leases) do
@@ -711,7 +712,7 @@ local function pickFallbackProfitRun(npc, ctx, unit, npcDocks, outposts)
     local idx = ctx.rng and ctx.rng:getInt(1, topN) or 1
     local pick = candidates[idx]
     local kc = PlayerForces.configOf(unit.kind)
-    local budget = (kc and kc.supplyBudget) or 4500
+    local budget = ((kc and kc.supplyBudget) or 4500) * CrewedShips.outputOf(unit)
     local cap = ensureCargo(npc).capacity or 32
     local qty = math.max(1, math.min(cap, math.floor(pick.srcUnits * 0.4), math.floor(budget / math.max(1, pick.srcPrice))))
     pick.qty = qty
@@ -775,7 +776,7 @@ local function pickProfitRun(npc, ctx, unit)
     local topN = math.min(3, #candidates)
     local idx = ctx.rng and ctx.rng:getInt(1, topN) or 1
     local pick = candidates[idx]
-    local budget = 7500
+    local budget = 7500 * CrewedShips.outputOf(unit)
     local cap = ensureCargo(npc).capacity or 32
     local qty = math.max(1, math.min(cap, math.floor(pick.srcUnits * 0.4), math.floor(budget / math.max(1, pick.srcPrice))))
     pick.qty = qty
@@ -789,7 +790,7 @@ end
 local function pickHarvestTarget(npc, ctx, unit)
     local h = systemHostility(ctx)
     local kc = PlayerForces.configOf(unit.kind)
-    local units = (kc and kc.unitsPerCycle) or 6
+    local units = math.floor(((kc and kc.unitsPerCycle) or 6) * CrewedShips.outputOf(unit) + 0.5)
     local seed = unit.id * 47 + (unit.cycles or 0) + 1
 
     -- 1. Live ResourceZones (gas clouds / radiation vents) or SalvageSites
@@ -937,7 +938,8 @@ return function(_npc, _ctx)
             ---@type NpcAction[]
             local list = {
                 Actions.MoveTo(rock.position, rock.radius * 1.5 + 0.1, "Flying to belt"),
-                Actions.MineAt(rock, Config.game.mining.timePerUnit * OreData.cutTime(rock.itemId)),
+                Actions.MineAt(rock, Config.game.mining.timePerUnit * OreData.cutTime(rock.itemId)
+                    / CrewedShips.outputOf(unit)),
             }
             if dock then
                 list[#list + 1] = Actions.DockAt(dock)
