@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) GamepadState
+---@class (exact) GamepadState: ffi.cdata*
 GamepadState = {}
 
 ---@return uint64

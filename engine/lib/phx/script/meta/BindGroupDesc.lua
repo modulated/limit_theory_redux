@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) BindGroupDesc
+---@class (exact) BindGroupDesc: ffi.cdata*
 ---@field Create fun(shader: Shader, group: integer): BindGroupDesc
 BindGroupDesc = {}
 

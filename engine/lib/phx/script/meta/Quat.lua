@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) Quat
+---@class (exact) Quat: ffi.cdata*
 ---@field Create fun(x: number, y: number, z: number, w: number): Quat
 ---@field Identity fun(): Quat
 ---@field FromAxisAngle fun(axis: Vec3f, radians: number): Quat

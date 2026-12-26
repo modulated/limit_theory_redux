@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) Triangle
+---@class (exact) Triangle: ffi.cdata*
 Triangle = {}
 
 ---@return Plane

@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) MouseState
+---@class (exact) MouseState: ffi.cdata*
 MouseState = {}
 
 ---@param control MouseControl

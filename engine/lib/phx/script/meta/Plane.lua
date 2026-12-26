@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) Plane
+---@class (exact) Plane: ffi.cdata*
 Plane = {}
 
 ---@return Error

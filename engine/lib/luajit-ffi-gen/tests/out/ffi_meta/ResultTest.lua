@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) ResultTest
+---@class (exact) ResultTest: ffi.cdata*
 ---@field ResultPrimitive fun(): integer
 ---@field ResultErr fun(): integer
 ---@field ResultOption fun(): integer?

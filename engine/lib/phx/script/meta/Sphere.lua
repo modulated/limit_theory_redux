@@ -1,5 +1,5 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) Sphere
+---@class (exact) Sphere: ffi.cdata*
 Sphere = {}

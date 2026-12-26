@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) RockIndex
+---@class (exact) RockIndex: ffi.cdata*
 ---@field Create fun(): RockIndex
 RockIndex = {}
 

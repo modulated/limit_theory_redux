@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) Tex1D
+---@class (exact) Tex1D: ffi.cdata*
 ---@field Create fun(r: Renderer, size: integer, format: TexFormat): Tex1D
 ---@field CreateDesc fun(r: Renderer, size: integer, format: TexFormat, mips: integer, usage: integer): Tex1D
 Tex1D = {}

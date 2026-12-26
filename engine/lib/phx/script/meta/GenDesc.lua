@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) GenDesc
+---@class (exact) GenDesc: ffi.cdata*
 ---@field Create fun(shader: Shader): GenDesc
 GenDesc = {}
 

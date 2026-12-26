@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) Engine
+---@class (exact) Engine: ffi.cdata*
 ---@field Abort fun()
 ---@field GetBits fun(): integer
 ---@field ConsoleColor fun(): boolean

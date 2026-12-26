@@ -2,7 +2,7 @@
 ---@meta
 
 -- Contains collection of different text styling properties.
----@class (exact) TextStyle
+---@class (exact) TextStyle: ffi.cdata*
 ---@field Create fun(): TextStyle
 TextStyle = {}
 

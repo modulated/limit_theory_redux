@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) EnumTest
+---@class (exact) EnumTest: ffi.cdata*
 ---@field New fun(myEnum: MyEnum1): EnumTest
 EnumTest = {}
 

@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) Material
+---@class (exact) Material: ffi.cdata*
 Material = {}
 
 -- Number of `MaterialParams` members the last refresh added (zeroed).

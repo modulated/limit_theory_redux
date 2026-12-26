@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) Math
+---@class (exact) Math: ffi.cdata*
 ---@field Bezier3 fun(x: number, y1: number, y2: number, y3: number): number
 ---@field Bezier4 fun(x: number, y1: number, y2: number, y3: number, y4: number): number
 ---@field Clamp fun(x: number, a: number, b: number): number

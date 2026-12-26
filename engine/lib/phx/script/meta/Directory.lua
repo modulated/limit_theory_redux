@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) Directory
+---@class (exact) Directory: ffi.cdata*
 ---@field Open fun(path: string): Directory?
 ---@field Change fun(cwd: string): boolean
 ---@field Create fun(path: string): boolean

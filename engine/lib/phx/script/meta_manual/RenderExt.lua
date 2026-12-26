@@ -28,7 +28,7 @@
 ---@field public clearInput fun(self: RenderPass, slot: integer)
 ---@field public setBindGroup fun(self: RenderPass, group: integer, bindGroup: BindGroup)
 ---@field public drawMesh fun(self: RenderPass, mesh: Mesh)
----@field public drawMeshInstanced fun(self: RenderPass, mesh: Mesh, instances: ffi.cdata*, count: integer)
+---@field public drawMeshInstanced fun(self: RenderPass, mesh: Mesh, instances: InstanceData, count: integer)
 ---@field public drawInstancedIndices fun(self: RenderPass, mesh: Mesh, indices: ffi.cdata*, count: integer)
 ---@field public drawFullscreen fun(self: RenderPass)
 ---@field public setViewport fun(self: RenderPass, x: number, y: number, width: number, height: number)
@@ -76,7 +76,7 @@ function Shader:blockType(name) end
 ---@field public view fun(self: Tex1D, opts?: TexViewOpts): TexView
 ---@field public genMipmap fun(self: Tex1D)
 ---@field public getDataBytes fun(self: Tex1D, pf: PixelFormat, df: DataFormat): Bytes
----@field public setDataBytes fun(self: Tex1D, data: Bytes|ffi.cdata*, pf: PixelFormat, df: DataFormat)
+---@field public setDataBytes fun(self: Tex1D, data: Bytes, pf: PixelFormat, df: DataFormat)
 ---@field public setTexel fun(self: Tex1D, x: integer, r: number, g: number, b: number, a: number)
 
 ---@class (exact) Tex2D: ffi.cdata*
@@ -91,7 +91,7 @@ function Shader:blockType(name) end
 ---@field public deepClone fun(self: Tex2D): Tex2D
 ---@field public genMipmap fun(self: Tex2D)
 ---@field public getDataBytes fun(self: Tex2D, pf: PixelFormat, df: DataFormat): Bytes
----@field public setDataBytes fun(self: Tex2D, data: Bytes|ffi.cdata*, pf: PixelFormat, df: DataFormat)
+---@field public setDataBytes fun(self: Tex2D, data: Bytes, pf: PixelFormat, df: DataFormat)
 ---@field public setTexel fun(self: Tex2D, x: integer, y: integer, r: number, g: number, b: number, a: number)
 ---@field public free fun(self: Tex2D)
 
@@ -100,7 +100,7 @@ function Shader:blockType(name) end
 ---@field public view fun(self: Tex3D, opts?: TexViewOpts): TexView
 ---@field public genMipmap fun(self: Tex3D)
 ---@field public getDataBytes fun(self: Tex3D, pf: PixelFormat, df: DataFormat): Bytes
----@field public setDataBytes fun(self: Tex3D, data: Bytes|ffi.cdata*, pf: PixelFormat, df: DataFormat)
+---@field public setDataBytes fun(self: Tex3D, data: Bytes, pf: PixelFormat, df: DataFormat)
 
 ---@class (exact) TexCube: ffi.cdata*
 ---@field public Create fun(size: integer, format: TexFormat, desc?: TexDesc): TexCube
@@ -111,7 +111,7 @@ function Shader:blockType(name) end
 ---@field public saveLevel fun(self: TexCube, path: string, level: integer)
 ---@field public getDataBytes fun(self: TexCube, face: CubeFace, level: integer, pf: PixelFormat|TexFormat, df: DataFormat): Bytes
 ---@field public genMipmap fun(self: TexCube)
----@field public setDataBytes fun(self: TexCube, data: Bytes|ffi.cdata*, face: CubeFace, level: integer, pf: PixelFormat|TexFormat, df: DataFormat)
+---@field public setDataBytes fun(self: TexCube, data: Bytes, face: CubeFace, level: integer, pf: PixelFormat|TexFormat, df: DataFormat)
 ---@field public genIRMap fun(self: TexCube, sampleCount: integer): TexCube
 
 --------------------------------------------------------------------------------

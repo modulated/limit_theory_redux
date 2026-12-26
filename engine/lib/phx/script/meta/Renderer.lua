@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) Renderer
+---@class (exact) Renderer: ffi.cdata*
 Renderer = {}
 
 -- After a script error while drawing: end the pass it left open and

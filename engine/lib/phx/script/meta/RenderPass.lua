@@ -1,5 +1,5 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) RenderPass
+---@class (exact) RenderPass: ffi.cdata*
 RenderPass = {}

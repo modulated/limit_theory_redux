@@ -3,7 +3,7 @@
 
 -- Collection of named payloads.
 -- Elements ordered by insertion order.
----@class (exact) PayloadTable
+---@class (exact) PayloadTable: ffi.cdata*
 ---@field Create fun(): PayloadTable
 PayloadTable = {}
 

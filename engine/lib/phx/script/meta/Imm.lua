@@ -1,5 +1,5 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) Imm
+---@class (exact) Imm: ffi.cdata*
 Imm = {}

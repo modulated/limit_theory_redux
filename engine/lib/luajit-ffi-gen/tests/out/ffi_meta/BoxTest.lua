@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) BoxTest
+---@class (exact) BoxTest: ffi.cdata*
 BoxTest = {}
 
 ---@param val integer

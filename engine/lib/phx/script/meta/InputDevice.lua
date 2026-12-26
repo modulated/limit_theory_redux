@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) InputDevice
+---@class (exact) InputDevice: ffi.cdata*
 InputDevice = {}
 
 ---@param other InputDevice

@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) ContactIndex
+---@class (exact) ContactIndex: ffi.cdata*
 ---@field Create fun(): ContactIndex
 ContactIndex = {}
 

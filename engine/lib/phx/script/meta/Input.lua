@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) Input
+---@class (exact) Input: ffi.cdata*
 Input = {}
 
 ---@return KeyboardState

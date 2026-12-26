@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) Time
+---@class (exact) Time: ffi.cdata*
 ---@field GetLocal fun(): Time
 ---@field GetUtc fun(): Time
 ---@field GetRaw fun(): integer

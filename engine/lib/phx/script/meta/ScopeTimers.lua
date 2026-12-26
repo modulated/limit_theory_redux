@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) ScopeTimers
+---@class (exact) ScopeTimers: ffi.cdata*
 ---@field Create fun(): ScopeTimers
 ScopeTimers = {}
 

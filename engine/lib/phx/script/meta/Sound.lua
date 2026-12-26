@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) Sound
+---@class (exact) Sound: ffi.cdata*
 ---@field Load fun(path: string, isLooping: boolean): Sound?
 Sound = {}
 

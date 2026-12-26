@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) SDF
+---@class (exact) SDF: ffi.cdata*
 ---@field Create fun(sx: integer, sy: integer, sz: integer): SDF
 SDF = {}
 

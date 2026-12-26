@@ -76,6 +76,7 @@ _C_INT32_TYPES = frozenset({
 _C_UINT64_TYPES = frozenset({"uint64", "uint64_t", "size_t", "usize"})
 _C_INT64_TYPES = frozenset({"int64", "int64_t", "isize", "long long", "intptr_t"})
 _C_FLOAT_TYPES = frozenset({"float", "double"})
+_C_VARARG_LUA_TYPE = "number|string|boolean|ffi.cdata*|nil"
 _C_TYPE_KEYWORDS = frozenset({
     "int", "char", "short", "long", "float", "double", "void",
     "bool", "const", "signed", "unsigned", "struct",
@@ -317,7 +318,7 @@ def map_c_type(
     if "(*" in s:
         return "ffi.cdata*" if is_return else _map_func_ptr_type(s, meta_types, cdata_subclasses, typedefs)
     if s == "...":
-        return "unknown"
+        return _C_VARARG_LUA_TYPE
 
     base, ptr_depth = _normalize_c_type(s)
 
@@ -328,7 +329,7 @@ def map_c_type(
     if ptr_depth == 1 and base in meta_types:
         if is_return:
             return base if base in cdata_subclasses else "ffi.cdata*"
-        return f"{base}|ffi.cdata*|nil"
+        return f"{base}|nil"
     if ptr_depth == 1 and is_return:
         resolved_ptr = _resolve_typedef(base, typedefs)
         if resolved_ptr in _C_UINT64_TYPES and "FfiUint64Array" in meta_types:
@@ -375,7 +376,7 @@ def format_function_signature(
     formatted_params: list[str] = []
     for idx, param in enumerate(decl.params, start=1):
         if param.c_type.strip() == "...":
-            formatted_params.append("...: unknown")
+            formatted_params.append(f"...: {_C_VARARG_LUA_TYPE}")
             continue
         lua_type = (
             map_c_type(param.c_type, meta_types, cdata_subclasses, typedefs, is_return=False)

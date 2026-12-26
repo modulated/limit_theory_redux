@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) CubeGen
+---@class (exact) CubeGen: ffi.cdata*
 CubeGen = {}
 
 -- Generate for up to about `budget` seconds of GPU time (at least one

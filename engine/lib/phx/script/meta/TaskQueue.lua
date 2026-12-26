@@ -4,7 +4,7 @@
 -- Task queue is a worker threads manager.
 -- It can be used to start either custom Lua scripts in a separate threads or predefined engine workers.
 -- When started workers can accept tasks and return their results.
----@class (exact) TaskQueue
+---@class (exact) TaskQueue: ffi.cdata*
 TaskQueue = {}
 
 -- Start Lua worker with provided script file.

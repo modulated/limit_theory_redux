@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) PipelineDesc
+---@class (exact) PipelineDesc: ffi.cdata*
 ---@field Create fun(shader: Shader): PipelineDesc
 PipelineDesc = {}
 

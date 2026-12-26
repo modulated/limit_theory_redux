@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) Mesh
+---@class (exact) Mesh: ffi.cdata*
 ---@field Create fun(): Mesh
 ---@field Load fun(name: string): Mesh
 ---@field FromBytes fun(buf: Bytes): Mesh

@@ -70,7 +70,7 @@ impl ImplInfo {
             self.doc
                 .iter()
                 .for_each(|d| ffi_gen.add_class_definition(format!("-- {d}")));
-            ffi_gen.add_class_definition(format!("---@class (exact) {module_name}"));
+            ffi_gen.add_class_definition(format!("---@class (exact) {module_name}: ffi.cdata*"));
             ffi_gen.add_class_definition(format!("{module_name} = {{}}\n"));
         }
 

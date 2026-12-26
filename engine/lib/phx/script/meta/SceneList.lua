@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) SceneList
+---@class (exact) SceneList: ffi.cdata*
 ---@field Create fun(): SceneList
 SceneList = {}
 

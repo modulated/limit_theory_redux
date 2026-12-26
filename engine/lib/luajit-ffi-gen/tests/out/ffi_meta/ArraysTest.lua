@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) ArraysTest
+---@class (exact) ArraysTest: ffi.cdata*
 ArraysTest = {}
 
 ---@param data integer[]

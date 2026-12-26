@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) Audio
+---@class (exact) Audio: ffi.cdata*
 ---@field Create fun(): Audio
 Audio = {}
 

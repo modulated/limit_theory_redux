@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) Profiler
+---@class (exact) Profiler: ffi.cdata*
 ---@field IsEnabled fun(): boolean
 ---@field RequestToggle fun()
 ---@field PendingToggle fun(): boolean

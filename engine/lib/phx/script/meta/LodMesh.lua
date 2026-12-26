@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) LodMesh
+---@class (exact) LodMesh: ffi.cdata*
 ---@field Create fun(): LodMesh
 ---@field FromMesh fun(mesh: Mesh, lod1Dist: number, lod1Ratio: number, lod2Dist: number, lod2Ratio: number): LodMesh
 LodMesh = {}

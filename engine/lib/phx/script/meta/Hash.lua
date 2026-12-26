@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) Hash
+---@class (exact) Hash: ffi.cdata*
 ---@field FNV32 fun(buf: integer[], buf_size: integer|uint64): integer
 ---@field FNV64 fun(buf: integer[], buf_size: integer|uint64): uint64
 ---@field FNVStr32 fun(s: string): integer

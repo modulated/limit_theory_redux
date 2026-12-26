@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) Resource
+---@class (exact) Resource: ffi.cdata*
 ---@field Exists fun(ty: ResourceType, name: string): boolean
 ---@field GetPath fun(ty: ResourceType, name: string): string
 ---@field LoadBytes fun(ty: ResourceType, name: string): Bytes

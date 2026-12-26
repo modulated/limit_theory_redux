@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) MeshBakeJob
+---@class (exact) MeshBakeJob: ffi.cdata*
 MeshBakeJob = {}
 
 -- Fraction of bake work completed, in `[0.0, 1.0]`.

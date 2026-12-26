@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) KeyboardState
+---@class (exact) KeyboardState: ffi.cdata*
 KeyboardState = {}
 
 ---@param button KeyboardButton

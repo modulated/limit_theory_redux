@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) InputDeviceId
+---@class (exact) InputDeviceId: ffi.cdata*
 InputDeviceId = {}
 
 ---@return string

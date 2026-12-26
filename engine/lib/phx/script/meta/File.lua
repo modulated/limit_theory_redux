@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) File
+---@class (exact) File: ffi.cdata*
 ---@field Exists fun(path: string): boolean
 ---@field IsDir fun(path: string): boolean
 ---@field Create fun(path: string): File?
