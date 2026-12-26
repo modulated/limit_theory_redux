@@ -8,14 +8,12 @@ local CoreComponents = require("Modules.Core.Components")
 local PhysicsComponents = require("Modules.Physics.Components")
 local RuleEvaluator = require("Modules.CelestialObjects.Managers.UniverseManager.RuleEvaluator")
 local GenerationContext = require("Modules.CelestialObjects.Managers.UniverseManager.GenerationContext")
-local RulesetValidator = require("Modules.CelestialObjects.Managers.UniverseManager.RulesetValidator")
 local PositionCalculator = require("Modules.CelestialObjects.Managers.UniverseManager.PositionCalculator")
 local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
 local PlanetTables = require("Config.Gen.Rulesets.PlanetTables")
 
 ---@class (exact) UniverseManager
 ---@field profiler QuickProfiler
----@field rulesets table<string, Ruleset>
 ---@field scaleConfig UniverseScaleConfig
 ---@overload fun(): UniverseManager
 local UniverseManager = Class("UniverseManager",
@@ -26,26 +24,16 @@ end)
 
 function UniverseManager:registerVars()
     self.profiler = QuickProfiler("UniverseManager", false, false)
-    self.rulesets = {}
     self.scaleConfig = UniverseScaleConfig
 end
 
---- Register a ruleset for universe generation
----@param name string
----@param ruleset Ruleset
-function UniverseManager:registerRuleset(name, ruleset)
-    RulesetValidator.validate(ruleset)
-    self.rulesets[name] = ruleset
-    ruleset.name = name
-end
-
 --- Create a universe with the specified ruleset and seed
----@param ruleset string|Ruleset
+---@param ruleset Ruleset
 ---@param seed GameSeed|number|nil
 ---@return Entity|nil
 function UniverseManager:createUniverse(ruleset, seed)
     --self.profiler:start()
-    local cfg = self:_resolveRuleset(ruleset)
+    local cfg = ruleset
     local universeSeed = seed or cfg.seed
     if not universeSeed then
         Log.Error("No seed provided for universe generation")
@@ -89,18 +77,6 @@ function UniverseManager:createUniverse(ruleset, seed)
 
     --self.profiler:stop()
     return universe
-end
-
---- Resolve a ruleset by name or direct reference
----@param ruleset string|Ruleset
----@return Ruleset
-function UniverseManager:_resolveRuleset(ruleset)
-    if type(ruleset) == "string" then
-        local s = self.rulesets[ruleset]
-        if not s then error("Ruleset not registered: " .. ruleset) end
-        return s
-    end
-    return ruleset
 end
 
 --- Apply override configurations to an entity
