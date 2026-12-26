@@ -6,6 +6,10 @@ use strum::IntoEnumIterator;
 use super::FrameStage;
 use crate::system::TimeStamp;
 
+/// Cap per-stage delta time to prevent stalls, window drags, or OS pauses from
+/// causing physics tunneling or abrupt simulation jumps.
+const MAX_DELTA_S: f64 = 0.25;
+
 static FIXED_DT: LazyLock<bool> = LazyLock::new(|| std::env::var_os("MERIDIAN_CAPTURE").is_some());
 
 pub struct FrameTimer {
@@ -27,7 +31,7 @@ impl FrameTimer {
         }
         let now = TimeStamp::now();
         let last_time = self.last_update.get(&stage).cloned().unwrap_or(now);
-        let delta = last_time.get_elapsed();
+        let delta = last_time.get_elapsed().min(MAX_DELTA_S);
         self.last_update.insert(stage, now);
         delta
     }
