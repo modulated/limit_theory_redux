@@ -39,7 +39,7 @@ local NpcWarp             = require("Modules.NPC.Managers.NpcWarp")
 ---@field entity Entity
 ---@field label string
 ---@field color number[]|nil
----@field category string|nil "station", "gate", "npc" or "asteroid"
+---@field category string|nil "station", "gate", "npc", "asteroid" or "landmark"
 ---@field isMoon boolean|nil shown only near its planet
 ---@field npcRecord NpcRecord|nil an NPC ship's
 ---@field hidden boolean|nil beyond sensor range
@@ -94,6 +94,7 @@ local PRIORITY = {
     station   = 30,
     gate      = 30,
     poi       = 30,
+    landmark  = 30,
     celestial = 20,
     moon      = 18,
     asteroid  = 10,
@@ -252,7 +253,7 @@ local function overviewCategory(entry)
         cat = "ship"
     elseif entry.category == "station" or entry.category == "gate" or entry.category == "asteroid" then
         cat = entry.category
-    elseif entry.isMoon then
+    elseif entry.isMoon or entry.category == "landmark" then
         cat = "celestial"
     else
         local name = entry.entity and tostring(entry.entity) or ""

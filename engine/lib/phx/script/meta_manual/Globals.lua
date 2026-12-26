@@ -347,6 +347,7 @@ UIComponent = {}
 ---@field LoadingScreen LoadingScreen
 ---@field MapFrame MapFrame
 ---@field MapLabels MapLabels
+---@field MeridianChart MeridianChart
 ---@field OrbitSpinner OrbitSpinner
 ---@field PoiIcons PoiIcons
 ---@field StationScene StationScene

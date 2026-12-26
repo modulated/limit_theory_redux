@@ -103,17 +103,24 @@ local function fly(path, to, stop, balls)
             aim, limit, onLine = ahead or to, fastest, ahead == nil
             if ahead then left = path.length - along end
         end
+        ---@type number
         local want = math.min(1 + math.max(0, left - stop - 1.5) * SLOWING, limit, 300)
         -- (the drive is not engaged until the ship points along its course)
         if speed < 1.5 and turning > 0.245 then want = 1 end
         speed = math.max(1, speed + math.max(-speed * 1.8 * STEP, math.min(want - speed, speed * 2.6 * STEP)))
+        ---@type number, number, number
         local ax, ay, az = aim.x - pos.x, aim.y - pos.y, aim.z - pos.z
+        ---@type number, number, number
         local tx, ty, tz = unit(ax, ay, az)
+        ---@type number
         local angle = math.acos(math.max(-1, math.min(1, nx * tx + ny * ty + nz * tz)))
         turning = angle
         if angle > 1e-6 then
+            ---@type number
             local turn = math.min(angle, TURN * STEP)
-            bend = math.max(bend, turn / STEP)
+            ---@type number
+            local rate = turn / STEP
+            if rate > bend then bend = rate end
             ---@type number
             local k = turn / angle
             nx, ny, nz = unit(nx + (tx - nx) * k, ny + (ty - ny) * k, nz + (tz - nz) * k)
@@ -125,7 +132,10 @@ local function fly(path, to, stop, balls)
             ---@type number
             local s = speed * STEP / hops
             pos.x, pos.y, pos.z = pos.x + nx * s, pos.y + ny * s, pos.z + nz * s
-            for _, b in ipairs(balls) do gap = math.min(gap, distance(pos, b) - b.r) end
+            for _, b in ipairs(balls) do
+                local room = distance(pos, b) - b.r
+                if room < gap then gap = room end
+            end
         end
     end
     return false, gap, bend

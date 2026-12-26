@@ -11,14 +11,15 @@
      - lightColor (RGB color, pre-multiplied by intensity)
      - lightIntensity (light intensity multiplier)
      - spotDir, spotCone (a spotlight's direction and the cosine of its half
-       angle; spotDir is zero for a light that shines every way)
+       angle; spotDir is zero for a light that shines every way, and
+       spotCone then its flood: how much more than others it may light a hull)
 ----------------------------------------------------------------------------- */
 
 #group 2
 layout(std140) uniform PointLight {
     vec4 positionRadius;    // xyz = position, w = radius
     vec4 colorIntensity;    // rgb = color, w = intensity
-    vec4 spotDirCone;       // xyz = a spotlight's direction (zero: every way), w = cos of its half angle
+    vec4 spotDirCone;       // xyz = a spotlight's direction (zero: every way), w = cos of its half angle (or the flood)
 };
 
 // Convenience accessors

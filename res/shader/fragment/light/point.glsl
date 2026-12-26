@@ -48,9 +48,11 @@ void main () {
   vec3 light = vec3(0.0);
   if (isShip(mat)) {
     // Overlapping engine, muzzle and impact lights can sit almost on a
-    // plate. Keep their hue and bound what each one sheds on the hull.
+    // plate. Keep their hue and bound what each one sheds on the hull. (A
+    // lamp put out to be seen by, its flood in place of a cone, may do more.)
     vec3 shed = lightColor * (Lmag * radiusAttenuation * radiusAttenuation * kPointLightMult);
-    shed /= 1.0 + 8.0 * max(shed.r, max(shed.g, shed.b));
+    float flood = dot(spotDir, spotDir) > 0.5 ? 0.0 : spotCone;
+    shed /= 1.0 + 8.0 / (1.0 + flood) * max(shed.r, max(shed.g, shed.b));
     vec4 surface = texture(texAlbedo, uv);
     light = shed * surface.a
       * shipLight(shipAlbedo(surface.rgb), shipMetalness(mat), rough, N, normalize(eye - p), L * Lmag);

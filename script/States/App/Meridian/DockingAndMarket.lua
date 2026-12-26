@@ -116,12 +116,13 @@ end
 --- nil: nothing.
 ---@return MeridianInteraction|nil
 function Meridian:interaction()
+    local interactKey = require("Input.ControlsHelp").interactKey()
     if self.docked then
-        return { kind = "undock", key = "F", label = "Undock", dock = self.docked, hold = true }
+        return { kind = "undock", key = interactKey, label = "Undock", dock = self.docked, hold = true }
     end
     if not self.playerShip or self.jump or self.jumpDepart or self.playerDead then return nil end
     -- The station has the helm (a capital on its way into a berth)
-    local berthing = BerthApproach.prompt("F")
+    local berthing = BerthApproach.prompt(interactKey)
     if berthing then return berthing end
     -- A gate: where it goes, how dangerous it is there and who holds it,
     -- on the gate itself (spooling: the count down)
@@ -136,7 +137,7 @@ function Meridian:interaction()
         local slow = self:slowEnoughForGate()
         local toll = Gatefire.toll(self.currentSystemId or 1, dest.id, self:playerHullClass(), Navigators.licensed())
         local it = {
-            kind = spool and "spooling" or (slow and "gate" or "slow"), key = "F", gate = gate,
+            kind = spool and "spooling" or (slow and "gate" or "slow"), key = interactKey, gate = gate,
             position = gate.position,
             label = spool and string.format("Entering %s in %.1fs", dest.name, math.max(0, spool.left))
                 or ((slow and "Hold to jump to " or "Jump to ") .. dest.name),
@@ -176,7 +177,7 @@ function Meridian:interaction()
     local UnstableAnomalies = require("Modules.Exploration.Managers.UnstableAnomalies")
     local anom = UnstableAnomalies:inRange(self:shipPosition())
     if anom then
-        return { kind = "anomaly", key = "F", anomaly = anom, position = anom.position, hold = true,
+        return { kind = "anomaly", key = interactKey, anomaly = anom, position = anom.position, hold = true,
             label = "Hold to enter the anomaly", sub = string.format("To %s  ·  %s space", anom.destName, anom.destHostilityName),
             subColor = { 0.68, 0.50, 1.00 } }
     end
@@ -184,7 +185,7 @@ function Meridian:interaction()
     local rift = Rifts.at(self:shipPosition())
     local harrow = self:harrowJobInfo()
     if rift and self:toolMountOfKind("harrow") and not (harrow and harrow.reverse) then
-        return { kind = "closeRift", key = "F", position = rift.position, hold = true,
+        return { kind = "closeRift", key = interactKey, position = rift.position, hold = true,
             drop = 44, -- (clear of what its label says of the harrow)
             label = "Hold to close the rift", sub = "The Vesperate pays "
                 .. PlayerWallet.format(Rifts.payFor(rift)),
@@ -193,12 +194,12 @@ function Meridian:interaction()
     local dock, refused, viaBerth = self:dockInRange()
     if dock then
         local CapitalBerths = require("Modules.Exploration.Managers.CapitalBerths")
-        local berth = viaBerth and CapitalBerths.berthForDock(dock) or nil
+        local berth = viaBerth and CapitalBerths.eligibleBerth(dock) or nil
         local label = berth and ("Dock at Capital Berth — " .. dock.label) or ("Dock at " .. dock.label)
         local sub = berth and "Exterior capital berth · transfer drones standing by" or nil
         return {
             kind = "dock",
-            key = "F",
+            key = interactKey,
             dock = dock,
             position = berth and berth.position or dock.position,
             label = label,
@@ -209,7 +210,7 @@ function Meridian:interaction()
     local Proctors = require("Modules.NPC.Proctors")
     local waits, stray = Proctors.asking(self), Navigators.stray()
     if waits and stray then
-        return { kind = "handOver", key = "F", hold = true, label = "Hold to hand over " .. stray.name,
+        return { kind = "handOver", key = interactKey, hold = true, label = "Hold to hand over " .. stray.name,
             position = Proctors.records[1] and Proctors.records[1].body:getPos() or nil,
             sub = string.format("%s waits %ds more", Proctors.name or "The Proctor", math.ceil(waits)),
             subColor = { 1.0, 0.75, 0.35 },
@@ -219,7 +220,7 @@ function Meridian:interaction()
     local permit = require("Modules.Economy.Managers.MiningClaims"):offer(self)
     if permit then return permit end
     if refused then
-        return { kind = "refused", key = "F", dock = refused, position = refused.position,
+        return { kind = "refused", key = interactKey, dock = refused, position = refused.position,
             label = "Dock at " .. refused.label, sub = self:dockRefusal(refused) or "Docking refused",
             subColor = { 1.0, 0.45, 0.35 }, enabled = false }
     end
@@ -268,13 +269,12 @@ function Meridian:dockInRange()
     if not places or not places.docks or not self.playerShip then return nil, nil, false end
     local pos = self.playerShip:get(PhysicsComponents.RigidBody):getRigidBody():getPos()
     local CapitalBerths = require("Modules.Exploration.Managers.CapitalBerths")
-    local isCap = CapitalBerths.isCapitalHull()
     local best, refused, bestDist, bestViaBerth = nil, nil, math.huge, false
     for _, dock in ipairs(places.docks) do
         if dock.entity:isValid() then
             local d = pos:distance(dock.position)
             local inMain = d <= dock.radius * Config.game.docking.rangeFactor
-            local berth = CapitalBerths.berthForDock(dock)
+            local berth = CapitalBerths.eligibleBerth(dock)
             local dBerth = berth and pos:distance(berth.position) or math.huge
             local inBerth = berth ~= nil and dBerth <= berth.captureRadius
             local effDist = math.min(d, dBerth)
@@ -283,7 +283,7 @@ function Meridian:dockInRange()
                     refused = dock
                 else
                     best, bestDist = dock, effDist
-                    bestViaBerth = inBerth or (isCap and berth ~= nil)
+                    bestViaBerth = berth ~= nil
                 end
             end
         end

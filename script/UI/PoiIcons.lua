@@ -9,7 +9,7 @@ local PlanetTables = require("Config.Gen.Rulesets.PlanetTables")
 ---
 ---     star  planet  moon  station  gate  belt  asteroid
 ---     ship-small  ship-medium  ship-large  ship-capital
----     anomaly  gas  radiation  salvage  cache  signal
+---     anomaly  gas  radiation  salvage  cache  landmark  signal
 ---
 --- A planet's icon is its family's frame (a ring for rocky worlds, a ringed
 --- planet for giants, a diamond for exotics) with its type's glyph inside,
@@ -20,7 +20,7 @@ local PlanetTables = require("Config.Gen.Rulesets.PlanetTables")
 --- centre cut, large in a diamond, capital in two (`PoiIcons.shipKind`).
 ---
 ---     PoiIcons.draw(PoiIcons.kindOf(entity), x, y, 9)
----@alias PoiIconEntry { anomaly?: boolean|nil, zoneKind?: string|nil, resourceZone?: { kind?: string }|boolean|nil, salvageCache?: boolean|nil, lootCanister?: boolean|nil, salvage?: boolean|nil, salvageSite?: boolean|nil, salvageHulk?: boolean|nil, signature?: boolean|nil, entity?: Entity|nil }
+---@alias PoiIconEntry { anomaly?: boolean|nil, zoneKind?: string|nil, resourceZone?: { kind?: string }|boolean|nil, salvageCache?: boolean|nil, lootCanister?: boolean|nil, salvage?: boolean|nil, salvageSite?: boolean|nil, salvageHulk?: boolean|nil, landmark?: Landmark|nil, signature?: boolean|nil, entity?: Entity|nil }
 
 ---@class (exact) PoiIcons
 ---@field COLORS table<string, UIRgbColor>
@@ -55,6 +55,7 @@ PoiIcons.COLORS = {
     rift = { 0.80, 0.72, 0.95 },
     salvage = { 0.66, 0.89, 0.85 },
     cache = { 0.95, 0.75, 0.82 },
+    landmark = { 0.96, 0.93, 0.84 },
     signal = { 0.91, 0.85, 0.66 },
 }
 
@@ -111,6 +112,7 @@ local BY_TYPE = {
     { "MoonEntity", "moon" },
     { "SpaceStationEntity", "station" },
     { "JumpGateEntity", "gate" },
+    { "LandmarkAnchor", "landmark" },
 }
 
 --- A ship's icon by its hull class (Targetable's size class); a ship without
@@ -156,6 +158,7 @@ function PoiIcons.kindOfEntry(e)
     if e.salvageCache or e.lootCanister then return "cache" end
     if e.salvage or e.salvageSite or e.salvageHulk then return "salvage" end
     if e.signature then return "signal" end
+    if e.landmark then return "landmark" end
     return PoiIcons.kindOf(e.entity)
 end
 

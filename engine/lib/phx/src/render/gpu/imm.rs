@@ -1127,8 +1127,7 @@ fn bytemuck_bytes<T: Copy>(v: &[T]) -> &[u8] {
 }
 
 /// Lua namespace of the immediate batcher (`Imm.Rect`, ...). Everything
-/// draws into the open pass; ClipRect sets the scissor and
-/// `pass:setUiTransform` the transform.
+/// draws into the open pass; ClipRect sets the scissor.
 pub struct Imm;
 
 #[luajit_ffi_gen::luajit_ffi]

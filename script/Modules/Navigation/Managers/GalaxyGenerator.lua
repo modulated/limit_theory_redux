@@ -41,6 +41,7 @@ local GalaxyGenerator = {}
 ---@field inTree boolean part of the spanning tree
 
 ---@class (exact) Galaxy
+---@field name string
 ---@field systems GalaxySystem[]
 ---@field links GalaxyLink[]
 ---@field radius number the universe radius the systems were placed in
@@ -295,7 +296,7 @@ function GalaxyGenerator:generate(seed, home, universe, cfg)
     local homeName = home.name
     if homeName then used[homeName] = true end
     ---@type Galaxy
-    local galaxy = { systems = {}, links = {}, radius = universe.radius }
+    local galaxy = { name = SystemNames.galaxy(seed), systems = {}, links = {}, radius = universe.radius }
     galaxy.systems[1] = {
         id = 1,
         name = home.name or SystemNames.draw(rng, used),

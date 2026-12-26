@@ -20,12 +20,13 @@ In order: each step builds on the one before.
          reduce the materials a run uses.
 
 2. **Agreed with the owner, in this order.**
-   - [ ] **Story fragments and exploring.** Story is told by places, never by dialogue or a quest
-         log, and never blocks sandbox play. Finding a fragment replaces a lore tooltip with a
-         truer one of the same length (2-3 sentences, a small flame mark), in any order, a
-         different set each game. Places are their own reward: strange sights, places that do
-         something, natural spectacle; no markers, no reward screen, no data to sell. The owner
-         edits the list of places and lines first.
+   - [ ] **Hidden places, the rest of them** (`res/data/landmarks.toml`, `LandmarkScenes`; the first
+         ten strange sights are in). Next, five places that do something: The Unlit Gate, The
+         Listening Ring, The Quiet Field, The Slingstone, The Old Pilot, with a sensor module sold by
+         the Astral Conclave that hears hidden places from further off. Then six natural
+         spectacles: The Glass Reef, The Scar, The Weeping Moon, The Flock, The Storm Wall, Black
+         Noon. Story is told by places, never by dialogue or a quest log: no markers, no reward
+         screen, nothing to sell, and the Meridian Log never says how many are left.
    - [ ] *Later:* boarding ships; passengers.
 
 ## 2. Performance

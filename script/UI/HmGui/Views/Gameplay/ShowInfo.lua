@@ -433,8 +433,16 @@ function ShowInfo.render()
     Gui:setSpacing(2)
     local nameFont = E.font(17, "medium")
     local kindFont = E.font(12)
-    Gui:text(E.truncate(ref.name or "?", nameFont, HEADER_TEXT_W), nameFont,
-        ref.kind == "item" and ItemTiers.colorOf(ref.id) or ref.kind == "lore" and C.lore or C.text)
+    local word = ref.kind == "lore" and LoreData.byName(tostring(ref.id)) or nil
+    local changed = word ~= nil and select(2, LoreData.textOf(word))
+    Gui:beginHorizontalContainer()
+    Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
+    Gui:setSpacing(6)
+    Gui:text(E.truncate(ref.name or "?", nameFont, HEADER_TEXT_W - (changed and 22 or 0)), nameFont,
+        ref.kind == "item" and ItemTiers.colorOf(ref.id) or word and C.lore or C.text)
+    -- (a place the player found has changed what this says)
+    if changed then LineIcon.draw("flame", 16, C.value) end
+    Gui:endContainer()
     Gui:text(E.truncate(kindOf(ref), kindFont, HEADER_TEXT_W), kindFont, C.dim)
     Gui:endContainer()
     Gui:endContainer()
