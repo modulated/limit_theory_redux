@@ -1,4 +1,5 @@
---- One slot of the action bar (used by ActionBarPanel and WeaponsPanel): an
+--- One slot of the action bar (used by ActionBarPanel and WeaponsPanel; its
+--- brackets also by TargetsPanel): an
 --- icon in a square of corner brackets, with an external readout and keycap
 --- badge strips.
 ---
@@ -74,6 +75,7 @@ local TIP_W       = 212
 ---@field arm fun(half: number, fill: number): number
 ---@field STRIP_GAP number
 ---@field STRIP_PAD_Y number
+---@field brackets fun(color: Color, weight: number, d: number, half: number, arm: number)
 ---@field stripHeight fun(scale?: number): number
 ---@field slotHeight fun(size?: number, scale?: number, lined?: boolean): number
 ---@field clearTooltip fun()
@@ -119,7 +121,7 @@ end
 ---@param d number the slot's width
 ---@param half number half the square's side
 ---@param arm number
-local function brackets(color, weight, d, half, arm)
+function HudSlot.brackets(color, weight, d, half, arm)
     local lap = weight * 0.5
     for sx = -1, 1, 2 do
         for sy = -1, 1, 2 do
@@ -286,7 +288,7 @@ function HudSlot.draw(spec)
     if spec.forceHover or (over and spec.showHover ~= false) then
         plate(HOVER_WASH, side)
         local lit = side * 0.5 + 3.5
-        brackets(spec.hoverColor or HOVER_FRAME, 1.2, d, lit, lit)
+        HudSlot.brackets(spec.hoverColor or HOVER_FRAME, 1.2, d, lit, lit)
     end
 
     -- Optional firing / locking flash
@@ -297,11 +299,11 @@ function HudSlot.draw(spec)
 
     -- The brackets
     if spec.frameTrough then
-        brackets(TROUGH_COL, 1.6, d, side * 0.5, side * 0.5)
+        HudSlot.brackets(TROUGH_COL, 1.6, d, side * 0.5, side * 0.5)
     end
     if spec.frameColor then
         local half = side * 0.5 + (spec.frameSpread or 0)
-        brackets(spec.frameColor, spec.frameThickness or 1.8, d, half, HudSlot.arm(half, spec.frameFill or 0))
+        HudSlot.brackets(spec.frameColor, spec.frameThickness or 1.8, d, half, HudSlot.arm(half, spec.frameFill or 0))
     end
 
     -- Centered icon
