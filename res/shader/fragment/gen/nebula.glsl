@@ -15,10 +15,25 @@ layout(std140) uniform Params {
     vec3 color;
     float roughness;
     float seed;
-    float graded;         // 0: the raw gas alone (the probe), 1: graded, with the star
-    vec3 genStarDir;
+    float graded;         // 0: the raw gas alone (the probe), 1: graded
+    float uneven;         // 0..1: how uneven the light behind the gas is
     float meanBrightness; // see nebula_grade
     float maxBrightness;
+    float shaped;         // 1: the gas fills great clouds (nebula_shapes), 0: the whole sky
+    float dust;           // how much dust is in front of those
+    vec3 colorCore;       // its colours (linear): where it is hottest, most of it, its thin edge
+    vec3 colorBody;
+    vec3 colorEdge;
+    vec3 colorWarm;       // and two more that parts of it turn to
+    vec3 colorCool;
+    vec4 knotA;           // a cloud. xyz: the way to it, w: how wide it is (radians; 0: none)
+    vec4 knotB;
+    vec4 knotC;
+    vec4 knotD;
+    vec4 shapeA;          // x: 0 an arc, 1 a butterfly, 2 a cavern, y: how it is turned, z: an arc's radius, w: half its length (in cloud widths)
+    vec4 shapeB;
+    vec4 shapeC;
+    vec4 shapeD;
 };
 #group 3
 uniform sampler1D lutR;
@@ -28,6 +43,34 @@ uniform sampler2D statsTex; // precomputed 1x1 (mean, stddev) from gen/nebula_st
 
 #include texcube
 #include nebula_grade
+#include nebula_shapes
+
+/* Parts of the sky turn to other colours: whole regions, and threads within
+   them. Only the hue changes, never how bright it is. */
+vec3 varied(vec3 c, vec3 dir) {
+  float l = lum(c);
+  if (l <= 1e-5) return c;
+  vec3 p = dir * 0.95 + 0.61 * seed;
+  p += 0.45 * vec3(billow(p * 1.4, 3), billow(p.yzx * 1.4 + 19.0, 3), billow(p.zxy * 1.4 + 43.0, 3));
+  float fine = 0.22 * billow(p * 4.0 + 3.0, 5);
+  float warm = smoothstep(-0.10, 0.36, billow(p + 57.0, 2) + fine);
+  float cool = smoothstep(-0.10, 0.36, billow(p.zxy + 91.0, 2) - fine);
+  vec3 w = pow(colorWarm, vec3(1.0 / 2.2)), k = pow(colorCool, vec3(1.0 / 2.2));
+  vec3 hue = mix(c / l, w / lum(w), 0.80 * warm);
+  hue = mix(hue, k / lum(k), 0.80 * cool * (1.0 - 0.6 * warm));
+  return l * hue / lum(hue);
+}
+
+/* The gas in its three colours: by how bright it is, and wandering a little
+   from place to place, so no two parts are quite the same. */
+vec3 coloured(vec3 c, vec3 dir) {
+  float l = lum(c);
+  if (l <= 1e-5) return c;
+  float place = l / maxBrightness + 0.45 * billow(dir * 1.7 + seed, 3);
+  vec3 tint = mix(colorEdge, colorBody, smoothstep(0.02, 0.38, place));
+  tint = pow(mix(tint, colorCore, smoothstep(0.50, 1.15, place)), vec3(1.0 / 2.2));
+  return l * mix(c / l, tint / lum(tint), 0.85);
+}
 
 const float kScale      = 0.040;
 const float kSamples    = 128.00;
@@ -55,11 +98,19 @@ float magic(vec3 p) {
   return 0.5 + 0.5 * min(cos(30.0 * a / tw), sin(40.0 * a / tw));
 }
 
+/* The light behind the gas. Uneven: where the gas itself is smooth, this is
+   what gives it a gradient and faint cloud, not one flat tone. */
 float bgDensity(vec3 p) {
-  return kBrightConstant + kBrightCell * fSmoothNoise(p * 4.0 + seed, 8, 2.0);
+  float even = kBrightConstant + kBrightCell * fSmoothNoise(p * 4.0 + seed, 8, 2.0);
+  vec3 q = p * 1.6 + seed;
+  q += 0.7 * vec3(fSmoothNoise(q + 11.0, 2, 2.0), fSmoothNoise(q + 37.0, 2, 2.0), fSmoothNoise(q + 71.0, 2, 2.0));
+  float broad = fSmoothNoise(q, 3, 2.0) - 0.5;
+  float cloud = fSmoothNoise(q * 2.6 + 5.0, 8, 1.9) - 0.5;
+  return even * exp(uneven * (2.4 * broad + 1.7 * cloud));
 }
 
 vec4 generate(vec3 dir) {
+  vec3 toward = dir;
   float stretch = 1.0 + exp(-8.0 * abs(dir.y));
   vec3 bg = vec3(bgDensity(dir));
   #if ENABLE_HORIZON
@@ -67,17 +118,6 @@ vec4 generate(vec3 dir) {
   #endif
   float opacity = 1.0;
   float w = 1.0 / float(kSamples);
-
-  /* Central Star. */
-  vec3 star; {
-    /* Dots between normalized Vec3fs may still be > 1 due to fp precision! */
-    float d = max(0.0, 1.0 - dot(dir, genStarDir));
-    // A tight core and a faint halo: it reads as a star without washing out
-    // the sky about it. Pale, whatever the gas's colour
-    float dd = 4.0 * exp(-sqrt(4096.0 * d)) + 0.45 * exp(-sqrt(sqrt(1024.0 * d)));
-    vec3 tint = color / max(1e-3, max(color.x, max(color.y, color.z)));
-    star = dd * mix(vec3(1.0), tint, 0.5);
-  }
 
   /* Absorption: what the gas does to the light behind it along this ray. Near
      its bright filaments it emits, so it can multiply the light many times. */
@@ -110,11 +150,28 @@ vec4 generate(vec3 dir) {
 
   vec3 c = min(bg * through, vec3(64.0));
   if (graded > 0.5) {
-    /* The star's glow is dimmed by the gas in front of it, never brightened. */
     c = nebulaGrade(c, texture(statsTex, vec2(0.5)).xy, meanBrightness, maxBrightness);
-    c += star * min(through, vec3(1.0));
+    float weave = lum(c) / meanBrightness;
+    c = coloured(c, toward);
+    if (shaped > 0.5) {
+      vec3 light = vec3(0.0), past = vec3(1.0);
+      addCloud(light, past, toward, knotD, shapeD, 4.0);
+      addCloud(light, past, toward, knotC, shapeC, 3.0);
+      addCloud(light, past, toward, knotB, shapeB, 2.0);
+      addCloud(light, past, toward, knotA, shapeA, 1.0);
+      /* The clouds are made of the gas: its filaments and gaps run through
+         them, and a little of it is left about them. */
+      light *= clamp(0.30 + 0.85 * weave, 0.30, 2.6);
+      vec3 cloud = pow(light, vec3(1.0 / 2.2));
+      float l = lum(cloud);
+      cloud *= 1.45 * maxBrightness / (l + 0.62);
+      c = cloud + 0.28 * c * lum(past);
+      opacity = mix(1.0, opacity, 0.3) * lum(past);
+    }
+    c = varied(c, toward);
   }
-  return vec4(c, opacity);
+  /* What gets through dims the stars behind (starbg). */
+  return vec4(c, min(opacity, 1.0));
 }
 
 void main() {

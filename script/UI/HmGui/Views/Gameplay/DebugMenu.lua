@@ -5,6 +5,7 @@ local Hulls = require("Shared.Registries.Hulls")
 local Items = require("Shared.Registries.Items")
 local ItemTiers = require("Shared.Definitions.ItemTiers")
 local Factions = require("Modules.NPC.Factions")
+local SkyEvents = require("Modules.CelestialObjects.Managers.SkyEvents")
 local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
 local PlayerFleet = require("Modules.Constructs.Managers.PlayerFleet")
 local ItemTooltip = require("UI.HmGui.Components.Hud.ItemTooltip")
@@ -129,6 +130,21 @@ local function addShip(list)
         on = function() return Config.game.debug ~= nil and Config.game.debug.revealShips == true end,
         run = function() Config.game.debug.revealShips = not Config.game.debug.revealShips end,
     } }, "sensors show npcs")
+    ---@type DebugButton[]
+    local sights = {}
+    ---@param label string
+    ---@param kind SkyKind
+    ---@param age number|nil
+    local function sight(label, kind, age)
+        sights[#sights + 1] = { label = label, width = 78, run = function() SkyEvents:force(kind, age) end }
+    end
+    sight("Supernova", "supernova")
+    sight("Remnant", "supernova", 14400)
+    sight("Comet", "comet", 300)
+    sight("New star", "birth")
+    sight("Pulsar", "pulsar")
+    sight("Meteor", "meteor")
+    list[#list + 1] = entry(SHIP, "Sky", "put one in view", sights, "supernova comet pulsar meteor star nebula")
     ---@type DebugButton[]
     local sums = {}
     ---@param label string

@@ -431,6 +431,7 @@ function MeridianSensors:handleInput(game, dt)
 
     if GeneralActions.SensorPulse:isPressed() then
         local now = game.simTime or 0
+        require("Modules.CelestialObjects.Managers.SkyEvents"):record(game)
         local wasCloaked = game.cloak ~= nil and game.cloak.active == true
         local pulseReady = SignalTracker:pulseWait(now) <= 0
             and game.shipPosition ~= nil

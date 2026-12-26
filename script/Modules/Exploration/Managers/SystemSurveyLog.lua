@@ -52,6 +52,7 @@ local Items = require("Shared.Registries.Items")
 ---@field factions table<string, boolean>
 ---@field anomalies table<string, SystemAnomalyEntry>
 ---@field salvageSites table<string, SystemSalvageSiteEntry>
+---@field sights table<string, integer> things seen in its sky (SkyEvents) -> what the data is worth
 ---@field soldTo table<string, SystemSurveySaleRecord> factionId -> sale watermark record
 
 ---@class (exact) SystemSurveyAppraisal
@@ -201,6 +202,7 @@ function SystemSurveyLog:ensure(systemId, simTime)
             factions = {},
             anomalies = {},
             salvageSites = {},
+            sights = {},
             soldTo = {},
         }
         self.systems[id] = rec
@@ -303,6 +305,28 @@ function SystemSurveyLog:recordAnomaly(systemId, anom, game)
         ContractBoard:onSystemSurveyed(game, systemId)
     end
     return isNew
+end
+
+--- Whether something in the sky of `systemId` is recorded (SkyEvents).
+---@param systemId integer
+---@param key string
+---@return boolean
+function SystemSurveyLog:hasSight(systemId, key)
+    local rec = self.systems[systemId]
+    return rec ~= nil and rec.sights[key] ~= nil
+end
+
+--- Record something seen in the sky of `systemId`, worth `worth` credits of
+--- survey data.
+---@param systemId integer
+---@param key string
+---@param worth integer
+---@param game Meridian|nil
+function SystemSurveyLog:recordSight(systemId, key, worth, game)
+    local rec = self:ensure(systemId, game and game.simTime or 0)
+    rec.visited = true
+    rec.sights[key] = worth
+    bumpVersion(self)
 end
 
 --- Record a resource obtained or surveyed in `systemId`.
@@ -483,6 +507,7 @@ local function computeBaseTelemetry(rec)
         + stCount * (cc.perStation or 75)
         + anomCount * (cc.perAnomaly or 1200)
         + salvageCount * (cc.perSalvageSite or 750)
+    for _, worth in pairs(rec.sights) do totalBase = totalBase + worth end
     return math.floor(totalBase), resCount, stCount, anomCount, salvageCount
 end
 
@@ -718,6 +743,9 @@ function SystemSurveyLog:snapshot()
         local salv = {}
         ---@type table<string, SystemSurveySaleRecord>
         local sold = {}
+        ---@type table<string, integer>
+        local sights = {}
+        for k, worth in pairs(rec.sights) do sights[k] = worth end
         for itemId, e in pairs(rec.resources) do
             res[itemId] = { itemId = e.itemId, kind = e.kind, count = e.count, firstSeen = e.firstSeen }
         end
@@ -756,6 +784,7 @@ function SystemSurveyLog:snapshot()
             factions = facs,
             anomalies = anoms,
             salvageSites = salv,
+            sights = sights,
             soldTo = sold,
         }
     end
@@ -790,6 +819,9 @@ function SystemSurveyLog:restore(data)
             local salv = {}
             ---@type table<string, SystemSurveySaleRecord>
             local sold = {}
+            ---@type table<string, integer>
+            local sights = {}
+            for k, worth in pairs(rec.sights or {}) do sights[k] = worth end
             for itemId, e in pairs(rec.resources or {}) do
                 local iid = toOptInt(itemId)
                 if iid then
@@ -829,6 +861,7 @@ function SystemSurveyLog:restore(data)
                 factions = facs,
                 anomalies = anoms,
                 salvageSites = salv,
+                sights = sights,
                 soldTo = sold,
             }
             for fid, entry in pairs(rec.soldTo or {}) do
