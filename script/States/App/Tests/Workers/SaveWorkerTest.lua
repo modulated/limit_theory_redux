@@ -59,6 +59,7 @@ local function makeMinimalState(iter, zeroText)
         professions = {},
         asteroids = {},
         salvageBattles = { seq = 0, list = {} },
+        meridianLog = { found = {} },
     }
     return state
 end

@@ -1150,6 +1150,7 @@ function MapOverlays.render()
     local game = Meridian
     if not game or game:isPaused() then return end
     local mode = game:getMapMode()
+    if mode == 3 then require("UI.HmGui.Views.Gameplay.MeridianLogView").render(game) end
     if mode ~= 1 and mode ~= 2 then return end
 
     local s = E.hudScale()

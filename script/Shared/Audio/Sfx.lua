@@ -82,6 +82,7 @@ Sfx.CUES = {
     discovery_salvage   = { sfx = "discovery_chime", gain = 0.48, minGap = 0.60, pitch = 0.92 },
     discovery_anomaly   = { sfx = "discovery_chime", gain = 0.52, minGap = 0.60, pitch = 1.10 },
     discovery_zone      = { sfx = "discovery_chime", gain = 0.50, minGap = 0.60, pitch = 1.00 },
+    discovery_landmark  = { sfx = "discovery_chime", gain = 0.46, minGap = 0.60, pitch = 0.78 },
     profession_rank_up    = { sfx = "rank_fanfare",    gain = 0.72, minGap = 0.80, pitch = 1.00 },
     faction_rank_up       = { sfx = "rank_fanfare",    gain = 0.75, minGap = 0.80, pitch = 1.08 },
     market_alert          = { sfx = "market_alert",    gain = 0.52, minGap = 1.50 },

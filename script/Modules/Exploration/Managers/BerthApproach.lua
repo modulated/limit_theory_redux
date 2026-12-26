@@ -815,7 +815,7 @@ function BerthApproach.prompt(key)
     local a = BerthApproach.active
     if state == ApproachState.Idle or not a then return nil end
     return { kind = "berthing", key = key, position = a.berth.position, label = "Skip to docked",
-        sub = (state == ApproachState.Clamped or state == ApproachState.Fading) and "Clamps closing"
+        sub = BerthApproach.isClamped() and "Clamps closing"
             or (a.capital and "Coming alongside" or "Coming in") .. "  ·  thrust to break off",
         subColor = MESSAGE_COLOR }
 end

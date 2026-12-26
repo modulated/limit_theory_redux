@@ -6,6 +6,7 @@
 ---@field dir? Vec3f
 ---@field dir0? Vec3f
 ---@field cone? number
+---@field flood? number how much more than other lights this one may light a hull (light_block.glsl)
 ---@field entityId? EntityId
 ---@field sourceIndex? integer
 ---@field sourceCount? integer

@@ -215,6 +215,7 @@ end
 ---@field savedAt? integer
 ---@field playTime? integer
 ---@field system? string
+---@field galaxy? string
 ---@field systemName? string
 ---@field docked? string
 ---@field credits? number

@@ -456,6 +456,7 @@ function Meridian:updateResourceHarvesting(dt)
     require("Modules.Exploration.Managers.OreTurning"):update(self, dt)
     MiningClaims:update(self, dt)
     require("Modules.Exploration.Managers.UnstableAnomalies"):update(self, dt)
+    require("Modules.Exploration.Managers.Landmarks"):update(self, dt)
     -- Too close to the star burns
     require("Modules.Exploration.Managers.StarHazard"):update(self, dt)
     if self:shouldAbortHarvesting() then

@@ -181,6 +181,12 @@ local GeneralActions = {
     }),
 
     ---@type ActionBinding
+    MeridianLog = ActionBinding({
+        label = "Meridian Log (places you found)", group = "General",
+        keyboard = { Control.Single(Button.KeyboardSemicolon) },
+    }),
+
+    ---@type ActionBinding
     MessageLog = ActionBinding({
         label = "Message log", group = "General",
         keyboard = { Control.Single(Button.KeyboardL) },

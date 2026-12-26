@@ -73,6 +73,7 @@ FeedbackCue.EVENTS = {
     discovery_salvage     = { sfx = "discovery_salvage",     minGap = 0.60 },
     discovery_anomaly     = { sfx = "discovery_anomaly",     minGap = 0.60 },
     discovery_zone        = { sfx = "discovery_zone",        minGap = 0.60 },
+    discovery_landmark    = { sfx = "discovery_landmark",    minGap = 0.60 },
     profession_rank_up    = { sfx = "profession_rank_up",    minGap = 0.80 },
     faction_rank_up       = { sfx = "faction_rank_up",       minGap = 0.80 },
     market_alert          = { sfx = "market_alert",          minGap = 1.50 },

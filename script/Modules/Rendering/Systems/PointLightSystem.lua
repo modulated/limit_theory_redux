@@ -157,6 +157,7 @@ local function appendLight(lights, entity, component, position, source, sourceIn
     record.color.x, record.color.y, record.color.z = red, green, blue
     record.radius = radius
     record.intensity = intensity
+    record.flood = component.flood
     lights[index] = record
 end
 

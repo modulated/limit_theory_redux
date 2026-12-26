@@ -29,10 +29,11 @@ local TEXT = { 0.89, 0.91, 0.93 }
 local DIM = { 0.55, 0.58, 0.62 }
 local SUB_KEY = { 0.76, 0.79, 0.82 }
 
---- The maps in M's order: tab name and each map's own controls format (%s = autopilot key).
+--- The maps, in their order: tab name and each map's own controls format (%s = autopilot key).
 local MAPS = {
     { tab = "System", controlsFmt = "Click: select  ·  %s: autopilot to it  ·  Wheel: zoom  ·  Right drag: pan  ·  Amber: unidentified signatures" },
     { tab = "Galaxy", controlsFmt = "Click: plot a route  ·  %s: set course  ·  Wheel: zoom  ·  Right drag: pan" },
+    { tab = "Meridian Log", controlsFmt = "Wheel: swing the arm  ·  Click: pick a star" },
 }
 
 --- Base design height of the top bar (1080p, 1.0x HUD scale).
@@ -109,8 +110,8 @@ local function fadeBand(x, y, w, h, fromBottom)
     end
 end
 
----@param mode integer 1 = system, 2 = galaxy
----@param mapCount integer how many maps M cycles through (no galaxy map without a galaxy)
+---@param mode integer 1 = system, 2 = galaxy, 3 = the Meridian Log
+---@param mapCount integer how many there are (only the system map without a galaxy)
 ---@param x number
 ---@param y number
 ---@param w number
@@ -126,18 +127,21 @@ function MapFrame.draw(mode, mapCount, x, y, w, h)
     fadeBand(x, y, w, topH + math.ceil(24 * s), false)
     fadeBand(x, y + h - bottomH, w, bottomH, true)
 
-    -- Left: where you are, as the HUD's system chip
+    -- Left: where you are, as the HUD's system chip (past the system map,
+    -- the galaxy)
     local game = Meridian
+    local galaxy = mode > 1 and game and game.galaxy or nil
     local system = game and game.galaxy and game.galaxy.systems and game.galaxy.systems[game.currentSystemId]
-    local level = game and game.currentHostility and game:currentHostility()
+    local level = not galaxy and game and game.currentHostility and game:currentHostility() or nil
     local cy = y + topH * 0.5
     local c = level and level.color or TEAL
     DrawEx.Circle(x + 44 * s, cy, math.max(3, 4 * s), Color(c[1], c[2], c[3], 1))
     local lx = x + 60 * s
     local nameSize = EdgeStyle.screenFontSize(EdgeStyle.type.title, s)
     local nameH = math.max(nameSize + 4, 20 * s)
-    if system then
-        local name = system.name:upper()
+    local where = galaxy and galaxy.name or system and system.name
+    if where then
+        local name = where:upper()
         text(FONT_MED, name, nameSize, lx, cy - nameH * 0.5, 400 * s, nameH, TEXT)
         lx = lx + width(FONT_MED, nameSize, name) + 14 * s
     end

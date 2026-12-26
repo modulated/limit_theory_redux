@@ -363,6 +363,18 @@ function Fields:optNumList(key)
     return self:numList(key)
 end
 
+--- An array of arrays of numbers.
+---@param key string
+---@return number[][]
+function Fields:numLists(key)
+    ---@type number[][]
+    local out = {}
+    for i, elem in ipairs(self:tblList(key)) do
+        out[i] = Fields.of({ [key] = elem }, string.format("%s, entry %d", self.kind, i), nil, self.origin):numList(key)
+    end
+    return out
+end
+
 --- An array of whole numbers.
 ---@param key string
 ---@return integer[]

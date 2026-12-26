@@ -178,7 +178,7 @@ Config.game = {
     -- played system is generated in full; the others are names, seeds and
     -- positions until something travels there.
     galaxy = {
-        systemCount       = { min = 10, max = 16 }, -- including the played system
+        systemCount       = { min = 12, max = 18 }, -- including the played system
         -- Nodes closer than this fraction of the universe radius are re-rolled
         -- (up to `placementTries` times), so systems don't clump.
         minSeparation     = 0.25,
