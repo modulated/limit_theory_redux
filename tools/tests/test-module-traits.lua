@@ -123,6 +123,10 @@ do
     check(near(first, all * 0.1) and near(ModuleTraits.incoming(ship, 100, "laser"), 68),
         "Ashen Mantle: learns a weapon that keeps hitting, to 32%")
     check(near(ModuleTraits.incoming(ship, 100, "torpedo"), 100), "Ashen Mantle: and knows nothing of the others")
+    ship = shipWith(0, { "Unbroken World" })
+    check(near(ModuleTraits.incoming(ship, 100, "worldbreaker"), 20), "Unbroken World: a fifth of a Worldbreaker gets through")
+    check(near(ModuleTraits.incoming(ship, 100, "capital_beam"), 68), "Unbroken World: and two thirds of a capital beam")
+    check(near(ModuleTraits.incoming(ship, 100, "laser"), 100), "Unbroken World: and all of anything else")
 
     ship = shipWith(0, { "Thornward" })
     local close, closeShield = shipWith(1, {})

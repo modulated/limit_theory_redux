@@ -32,6 +32,7 @@ end)
 local BerthLanes = require("Modules.NPC.BerthLanes")
 local BerthApproach = require("Modules.Exploration.Managers.BerthApproach")
 local CoreComponents = env.CoreComponents
+local Economy = require("Modules.Economy.Components")
 local Factions = require("Modules.NPC.Factions")
 local GalaxyGenerator = require("Modules.Navigation.Managers.GalaxyGenerator")
 local GarrisonSites = require("Modules.NPC.GarrisonSites")
@@ -42,6 +43,7 @@ local PhysicsComponents = env.PhysicsComponents
 local Polities = require("Modules.NPC.Polities")
 local ScaleConfig = require("Config.Gen.UniverseScaleConfig")
 local StationSieges = require("Modules.NPC.StationSieges")
+local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
 local Worldbreaker = require("Modules.NPC.Worldbreaker")
 
 local passed, failed = 0, 0
@@ -320,8 +322,11 @@ pass(cfg.capitals.every * 2)
 check(capitals() == 1, "a fleet with the firepower for it: one goes")
 local health = assert(strong:get(CoreComponents.Health))
 check(Worldbreaker.shot == nil, "a ravelin has no great gun")
-rawset(station, "stationMuzzle", { place = Vec3f(0, 0, -5), out = Vec3f(0, 0, -1), bore = 0.5 })
+rawset(station, "stationMuzzle", { place = Vec3f(0.4, 0, -5), out = Vec3f(0, 0, -1), bore = 0.5 })
 local gun = cfg.worldbreaker
+local fuel = Worldbreaker.fuel().id
+local shelves = assert(station:get(Economy.Stock) or station:add(Economy.Stock()))
+check(StationTradeSystem:targetStock(station, fuel) >= gun.fuel.units * gun.fuel.keeps, "its station wants Heliophos for it")
 ---@param seconds number
 local function aim(seconds)
     for _ = 1, seconds * 20 do
@@ -329,11 +334,16 @@ local function aim(seconds)
         Garrisons.update(game, 0.05)
     end
 end
+said = {}
+aim(2)
+check(Worldbreaker.shot == nil and table.concat(said):find("has no Heliophos", 1, true) ~= nil, "with nothing to burn it is silent, and says so")
+shelves:set(fuel, gun.fuel.units * 2 + 1)
 aim(gun.charge * 0.8)
 check(Worldbreaker.shot ~= nil and health:getCurrentHealth() == 60000, "a culverin's charges first")
 aim(gun.charge * 0.2 + gun.seconds + 1)
-check(Worldbreaker.shot == nil and math.abs(60000 - health:getCurrentHealth() - gun.damage * gun.seconds) <= gun.damage * 0.5,
+check(Worldbreaker.shot == nil and math.abs(60000 - health:getCurrentHealth() - gun.damage * gun.seconds) <= gun.damage * 0.75,
     string.format("and burns for %d seconds", gun.seconds))
+check(shelves:count(fuel) == gun.fuel.units + 1, string.format("on %d Heliophos off its shelves", gun.fuel.units))
 aim(gun.charge + gun.seconds)
 check(Worldbreaker.shot == nil, "then it is cold")
 local kept = Garrisons.snapshot().cold["1:9"]
@@ -361,7 +371,30 @@ for _, berth in ipairs(assert(Garrisons.here).berths) do
     end
 end
 check(worst < 0.001, "and its berthed ships with it")
+-- One that runs across the beam as it burns, and one that stays
+---@param speed number
+---@return number lost
+local function crossing(speed)
+    rawset(game, "simTime", assert(game.simTime) + gun.reload)
+    shelves:set(fuel, gun.fuel.units)
+    health:setCurrentHealth(60000)
+    ---@type Position
+    local at = Position(12, 0, 0)
+    for _ = 1, 40 * 20 do
+        local shot = Worldbreaker.shot
+        if shot and shot.fired then at = Position(at.x, at.y, at.z + speed * 0.05) end
+        for _, contact in ipairs(contacts) do
+            contact.position = at
+            contact.body:setPos(at)
+        end
+        aim(0.05)
+    end
+    return 60000 - health:getCurrentHealth()
+end
+local stood, ran = crossing(0), crossing(0.8)
+check(stood > gun.damage * gun.seconds * 0.9 and ran < stood * 0.4, string.format("a quick ship gets out of the beam (%.0f damage, not %.0f)", ran, stood))
 rawset(game, "simTime", assert(game.simTime) + gun.reload)
+shelves:set(fuel, gun.fuel.units)
 for _, contact in ipairs(contacts) do contact.position, contact.sizeClass = Position(0, 0, -9), "small" end
 aim(1)
 check(Worldbreaker.shot == nil, "nor at a small one")

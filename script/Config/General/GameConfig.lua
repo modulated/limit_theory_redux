@@ -482,7 +482,10 @@ Config.game = {
         -- spent flying in its systems, with `warning` first; it stays `stay`.
         -- (`damage`: left to itself, about eight minutes to destroy one)
         besiegers = { every = { 7200, 16000 }, warning = 180, stay = 900, ships = 4, perLevel = 0.5, heavies = 2,
-                      distance = Units.km(60), standoff = Units.km(14), damage = 0.3, pay = 4000 },
+                      distance = Units.km(60), standoff = Units.km(14), damage = 0.3, pay = 4000,
+                      -- Against a garrison: this many instead, with capital ships,
+                      -- the first of them warded against a Worldbreaker
+                      fortress = { ships = 6, heavies = 3, capitals = 2, ward = 0.8 } },
     },
 
     -- Where realms keep their warships (Modules/NPC/GarrisonSites.lua, Garrisons.lua):
@@ -520,10 +523,14 @@ Config.game = {
         -- `gathers` that much speed a second), or `sweeps` as it burns, and
         -- tips no further than `tilt`. It begins to charge when it `begins`
         -- to bear, and fires `inLine`. Everyone hostile within `width` of the
-        -- beam takes `damage` a second
+        -- beam takes `damage` a second, on the whole: at first `kindles` of it,
+        -- and more the longer it burns. Each shot takes `fuel.units` of
+        -- `fuel.item` off the station's shelves, where it likes to have enough
+        -- for `fuel.keeps` shots
         worldbreaker = { charge = 7, seconds = 4, reload = 360, range = Units.km(160), tilt = math.rad(50),
-                         turns = math.rad(7), gathers = math.rad(3), sweeps = math.rad(1.5), begins = math.rad(25), inLine = math.rad(1.5),
-                         width = Units.km(0.9), damage = 9000 },
+                         turns = math.rad(7), gathers = math.rad(3), sweeps = math.rad(1.5), begins = math.rad(25), inLine = math.rad(0.5),
+                         width = Units.km(0.9), damage = 9000, kindles = 0.4,
+                         fuel = { item = "Heliophos", units = 8, keeps = 3 } },
     },
 
     -- The two that hunt (Modules/NPC/RiftHunters.lua). `meets`: how close a

@@ -2,7 +2,10 @@ local CameraManager = require("Modules.Cameras.Managers.CameraManager")
 local CombatLog = require("Modules.Constructs.Systems.CombatLog")
 local ConstructComponents = require("Modules.Constructs.Components")
 local CoreComponents = require("Modules.Core.Components")
+local Economy = require("Modules.Economy.Components")
 local Entity = require("Core.ECS.Entity")
+local Items = require("Shared.Registries.Items")
+local ModuleTraits = require("Modules.Constructs.Systems.ModuleTraits")
 local PhysicsComponents = require("Modules.Physics.Components")
 local Pipelines = require("Render.Pipelines")
 local Preload = require("Render.Preload")
@@ -15,14 +18,17 @@ local ShipVoice = require("Shared.Audio.ShipVoice")
 local StationTurn = require("Modules.NPC.StationTurn")
 local ffi = require("ffi")
 
---- The great gun of a culverin (GarrisonModels): a remnant cannon, the only
---- kind of gun that can break a capital ship at one blow. It charges for all
---- to see, burns for a few seconds, and then is cold for minutes.
+--- The great gun of a culverin (GarrisonModels): a remnant cannon. It takes
+--- the whole shield off a capital ship at one blow, and kills most ships
+--- under that. It charges for all to see, burns for a few seconds, hotter as
+--- it goes on, and then is cold for minutes. Each shot burns Heliophos off the
+--- station's own shelves: with none left it is silent.
 ---
 --- The barrel is fixed: the whole station turns to bring it to bear
 --- (StationTurn), on the largest foe about, large ships and capitals only. It
 --- begins to charge as it comes into line, and burns everyone hostile who is
---- in the way. It is slow to turn: whoever goes round it fast enough is safe.
+--- in the way. It is slow to turn: whoever goes round it fast enough is safe,
+--- and a capital can be fitted against it (ModuleTraits.wardOf).
 --- When it is quiet again it turns back to how it stood.
 ---@class (exact) WorldbreakerShot
 ---@field target Entity|nil who it was aimed at; it goes on without them
@@ -37,11 +43,13 @@ local ffi = require("ffi")
 ---@field rest Quat|nil how that stood before it was turned
 ---@field spin number how fast it is turning now (rad/s)
 ---@field target Entity|nil who it is turning to
+---@field starved boolean it has said that it has nothing to burn
+---@field fuel fun(): ItemDefinition
 ---@field cold table<string, number> when each can fire again, by station key
 ---@field reset fun()
 ---@field leave fun()
 ---@field update fun(game: Meridian, station: Entity, key: string, awake: boolean, berths: GarrisonBerth[], dt: number)
-local Worldbreaker = { shot = nil, station = nil, rest = nil, spin = 0, target = nil, cold = {} }
+local Worldbreaker = { shot = nil, station = nil, rest = nil, spin = 0, target = nil, starved = false, cold = {} }
 
 local NAME = "Worldbreaker"
 local WARN = { 1.0, 0.45, 0.35 }
@@ -55,6 +63,18 @@ local DIES = 0.5
 
 ---@return ConfigGameWorldbreaker
 local function cfg() return Config.game.garrisons.worldbreaker end
+
+--- What it burns.
+---@return ItemDefinition
+function Worldbreaker.fuel() return (assert(Items:getByName(cfg().fuel.item))) end
+
+--- The station's shelves, when there is enough on them for a shot.
+---@param station Entity
+---@return StockComponent|nil
+local function loaded(station)
+    local stock = station:get(Economy.Stock)
+    return stock and stock:count(Worldbreaker.fuel().id) >= cfg().fuel.units and stock or nil
+end
 
 ---@type Mesh|nil
 local quad
@@ -141,7 +161,9 @@ local function swing(game, station, want, most, berths, dt)
         Worldbreaker.spin = 0
         return
     end
-    Worldbreaker.spin = math.min(most, off * 0.8, Worldbreaker.spin + cfg().gathers * dt)
+    -- (as fast as it can still stop from, so it keeps up with a ship that moves)
+    local gathers = cfg().gathers
+    Worldbreaker.spin = math.min(most, math.sqrt(2 * gathers * off), Worldbreaker.spin + gathers * dt)
     StationTurn.to(game, station, rot:slerp(want, math.min(1, Worldbreaker.spin * dt / off)), berths)
 end
 
@@ -174,7 +196,7 @@ local function eachFoe(game, station, at, visit)
 end
 
 --- The one worth firing at: the toughest of the capitals, or else of the
---- large ships. None too steeply above it or below.
+--- large ships, less what they are warded. None too steeply above it or below.
 ---@param game Meridian
 ---@param station Entity
 ---@return Entity|nil
@@ -184,7 +206,7 @@ local function choose(game, station)
     local best, most = nil, 0
     eachFoe(game, station, at, function(foe, way)
         if foe.sizeClass ~= "capital" and foe.sizeClass ~= "large" or math.abs(way.y) > math.sin(cfg().tilt) then return end
-        local worth = game:shipToughness(foe.entity) * (foe.sizeClass == "capital" and 100 or 1)
+        local worth = game:shipToughness(foe.entity) * (1 - ModuleTraits.wardOf(foe.entity)) * (foe.sizeClass == "capital" and 100 or 1)
         if worth > most then best, most = foe.entity, worth end
     end)
     return best
@@ -193,8 +215,10 @@ end
 --- Everyone hostile in the beam burns.
 ---@param game Meridian
 ---@param station Entity
-local function burn(game, station)
+---@param t number seconds it has burned
+local function burn(game, station, t)
     local c = cfg()
+    local heat = c.damage * TICK * (c.kindles + 2 * (1 - c.kindles) * math.min(1, t / c.seconds))
     local at, out = muzzleOf(station)
     local WeaponClassData = require("Shared.Data.WeaponClassData")
     eachFoe(game, station, at, function(foe, way, distance)
@@ -205,7 +229,7 @@ local function burn(game, station)
         local health = foe.entity:get(CoreComponents.Health)
         local own = foe.entity == game.playerShip
         if not health or health:isDestroyed() or (own and game.debugGod) then return end
-        local damage = c.damage * TICK
+        local damage = ModuleTraits.incoming(foe.entity, heat, "worldbreaker")
         local defense = foe.entity:get(ConstructComponents.Defense)
         local hull = defense and defense:applyDamage(damage, WeaponClassData.class("laser"), foe.sizeClass) or damage
         health:setCurrentHealth(health:getCurrentHealth() - hull)
@@ -229,6 +253,7 @@ end
 function Worldbreaker.leave()
     stop()
     Worldbreaker.station, Worldbreaker.rest, Worldbreaker.target, Worldbreaker.spin = nil, nil, nil, 0
+    Worldbreaker.starved = false
 end
 
 function Worldbreaker.reset()
@@ -286,6 +311,16 @@ function Worldbreaker.update(game, station, key, awake, berths, dt)
         return
     end
     if not shot and now < (Worldbreaker.cold[key] or 0) then return end
+    if not (shot and shot.fired) and not loaded(station) then
+        stop()
+        Worldbreaker.target = nil
+        if not Worldbreaker.starved and choose(game, station) then
+            Worldbreaker.starved = true
+            game:logMessage(string.format("The garrison's Worldbreaker is silent: it has no %s to burn.", Worldbreaker.fuel().displayName), WARN)
+        end
+        return
+    end
+    Worldbreaker.starved = false
     if not (shot and shot.fired) then
         -- Another, if the one it was after is gone
         local health = Worldbreaker.target and Worldbreaker.target:isValid() and Worldbreaker.target:get(CoreComponents.Health)
@@ -295,7 +330,12 @@ function Worldbreaker.update(game, station, key, awake, berths, dt)
     local held = target and target:isValid() and target:get(PhysicsComponents.RigidBody)
     local off = math.huge
     if held then
-        local p, at = held:getRigidBody():getPos(), rb:getPos()
+        -- (along the barrel, which does not run through the middle of the station)
+        local muzzle, bore = muzzleOf(station)
+        local p = held:getRigidBody():getPos()
+        local centre = rb:getPos()
+        local ahead = (muzzle.x - centre.x) * bore.x + (muzzle.y - centre.y) * bore.y + (muzzle.z - centre.z) * bore.z
+        local at = { x = muzzle.x - bore.x * ahead, y = muzzle.y - bore.y * ahead, z = muzzle.z - bore.z * ahead }
         local way = Vec3f(p.x - at.x, p.y - at.y, p.z - at.z):normalize()
         swing(game, station, facing(station, way), shot and shot.fired and c.sweeps or c.turns, berths, dt)
         local _, out = muzzleOf(station)
@@ -323,6 +363,7 @@ function Worldbreaker.update(game, station, key, awake, berths, dt)
     if shot.t < c.charge then return end
     if not shot.fired then
         shot.fired = true
+        assert(loaded(station)):remove(Worldbreaker.fuel().id, c.fuel.units)
         Worldbreaker.cold[key] = now + c.reload
         Sfx.playSpatial("jump_transit", at, 1.4, 0.5, 0.5)
         require("Modules.Cameras.Managers.CameraImpulse").emit("jumpArrive", 1, at)
@@ -331,7 +372,7 @@ function Worldbreaker.update(game, station, key, awake, berths, dt)
         shot.tick = shot.tick - dt
         if shot.tick <= 0 then
             shot.tick = shot.tick + TICK
-            burn(game, station)
+            burn(game, station, shot.t - c.charge)
         end
     elseif shot.t > c.charge + c.seconds + DIES then
         stop()

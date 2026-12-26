@@ -782,6 +782,26 @@ sensor = 1
 offenseTier = 4
 weapon = "Kingsbane"
 
+# (only against a garrison)
+[npc.roles.besiegerCapital]
+faction = "security"
+label = "Siege Dreadnought"
+gunship = true
+hull = 6
+archetype = "capital"
+scale = 0.056
+sizeClass = "capital"
+maxHealth = 42000
+maxShield = 20000
+shieldRegen = 120
+armor = 22
+maxSpeed = 0.22
+accel = 0.07
+turnRate = 0.4
+detectRange = 60
+sensor = 1
+offenseTier = 6
+
 [npc.roles.besiegerEscort]
 faction = "security"
 label = "Siege Escort"

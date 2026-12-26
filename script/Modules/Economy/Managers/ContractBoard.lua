@@ -570,6 +570,11 @@ local function stationNeeds(station)
             end
         end
     end
+    -- What its great gun burns
+    if station and station.stationMuzzle then
+        local fuel = Items:getByName(Config.game.garrisons.worldbreaker.fuel.item)
+        if fuel and not seen[fuel.id] then out[#out + 1] = fuel end
+    end
     return out
 end
 

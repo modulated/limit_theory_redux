@@ -3475,4 +3475,12 @@ volume = 2.0
 price = 60
 description = "One toll each. Loaders chalk a name on the casing before a siege, and nobody says whose."
 
-# The next free item id: 399
+[[item]]
+id = 399
+name = "Unbroken World"
+group = "Module"
+mass = 260
+volume = 325
+price = 190000
+
+# The next free item id: 400
