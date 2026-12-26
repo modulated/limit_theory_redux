@@ -267,7 +267,7 @@ local function generateNebula(rng, res)
     local knots = rng:getUniform() < SHAPED and shape(rng, kind.params) or brightest(faces, 3)
     -- (judged by its gas alone, drawn with uneven light behind it)
     kind.params.uneven = 1
-    local map = render(kind, 'Nebula', res, TexFormat.RGBA16F, true)
+    local map = render(kind, 'Nebula', res, TexFormat.RGBA8, true)
     Profiler.End()
     return map, knots
 end

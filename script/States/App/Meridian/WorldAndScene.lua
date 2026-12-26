@@ -203,6 +203,7 @@ function Meridian:populateSystem()
     require("Modules.Exploration.Managers.CapitalBerths"):enterSystem(self)
     require("Modules.Exploration.Managers.UnstableAnomalies"):enterSystem(self)
     require("Modules.Exploration.Managers.SurveyMarkers"):enterSystem(self)
+    require("Modules.Exploration.Managers.Landmarks"):enterSystem(self)
     -- Bounty targets in this system: built where they were
     BountyBoard:enterSystem(self)
     ContractBoard:enterSystem(self)
@@ -258,6 +259,8 @@ function Meridian:resetGalaxy()
     require("Modules.Sensors.PirateIntel"):reset()
     require("Modules.Exploration.Managers.AsteroidFields"):clear()
     require("Modules.Exploration.Managers.SurveyMarkers"):clear()
+    require("Modules.Exploration.Managers.Landmarks"):reset()
+    require("UI.MeridianChart").reset()
     require("Modules.Progression.ProfessionTracks"):reset()
     Wanted:reset()
     self.revengeTimer = nil
@@ -563,6 +566,7 @@ function Meridian:destroyScene(keepShip)
     require("Modules.Sensors.PirateIntel"):reset()
     require("Modules.Exploration.Managers.AsteroidFields"):clear()
     require("Modules.Exploration.Managers.SurveyMarkers"):clear()
+    require("Modules.Exploration.Managers.Landmarks"):clear()
     -- Before the things it may follow go
     if self.player then
         self.player:setOrbitTarget(nil)
@@ -1328,7 +1332,8 @@ function Meridian:spawnStations()
         -- The first still standing is the system's trade hub
         local isHub = #self.stations == 0 and stationArchetype ~= "hideout"
         local _, hostilityIdx = self:currentHostility()
-        local remnantLine = isHub and require("Modules.Economy.Managers.RemnantOps").supplies(self.galaxy,
+        local RemnantOps = require("Modules.Economy.Managers.RemnantOps")
+        local remnantLine = isHub and RemnantOps.supplies(self.galaxy,
             self.currentSystemId or 1, hostilityIdx) or nil
         local station = StationGenerator:createStation(rng:get31(), {
             archetype = stationArchetype,
@@ -1358,6 +1363,9 @@ function Meridian:spawnStations()
         local op = isHub and LunarOps.at(self.currentSystemId or 1)
         station.lunarMineral = op and op.itemId or nil
         station.remnantSupply = remnantLine
+        station.gatefireSupply = isHub
+            and (remnantLine ~= nil or RemnantOps.hasNearbySupply(self.galaxy, self.currentSystemId or 1, hostilityIdx))
+            or nil
         ProductionSystem:assign(station, rng, isHub or station.stationArchetype == "shipyard", oreIds, station.stationArchetype)
         StationTradeSystem:stock(station, rng, oreIds)
 

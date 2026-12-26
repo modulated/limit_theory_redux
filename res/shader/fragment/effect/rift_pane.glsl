@@ -72,7 +72,8 @@ void main() {
     vec3 face = normalize(-d + lean * 0.55);
     float glint = pow(max(dot(reflect(d, face), sun), 0.0), 10.0);
     float across = clamp(0.5 + dot(p - cell, wall) * 1.6, 0.0, 1.0);
-    vec3 sheen = linear(textureLod(envMap, F * reflect(d, face), 3.0).xyz) * 0.6
+    float envMaxLod = log2(max(float(textureSize(envMap, 0).x), 1.0));
+    vec3 sheen = linear(textureLod(envMap, F * reflect(d, face), max(envMaxLod - 8.0, 0.0)).xyz) * 0.6
                + starColor * (0.22 * glint + 0.030 * h.y * h.y) * (0.4 + 0.6 * across);
     col = seen * mix(1.0, 0.4 + 1.5 * h.z, fall) + sheen * fall;
 

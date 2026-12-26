@@ -190,7 +190,7 @@ class Helpers(unittest.TestCase):
 ENGINE_SCRIPT = lc.REPO_ROOT / "engine" / "lib" / "phx" / "script"
 # Structs whose LuaLS class must list exactly the cdef's fields
 FFI_STRUCTS = (
-    "Vertex", "Collision", "ShapeCastResult", "InstanceData",
+    "Vertex", "Collision", "ShapeCastResult",
     "Time", "RayCastResult", "Box3d", "Box3f", "Box3i",
 )
 

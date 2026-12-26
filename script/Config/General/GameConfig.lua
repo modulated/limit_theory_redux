@@ -178,7 +178,7 @@ Config.game = {
     -- played system is generated in full; the others are names, seeds and
     -- positions until something travels there.
     galaxy = {
-        systemCount       = { min = 10, max = 16 }, -- including the played system
+        systemCount       = { min = 12, max = 18 }, -- including the played system
         -- Nodes closer than this fraction of the universe radius are re-rolled
         -- (up to `placementTries` times), so systems don't clump.
         minSeparation     = 0.25,
@@ -1758,9 +1758,9 @@ Config.game = {
         maxLineInputValue = 18000, -- credits' worth of input per run a station can keep up with
         -- Goods too scarce to keep a station's line fed: they come out of
         -- wrecks and closed rifts. Recipes that take them are the player's
-        -- to run. (Raw Remnant: but for a hub its system's miners supply,
-        -- RemnantOps.)
-        noStationLines = { "Raw Remnant", "Voidpearl", "Stilled Hour", "Runed Lattice",
+        -- to run (Raw Remnant and Refined Remnant lines are player-run or
+        -- gated on rift supply via RemnantOps).
+        noStationLines = { "Raw Remnant", "Refined Remnant", "Voidpearl", "Stilled Hour", "Runed Lattice",
             "Mote Ash", "Husk Chitin", "Caller's Tongue", "Heliophos", "Attendant's Shard" },
         -- Hands. A line runs only when it has `workersPerLine` of them: a
         -- station's own standing crew plus the workers docked there

@@ -5,7 +5,7 @@ use tracing::warn;
 
 use super::{BindGroup, PASS_FLUSH_LIMIT, PassCmd, PipelineId, SamplerId, TexView, ViewBlock};
 use crate::math::Matrix;
-use crate::render::{InstanceData, InstanceItem, Mesh, Renderer, ScissorUpdate, VERTEX_CHUNK_SIZE};
+use crate::render::{InstanceItem, Mesh, Renderer, ScissorUpdate, VERTEX_CHUNK_SIZE};
 use crate::system::Profiler;
 
 pub const MAX_COLOR_ATTACHMENTS: usize = 4;
@@ -180,11 +180,6 @@ impl RenderPassDesc {
         self.extent = [width.max(1) as u32, height.max(1) as u32];
         self.back_color = (load, [r, g, b, a]);
     }
-
-    /// Load op for the backbuffer's depth buffer.
-    pub fn backbuffer_depth(&mut self, load: LoadOp, d: f32) {
-        self.back_depth = (load, d);
-    }
 }
 
 /// Handle of one render pass. `finish` ends it; the other methods record
@@ -287,15 +282,6 @@ impl RenderPass {
             .set_input(slot as usize, Some((*view, SamplerId(sampler as u16))));
     }
 
-    /// Unbind pass input `slot`.
-    #[bind(meta = false)]
-    pub fn clear_input(&self, r: &mut Renderer, slot: i32) {
-        self.check(r, "clearInput");
-        r.pass_require_open("clearInput");
-        r.imm_flush();
-        r.data.encoder.set_input(slot as usize, None);
-    }
-
     /// Bind a bind group created with `Renderer:createBindGroup` to its
     /// group's units.
     #[bind(meta = false)]
@@ -321,41 +307,6 @@ impl RenderPass {
             first_index: 0,
             index_count,
         });
-    }
-
-    /// Instanced draw of `mesh`: one instance per `InstanceData` (model matrix,
-    /// color, scale, as vertex attributes 4..9). The data
-    /// is copied into the vertex ring, so the Lua array can be reused at once.
-    #[bind(meta = false)]
-    pub fn draw_mesh_instanced(
-        &self,
-        r: &mut Renderer,
-        mesh: &mut Mesh,
-        instances: &[InstanceData],
-    ) {
-        self.check(r, "drawMeshInstanced");
-        r.pass_require_open("drawMeshInstanced");
-        if instances.is_empty() {
-            return;
-        }
-        let (mesh, index_count) = mesh.resource_and_index_count(r);
-        for instances in ring_batches(instances) {
-            #[allow(unsafe_code)]
-            // SAFETY: `InstanceData` is repr(C) plain floats without padding.
-            let bytes = unsafe {
-                std::slice::from_raw_parts(
-                    instances.as_ptr().cast::<u8>(),
-                    std::mem::size_of_val(instances),
-                )
-            };
-            let at = r.data.vertex_ring.alloc_copy(bytes);
-            r.pass_draw(PassCmd::DrawMeshInstanced {
-                mesh,
-                index_count,
-                instances: at,
-                count: instances.len() as u32,
-            });
-        }
     }
 
     /// Texture-fetch instancing: one instance per index, a `uint` attribute
@@ -420,14 +371,6 @@ impl RenderPass {
     pub fn clear_scissor(&self, r: &mut Renderer) {
         self.check(r, "clearScissor");
         r.pass_set_scissor(None);
-    }
-
-    /// Replace the model-view part of the UI transform (`mWorldViewUI`) for
-    /// the draws that follow.
-    #[bind(meta = false)]
-    pub fn set_ui_transform(&self, r: &mut Renderer, transform: &Matrix) {
-        self.check(r, "setUiTransform");
-        r.pass_set_ui_transform(transform.to_cols_array());
     }
 }
 
@@ -691,13 +634,6 @@ impl Renderer {
         self.data.pass.viewport = viewport;
         self.data.pass.view.set_viewport(viewport, is_window);
         self.data.encoder.push(PassCmd::SetViewport(viewport));
-        self.pass_emit_view();
-    }
-
-    fn pass_set_ui_transform(&mut self, m: [f32; 16]) {
-        self.pass_require_open("setUiTransform");
-        self.imm_flush();
-        self.data.pass.view.m_world_view_ui = m;
         self.pass_emit_view();
     }
 

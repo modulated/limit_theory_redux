@@ -1293,7 +1293,7 @@ name = "Shade Sniffer, Anointed"
 item = "Shade Sniffer, Anointed"
 pattern = "Shade Sniffer"
 slot = "module"
-description = "The Shade's nose, rebuilt at your hub and anointed: stronger, with half the drawbacks. It flinches near closed houses."
+description = "The Shade's nose, rebuilt at your hub and anointed: stronger, with half the drawbacks. It flinches near quiet houses."
 effects.scale = { signatureRange = 2.06, signatureAccuracy = 1.4 }
 
 [[module]]

@@ -109,6 +109,7 @@ local SystemOverview = {
 ---@field bounty boolean|nil a signal of a ship with a bounty on it
 ---@field salvageHulk SalvageHulk|nil for a wreck
 ---@field anomaly UnstableAnomaly|nil for a wormhole
+---@field landmark Landmark|nil for a place the galaxy hides, once found
 ---@field salvageSite SalvageSite|nil for a charted salvage site
 ---@field resourceZone ResourceZone|nil for a charted gas field or radiation zone
 ---@field salvageCache SalvageCache|nil for a cargo cache at a salvage site
@@ -636,6 +637,16 @@ function SystemOverview:refresh(game)
                     category = npc.anomaly and "gate" or "resource", radius = 0, color = npc.color, signature = true,
                     trackKey = npc.trackKey, uncertainty = npc.uncertainty, estimate = pos, offset = npc.offset }, pos)
             end
+        elseif npc.landmark then
+            -- (Found, it is listed below by its name: Landmarks:overviewEntries)
+            local at = npc.signature and placeOf(npc.entity)
+            local off = npc.offset
+            if at and off then
+                local pos = Position(at.x + off.x, at.y + off.y, at.z + off.z)
+                add({ entity = npc.entity, name = npc.label or "Signal", kind = "Signal", category = "celestial",
+                    radius = 0, color = npc.color, signature = true, trackKey = npc.trackKey,
+                    uncertainty = npc.uncertainty, estimate = pos, offset = off }, pos)
+            end
         elseif not npc.anomaly then
             -- (A charted wormhole is not a ship: it is listed below, under
             -- Gates, by UnstableAnomalies:overviewEntries. Uncharted, its
@@ -703,6 +714,12 @@ function SystemOverview:refresh(game)
     for _, aEntry in ipairs(UnstableAnomalies:overviewEntries(here)) do
         entries[#entries + 1] = aEntry
         counts[aEntry.category] = (counts[aEntry.category] or 0) + 1
+    end
+
+    -- The places the galaxy hides, those that have been found
+    for _, lEntry in ipairs(require("Modules.Exploration.Managers.Landmarks"):overviewEntries(here)) do
+        entries[#entries + 1] = lEntry
+        counts[lEntry.category] = (counts[lEntry.category] or 0) + 1
     end
 
     -- The belts' dense asteroid fields: where to go to mine, at any range

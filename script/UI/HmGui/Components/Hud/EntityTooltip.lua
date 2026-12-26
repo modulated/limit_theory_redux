@@ -3,6 +3,7 @@
 --- Drawn after everything else (`renderOverlay`), beside the cursor, in the
 --- look of the item card (ItemTooltip).
 local Loaded = require("Shared.Helpers.Loaded")
+local LineIcon = require("UI.HmGui.Components.LineIcon")
 local LoreData = require("Shared.Data.LoreData")
 local MarketTides = require("Modules.Economy.Managers.MarketTides")
 local E = require("UI.HmGui.Styles.EdgeStyle")
@@ -29,6 +30,7 @@ local CARD_W = 280
 local NAME_SIZE = 15
 local PILL_SIZE = 12
 local ROW_SIZE = 12
+local FLAME = 14
 local MIN_ROW_H, MIN_NOTE_H = 18, 16
 
 ---@type fun(ref: RichRef, alpha: number)
@@ -73,6 +75,7 @@ end
 
 ---@class (exact) EntityCard
 ---@field title string
+---@field changed boolean|nil something the player found has changed what it says
 ---@field color Color
 ---@field pill string
 ---@field rows {[1]: string, [2]: string, [3]: Color|nil}[]
@@ -164,7 +167,8 @@ function EntityTooltip.describe(ref)
             rows[1] = { "Standing", standing:sub(1, 1):upper() .. standing:sub(2),
                 Reputation:isHostile(word.faction) and BAD_COL or (Reputation:isFriendly(word.faction) and GOOD_COL or nil) }
         end
-        return { title = word.name, color = C.lore, pill = word.kind:upper(), rows = rows, note = word.text }
+        local text, changed = LoreData.textOf(word)
+        return { title = word.name, color = C.lore, pill = word.kind:upper(), rows = rows, note = text, changed = changed }
     end
     return nil
 end
@@ -242,14 +246,21 @@ drawOverlay = function(ref, alpha)
     -- Header: the name and what it is
     local pillText = E.truncate(card.pill, pillFont, innerW)
     local pillW = TooltipFrame.textWidth(pillFont, pillText) + 12
-    local titleMaxW = math.max(20, innerW - pillW - 8)
+    local flameW = card.changed and FLAME + 5 or 0
+    local titleMaxW = math.max(20, innerW - pillW - 8 - flameW)
     Gui:beginStackContainer()
     Gui:setFixedWidth(cardW - 3)
     Gui:setPadding(11, 8)
     Gui:setClipping(true)
     Gui:setBackgroundColor(E.alpha(card.color, 0.08))
-    Gui:text(E.truncate(card.title, nameFont, titleMaxW), nameFont, card.color)
+    Gui:beginHorizontalContainer()
     Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+    Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
+    Gui:setSpacing(5)
+    Gui:text(E.truncate(card.title, nameFont, titleMaxW), nameFont, card.color)
+    -- (a small flame: a place the player found has changed this card)
+    if card.changed then LineIcon.draw("flame", FLAME, C.value) end
+    Gui:endContainer()
     Gui:beginStackContainer()
     Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
     Gui:setPadding(5, 1)

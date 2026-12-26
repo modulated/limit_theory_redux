@@ -317,7 +317,7 @@ local function buildGalaxy(count, disconnectLast)
     end
 
     ---@type Galaxy
-    return { systems = systems, links = links, radius = 100 * math.sqrt(count) }
+    return { name = "Test", systems = systems, links = links, radius = 100 * math.sqrt(count) }
 end
 
 local routeCalls = 0

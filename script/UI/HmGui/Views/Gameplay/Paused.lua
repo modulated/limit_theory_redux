@@ -92,6 +92,7 @@ local function session(game)
     Gui:text(system and system.name or "Deep space", E.font(20, "medium"), C.text)
     if level then Gui:text(level.name, E.font(13), C.dim) end
     E.hairline(360)
+    if game.galaxy then row("Galaxy", game.galaxy.name) end
     local ship = PlayerFleet:active()
     row("Ship", ship and ship.name or "-")
     row("Credits", PlayerWallet.format(PlayerWallet:get()), true)

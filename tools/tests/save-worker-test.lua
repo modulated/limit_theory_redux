@@ -334,6 +334,7 @@ local function buildCampaignSave(iter)
         blueprints = { unlocked = { "steel_plate", "hull_alloy", "pulse_laser" } },
         salvageSites = salvageSites,
         salvageBattles = { seq = 1, list = {} },
+        meridianLog = { found = { { id = "longTable", system = 3, at = 120 } } },
         resourceZones = {},
         asteroids = asteroids,
         unstableAnomalies = {},

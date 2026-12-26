@@ -105,7 +105,7 @@
 ---@field public _postSimTunnel integer|nil
 ---@field public _prevDriveState string|nil
 ---@field public _simTunnel integer|nil
----@field public arrivalAction { kind: string, entity?: Entity, kind_?: string, anchor?: OutpostAnchor, dockTimer?: number, plan?: HarvestPlan, settle?: number }|nil
+---@field public arrivalAction { kind: string, entity?: Entity, kind_?: string, anchor?: OutpostAnchor, plan?: HarvestPlan, settle?: number }|nil
 ---@field public cfg { defaultSeed: integer, shipSpawnOffset: number, starSpawnOffset: number, maxStations: integer, stationScale: number, stationOrbitMult: number }
 ---@field public confirmation { kind: string, faction?: string, anywhere?: boolean, title: string, lines: string[], confirm: string, cancel: string, onConfirm: fun(), onCancel?: fun() }
 ---@field public constructManager ConstructManager|nil
@@ -398,6 +398,7 @@ local Phase = GameFlow.Phase
 local UiOverlayCoordinator = require('States.App.Meridian.UiOverlayCoordinator')
 local MapFrame = require('UI.MapFrame')
 local DeathBlasts = require('Modules.Constructs.Systems.DeathBlasts')
+local MeridianChart = require('UI.MeridianChart')
 local ExplosionEffectSystem = require('Modules.Constructs.Systems.ExplosionEffectSystem')
 local CameraImpulse = require('Modules.Cameras.Managers.CameraImpulse')
 
@@ -663,6 +664,11 @@ end
 ---@return boolean
 function Meridian:isSystemMapOpen()
     return self:uiCoordinator():isSystemMapOpen()
+end
+
+---@return boolean
+function Meridian:isMeridianLogOpen()
+    return self:uiCoordinator():isMeridianLogOpen()
 end
 
 ---@return boolean
@@ -1366,6 +1372,8 @@ function Meridian:onRender(data)
                 end
                 SystemMap:collectEntities(self.mapState, self.universe, self.playerShip, self:cachedMapNpcs())
                 SystemMap:draw(self.mapState, 0, 0, Window:width(), Window:height())
+            elseif self:isMeridianLogOpen() then
+                MeridianChart.draw(self, Window:width(), Window:height(), data:deltaTime())
             end
             Profiler.Begin('UI.Gui')
             Gui:draw()
@@ -1452,6 +1460,8 @@ function Meridian:onInput(data)
     if GeneralActions.CycleMapMode:isPressed() then
         -- 2D map, then the galaxy map when there is a galaxy
         self:setMapMode((self:getMapMode() + 1) % (self.galaxy and 3 or 2))
+    elseif GeneralActions.MeridianLog:isPressed() and self.galaxy and self:isTravelGame() then
+        self:setMapMode(self:isMeridianLogOpen() and 0 or 3)
     elseif self:isMapOpen() and Input:mouse():isPressed(MouseControl.Left) then
         -- A click on a tab of the map's top bar opens that map
         local pos = Input:mouse():position()
@@ -1482,6 +1492,8 @@ function Meridian:onInput(data)
                     self:closeMap()
                 end
             end
+        elseif self:isMeridianLogOpen() then
+            MeridianChart.updateInput(self)
         else
             SystemMap:updateInput(self.mapState, dt)
 
@@ -1918,7 +1930,11 @@ end
 local Deps = require('States.App.Meridian.Deps')
 for _, modName in ipairs({
     'SaveAndLifecycle',
-    'HarvestingAndTools',
+    'HarvestingFsm',
+    'MiningAndCarving',
+    'SalvageAndZones',
+    'ActionBarAndWeapons',
+    'LunarOperations',
     'DockingAndMarket',
     'DebugAndFleet',
     'OverviewAndAutopilot',

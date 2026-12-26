@@ -34,8 +34,6 @@ pub(super) struct ViewKey {
 pub(super) enum Flavor {
     /// An indexed mesh: `(stride, attribute flags)`.
     Mesh(u32, u8),
-    /// The mesh plus `InstanceData` per instance.
-    MeshInstanced(u32, u8),
     /// The mesh plus an instance index list; `true`: each index followed by
     /// the instance's position relative to the eye (`InstanceItem`).
     MeshIndices(u32, u8, bool),
@@ -48,7 +46,7 @@ impl Flavor {
     /// Vertex buffer slot of the constant-attribute defaults.
     fn defaults_slot(self) -> u32 {
         match self {
-            Flavor::MeshInstanced(..) | Flavor::MeshIndices(..) => 2,
+            Flavor::MeshIndices(..) => 2,
             _ => 1,
         }
     }
@@ -742,51 +740,6 @@ impl WgpuCommandExecutor {
                 self.frame_counters.vertices += *count as u64;
                 self.count_draw();
             }
-            PassCmd::DrawMeshInstanced {
-                mesh,
-                index_count,
-                instances,
-                count,
-            } => {
-                let Some(WgpuResource::Mesh(m)) = self.resources.get(mesh) else {
-                    warn!("wgpu: DrawMeshInstanced: mesh {mesh:?} not found");
-                    return;
-                };
-                let (vb, ib) = (m.vertex_buffer.clone(), m.index_buffer.clone());
-                let flavor =
-                    Flavor::MeshInstanced(m.vertex_format.stride, format_flags(&m.vertex_format));
-                let Some(buffer) = self.ring_vertex[pass.slot]
-                    .get(instances.buffer as usize)
-                    .cloned()
-                else {
-                    warn!(
-                        "wgpu: DrawMeshInstanced: vertex ring chunk {} is missing",
-                        instances.buffer
-                    );
-                    return;
-                };
-                if !self.prepare_draw(pass, flavor) {
-                    return;
-                }
-                let defaults = self
-                    .defaults
-                    .as_ref()
-                    .expect("defaults")
-                    .vertex_zero
-                    .clone();
-                let rp = pass.rpass.as_mut().expect("prepared");
-                let start = instances.offset as u64;
-                let end = start + *count as u64 * std::mem::size_of::<InstanceData>() as u64;
-                rp.set_vertex_buffer(0, vb.slice(..));
-                rp.set_vertex_buffer(1, buffer.slice(start..end));
-                rp.set_vertex_buffer(flavor.defaults_slot(), defaults.slice(..32));
-                rp.set_index_buffer(ib.slice(..), wgpu::IndexFormat::Uint32);
-                rp.draw_indexed(0..*index_count, 0, 0..*count);
-                self.frame_counters.draw_instanced += 1;
-                self.frame_counters.instance_items += *count as u64;
-                self.frame_counters.vertices += *index_count as u64 * *count as u64;
-                self.count_draw();
-            }
             PassCmd::DrawInstancedIndices {
                 mesh,
                 index_count,
@@ -1102,14 +1055,6 @@ impl WgpuCommandExecutor {
         };
         let mut buffers: Vec<Vb> = match key.flavor {
             Flavor::Mesh(stride, flags) => vec![mesh_attrs(stride, flags)],
-            Flavor::MeshInstanced(stride, flags) => vec![
-                mesh_attrs(stride, flags),
-                Vb {
-                    stride: std::mem::size_of::<InstanceData>() as u64,
-                    step: wgpu::VertexStepMode::Instance,
-                    attrs: INSTANCE_ATTRIBUTES.to_vec(),
-                },
-            ],
             Flavor::MeshIndices(stride, flags, rel) => vec![
                 mesh_attrs(stride, flags),
                 if rel {

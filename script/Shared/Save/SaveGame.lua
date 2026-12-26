@@ -81,13 +81,14 @@ local PlayerForces = require("Modules.Economy.Managers.PlayerForces")
 ---@field describe fun(meta: SaveMeta|nil): string
 local SaveGame = {}
 
-SaveGame.SCHEMA = 59
+SaveGame.SCHEMA = 60
 
 --- The sections every save has (each a table).
 SaveGame.SECTIONS = { "game", "player", "wallet", "cargo", "fleet", "reputation", "polities", "factories",
     "orders", "intel", "galaxyEconomy", "stations", "structures", "forces", "bounties", "factionRanks",
     "contracts", "marketEvents", "marketTides", "gateRaids", "stationSieges", "encounters", "navigators", "tornRifts", "miningClaims", "oreTurning", "residents", "canisters", "riftHunters", "lostDrones", "wanted", "priceHistory", "blueprints", "salvageSites", "resourceZones",
-    "unstableAnomalies", "professions", "asteroids", "salvageBattles" }
+    "unstableAnomalies", "professions", "asteroids", "salvageBattles",
+    "meridianLog" }
 
 --- The slots, in the order the screens list them: one character each. A
 --- character's slot is written by the game alone (autosave: docking, jumps,
@@ -375,6 +376,7 @@ end
 ---@field asteroids table<string, MiningRockSaved>
 ---@field salvageBattles { seq: integer, list: SalvageBattle[] }
 ---@field unstableAnomalies UnstableAnomaliesSave
+---@field meridianLog MeridianLogSave
 ---@field professions table<string, number>
 ---@field systemSurvey SystemSurveySave
 ---@field shipInsurance ShipInsuranceSave
@@ -476,6 +478,7 @@ function SaveGame.capture(game)
         resourceZones = require("Modules.Exploration.Managers.ResourceZones"):save(),
         asteroids = require("Modules.NPC.Managers.MiningField").save(game.npcs and game.npcs.mining, game.simTime or 0),
         unstableAnomalies = require("Modules.Exploration.Managers.UnstableAnomalies"):save(),
+        meridianLog = require("Modules.Exploration.Managers.Landmarks"):save(),
         professions = require("Modules.Progression.ProfessionTracks"):save(),
         systemSurvey = require("Modules.Exploration.Managers.SystemSurveyLog"):snapshot(),
         shipInsurance = require("Modules.Economy.Managers.ShipInsurance"):snapshot(),
@@ -508,6 +511,7 @@ function SaveGame.summary(game, slot)
         savedAt = os.time(),
         playTime = math.floor(game.simTime or 0),
         system = system and system.name or "Start system",
+        galaxy = game.galaxy and game.galaxy.name or nil,
         docked = game.docked and game.docked.label or nil,
         credits = PlayerWallet.balance,
         ship = ship and ship.name or nil,
@@ -585,6 +589,7 @@ function SaveGame.restoreManagers(game, state)
     require("Modules.NPC.LostDrones").restore(state.lostDrones)
     require("Modules.NPC.Managers.MiningField").restore(state.asteroids)
     require("Modules.Exploration.Managers.UnstableAnomalies"):restore(state.unstableAnomalies)
+    require("Modules.Exploration.Managers.Landmarks"):restore(state.meridianLog)
     require("Modules.Progression.ProfessionTracks"):restore(state.professions)
     require("Modules.NPC.Wanted"):restore(state.wanted)
     require("Modules.Economy.Managers.PriceHistory"):restore(state.priceHistory)
@@ -1038,6 +1043,7 @@ function SaveGame.launchFacts(meta)
     if not meta then return {} end
     ---@type string[]
     local facts = {}
+    if meta.galaxy then facts[#facts + 1] = meta.galaxy end
     if meta.system then facts[#facts + 1] = meta.system end
     if meta.docked then facts[#facts + 1] = "Docked at " .. meta.docked end
     if meta.credits then facts[#facts + 1] = PlayerWallet.format(meta.credits) end

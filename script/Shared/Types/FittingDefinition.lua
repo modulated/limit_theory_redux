@@ -19,6 +19,9 @@
 ---
 ---A module may be both passive and active (an afterburner's thrust is a
 ---scale, its burn is an ability).
+
+local UiGlossary = require("Shared.Definitions.UiGlossary")
+
 ---@class (exact) FittingAbility
 ---@field key string
 ---@field cooldown number
@@ -233,51 +236,51 @@ end
 --- Each stat's name on screen, and how an added amount of it reads (the
 --- unit after the number). In the order the attributes are listed.
 FittingDefinition.STATS = {
-    { key = "maxShield",         label = "Max Shield" },
-    { key = "shieldRegen",       label = "Shield Regen",   unit = "/s" },
-    { key = "shieldResist",      label = "Shield Resist",  percent = true },
-    { key = "maxHealth",         label = "Hull Integrity" },
-    { key = "armor",             label = "Armor",          unit = " points" },
-    { key = "weaponDamage",      label = "Weapon Damage" },
-    { key = "weaponTracking",    label = "Turret Tracking" },
-    { key = "weaponRange",       label = "Weapon Range" },
-    { key = "thrust",            label = "Thrust" },
-    { key = "turn",              label = "Turn Rate" },
-    { key = "warpSpool",         label = "Warp Spool" },
-    { key = "cradle",            label = "Jump Spool, Navigator Aboard", percent = true },
-    { key = "cargoMass",         label = "Cargo Hold",     unit = " m³", thousands = true },
-    { key = "hiddenCargo",       label = "Hidden Hold",    unit = " m³", thousands = true },
-    { key = "miningRate",        label = "Harvest Speed" },
-    { key = "rockRate",          label = "Rock Mining Speed" },
-    { key = "gasRate",           label = "Gas Siphon Speed" },
-    { key = "starRate",          label = "Starlight Speed" },
-    { key = "salvageRate",       label = "Salvage Speed" },
-    { key = "scanRange",         label = "Scan Range" },
-    { key = "signature",         label = "Noticed From", less = true },
-    { key = "signatureRange",    label = "Signature Range" },
-    { key = "signatureAccuracy", label = "Track Accuracy" },
-    { key = "marketReach",       label = "Market Reach",   unit = " jumps" },
-    { key = "jumpRange",         label = "Jump Range",     percent = true, unit = " of galaxy radius" },
-    { key = "fleetAura",         label = "Fleet Aura",     percent = true },
-    { key = "hullThrust",        label = "Thrust as Hull Fails",    percent = true },
-    { key = "wellThrust",        label = "Thrust Near Planets",     percent = true },
-    { key = "exposedArmor",      label = "Armor, Shield Down", unit = " points" },
-    { key = "learnedResist",     label = "Learned Resistance",      percent = true },
-    { key = "thorns",            label = "Damage Returned",         percent = true },
-    { key = "salvageHull",       label = "Hull per Salvage",        percent = true },
-    { key = "killShield",        label = "Shield per Kill",         percent = true },
-    { key = "warhorn",           label = "Allied Tracking on Kill", percent = true },
-    { key = "gaze",              label = "Beam Slow, at Most",      percent = true },
-    { key = "blindAft",          label = "Blind Behind" },
-    { key = "starward",          label = "Star Heat Shed",          percent = true },
-    { key = "covenant",          label = "Cargo Saved on Loss",     percent = true },
+    { key = "maxShield",         label = UiGlossary.stat("maxShield") },
+    { key = "shieldRegen",       label = UiGlossary.stat("shieldRegen"),   unit = "/s" },
+    { key = "shieldResist",      label = UiGlossary.stat("shieldResist"),  percent = true },
+    { key = "maxHealth",         label = UiGlossary.stat("maxHealth") },
+    { key = "armor",             label = UiGlossary.stat("armor"),         unit = " points" },
+    { key = "weaponDamage",      label = UiGlossary.stat("weaponDamage") },
+    { key = "weaponTracking",    label = UiGlossary.stat("weaponTracking") },
+    { key = "weaponRange",       label = UiGlossary.stat("weaponRange") },
+    { key = "thrust",            label = UiGlossary.stat("thrust") },
+    { key = "turn",              label = UiGlossary.stat("turn") },
+    { key = "warpSpool",         label = UiGlossary.stat("warpSpool") },
+    { key = "cradle",            label = UiGlossary.stat("cradle"),        percent = true },
+    { key = "cargoMass",         label = UiGlossary.stat("cargoMass"),     unit = " m³", thousands = true },
+    { key = "hiddenCargo",       label = UiGlossary.stat("hiddenCargo"),   unit = " m³", thousands = true },
+    { key = "miningRate",        label = UiGlossary.stat("miningRate") },
+    { key = "rockRate",          label = UiGlossary.stat("rockRate") },
+    { key = "gasRate",           label = UiGlossary.stat("gasRate") },
+    { key = "starRate",          label = UiGlossary.stat("starRate") },
+    { key = "salvageRate",       label = UiGlossary.stat("salvageRate") },
+    { key = "scanRange",         label = UiGlossary.stat("scanRange") },
+    { key = "signature",         label = UiGlossary.stat("signature"),     less = true },
+    { key = "signatureRange",    label = UiGlossary.stat("signatureRange") },
+    { key = "signatureAccuracy", label = UiGlossary.stat("signatureAccuracy") },
+    { key = "marketReach",       label = UiGlossary.stat("marketReach"),   unit = " jumps" },
+    { key = "jumpRange",         label = UiGlossary.stat("jumpRange"),     percent = true, unit = " of galaxy radius" },
+    { key = "fleetAura",         label = UiGlossary.stat("fleetAura"),     percent = true },
+    { key = "hullThrust",        label = UiGlossary.stat("hullThrust"),    percent = true },
+    { key = "wellThrust",        label = UiGlossary.stat("wellThrust"),    percent = true },
+    { key = "exposedArmor",      label = UiGlossary.stat("exposedArmor"),  unit = " points" },
+    { key = "learnedResist",     label = UiGlossary.stat("learnedResist"), percent = true },
+    { key = "thorns",            label = UiGlossary.stat("thorns"),        percent = true },
+    { key = "salvageHull",       label = UiGlossary.stat("salvageHull"),   percent = true },
+    { key = "killShield",        label = UiGlossary.stat("killShield"),    percent = true },
+    { key = "warhorn",           label = UiGlossary.stat("warhorn"),       percent = true },
+    { key = "gaze",              label = UiGlossary.stat("gaze"),          percent = true },
+    { key = "blindAft",          label = UiGlossary.stat("blindAft") },
+    { key = "starward",          label = UiGlossary.stat("starward"),      percent = true },
+    { key = "covenant",          label = UiGlossary.stat("covenant"),      percent = true },
 }
 
 --- Active abilities: their name, and what one use does from its magnitude
 --- (as AbilitySystem applies it).
 FittingDefinition.ABILITIES = {
     shieldBoost = {
-        name = "Shield Boost",
+        name = "Shield Surge",
         ---@param a { magnitude?: number, duration?: number }
         ---@return string
         effect = function(a)
@@ -285,7 +288,7 @@ FittingDefinition.ABILITIES = {
         end,
     },
     afterburner = {
-        name = "Emberwake Burner",
+        name = "Thrust Surge",
         ---@param a { magnitude?: number, duration?: number }
         ---@return string
         effect = function(a)
@@ -317,7 +320,7 @@ FittingDefinition.ABILITIES = {
         end,
     },
     chaff = {
-        name = "Mirage Shroud",
+        name = "Decoy Shroud",
         ---@param a { magnitude?: number, duration?: number }
         ---@return string
         effect = function(a)
@@ -375,7 +378,7 @@ FittingDefinition.ABILITIES = {
         effect = function() return "sends out drones that mend you or a friend, or calls them back" end,
     },
     interdictPulse = {
-        name = "Interdiction Pulse",
+        name = "Warp Snare",
         ---@param a { magnitude?: number, duration?: number }
         ---@return string
         effect = function(a)
@@ -589,7 +592,7 @@ FittingDefinition.ABILITIES = {
         end,
     },
     onboardRefine = {
-        name = "Onboard Refinery",
+        name = "Mobile Refining",
         ---@param a { magnitude?: number, duration?: number }
         ---@return string
         effect = function(a)
@@ -678,7 +681,11 @@ function FittingDefinition:attributes()
     local ability = self.ability
     if ability then
         local kind = FittingDefinition.ABILITIES[ability.key]
-        out[#out + 1] = { label = "Active: " .. (kind and kind.name or tostring(ability.key)),
+        local displayName = self.displayName
+        local labelName = (type(displayName) == "string" and displayName ~= "") and displayName
+            or (kind and kind.name)
+            or tostring(ability.key)
+        out[#out + 1] = { label = "Active: " .. labelName,
             value = kind and kind.effect(ability) or "", tone = "good" }
         out[#out + 1] = { label = "Cooldown", value = string.format("%gs", ability.cooldown or 0), tone = "normal" }
     end

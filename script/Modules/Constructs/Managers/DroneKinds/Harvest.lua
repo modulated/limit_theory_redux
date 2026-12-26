@@ -18,6 +18,7 @@ local PlayerCargo = require("Modules.Economy.Managers.PlayerCargo")
 ---@field entity Entity|nil what the beam cuts; without one there is no beam
 ---@field style string|nil the beam's look (MiningBeam)
 ---@field itemId integer|nil what comes out, when that is known
+---@field minVolume number|nil minimum free hold volume (m^3) when itemId is nil (default 1)
 ---@field land fun(from: NpcPoint): integer a load reaches the hold; `from` is where it was worked. Returns how much
 
 ---@class (exact) DroneTrade
@@ -77,6 +78,15 @@ local function spot(dig, here, slot)
     return { x = dig.at.x + x * k, y = dig.at.y + y * k, z = dig.at.z + z * k }
 end
 
+--- Whether the player's hold has no room left for a dig's output.
+---@param dig DroneDig
+---@return boolean
+local function holdFull(dig)
+    local hold = PlayerCargo:get()
+    if dig.itemId then return hold:getRoomFor(dig.itemId) < 1 end
+    return hold:getFreeVolume() < (dig.minVolume or 1)
+end
+
 --- One kind of harvesting drone.
 ---@param trade DroneTrade
 ---@return DroneSpec
@@ -100,7 +110,9 @@ function Harvest.spec(trade)
     ---@param drone Drone
     local function land(drone)
         local dig = drone.dig
-        if dig and drone.laden > 0 and drone.worked then brought = brought + dig.land(drone.worked) end
+        if dig and drone.laden > 0 and drone.worked and not holdFull(dig) then
+            brought = brought + dig.land(drone.worked)
+        end
         drone.laden, drone.worked, drone.dig = 0, nil, nil
     end
 
@@ -130,8 +142,12 @@ function Harvest.spec(trade)
             if not here then return nil end
             if drone.laden > 0 then
                 if Common.apart(at, here) <= cfg().reach then
+                    local dig = drone.dig
                     land(drone)
                     drone.record.pilot:clearActions(drone.record)
+                    if dig and holdFull(dig) then
+                        return string.format("The hold is full. The %ss are back aboard.", trade.build.label)
+                    end
                 end
                 return nil
             end
@@ -153,7 +169,7 @@ function Harvest.spec(trade)
                 drone.beam:stop()
             end
             if not dig or not near then return nil end
-            if dig.itemId and PlayerCargo:get():getRoomFor(dig.itemId) < 1 then
+            if holdFull(dig) then
                 return string.format("The hold is full. The %ss are back aboard.", trade.build.label)
             end
             drone.fed = drone.fed + dt * rate(game, trade.rate)

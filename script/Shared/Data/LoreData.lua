@@ -6,6 +6,9 @@ local Toml = require("Shared.Data.Toml")
 ---@class (exact) LoreData
 ---@field words fun(): LoreWord[]
 ---@field byName fun(name: string): LoreWord|nil
+---@field textOf fun(word: LoreWord): string, boolean
+---@field learn fun(name: string, text: string)
+---@field forget fun()
 local LoreData = {}
 
 ---@class (exact) LoreWord
@@ -21,6 +24,10 @@ local WORD_FIELDS = { "name", "also", "only", "kind", "faction", "text" }
 local words = nil
 ---@type table<string, LoreWord>
 local byName = {}
+--- What the player has learnt better, by word (a place found:
+--- Modules/Exploration/Managers/Landmarks)
+---@type table<string, string>
+local learnt = {}
 
 ---@return LoreWord[]
 function LoreData.words()
@@ -53,6 +60,26 @@ end
 function LoreData.byName(name)
     LoreData.words()
     return byName[name]
+end
+
+--- What a word's card says, and whether something found has changed it.
+---@param word LoreWord
+---@return string text, boolean changed
+function LoreData.textOf(word)
+    local text = learnt[word.name]
+    return text or word.text, text ~= nil
+end
+
+--- From now on a word's card says this instead.
+---@param name string
+---@param text string
+function LoreData.learn(name, text)
+    learnt[name] = text
+end
+
+--- Every card back to what a new pilot knows.
+function LoreData.forget()
+    learnt = {}
 end
 
 return LoreData

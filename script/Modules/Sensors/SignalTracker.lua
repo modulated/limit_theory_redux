@@ -9,6 +9,9 @@ local Copy                = require("Shared.Copy")
 --- sensors' (SignalTracker:observe)
 local SHOWN_HALF_LIFE = 1.2
 
+--- What the scan says of a place on no chart
+local NOT_ON_RECORD = "Nothing on record: fly closer"
+
 ---@return string, string
 local function sensorKeys()
     if not rawget(_G, "Button") and not package.loaded["Input.ControlsHelp"] then
@@ -71,7 +74,7 @@ local SignalTracker = {
     reaimTimer = 0,
 }
 
----@alias SignalKind "ship"|"station"|"anomaly"|"salvage"|"zone"
+---@alias SignalKind "ship"|"station"|"anomaly"|"salvage"|"zone"|"landmark"
 ---@alias SignalSubject NpcRecord|StationDock|UnstableAnomaly|SalvageSite|ResourceZone
 
 ---@class (exact) SignalFix
@@ -651,6 +654,11 @@ function SignalTracker:update(game, dt)
         self.scanning = false
         return
     end
+    if t.kind == "landmark" and t.identified then
+        self.status = NOT_ON_RECORD
+        self.scanning = false
+        return
+    end
     self.scanTime = self.scanTime + dt
     local sc = cfg().scan
     local strength = self:strengthOf(game, t)
@@ -737,6 +745,16 @@ function SignalTracker:identify(game, t)
     t.identified = true
     t.progress = 1
     require("Modules.Progression.Academy"):note("signal")
+    -- A place on no chart (Exploration/Managers/Landmarks): where it is, but not
+    -- what. That takes flying there.
+    if t.kind == "landmark" then
+        self.status = NOT_ON_RECORD
+        if self.approaching == t.key and game.playerShip then
+            AutoPilotSystem:engageEntity(game.playerShip, t.entity)
+            self.approaching = nil
+        end
+        return
+    end
     local subject = t.subject
     if subject then
         if t.kind == "ship" then
@@ -987,6 +1005,10 @@ function SignalTracker:approach(game, key)
     if game.docked then
         game:notify("Undock first.", { 1.0, 0.7, 0.3 })
         return false
+    end
+    if t.kind == "landmark" and t.identified then
+        game:approach(t.entity, t.label)
+        return true
     end
     local pos, arrival = approachTarget(t)
     if not pos then return false end

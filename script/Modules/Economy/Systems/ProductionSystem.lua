@@ -315,8 +315,11 @@ function ProductionSystem:assign(station, rng, allowHullworks, oreIds, archetype
     end
     addSupplied(station.lunarMineral)
     addSupplied(station.remnantSupply)
-    -- Every trade hub makes the gates' fuel (Gatefire)
-    if station.isTradeHub then addUnique(Productions:getByName("Gatefire")) end
+    -- Trade hubs with local or neighbouring rift supply make the gates' fuel (Gatefire);
+    -- non-supplied hubs still trade and import Gatefire from neighbouring producers.
+    if station.isTradeHub and (station.remnantSupply ~= nil or station.gatefireSupply == true) then
+        addUnique(Productions:getByName("Gatefire"))
+    end
 
     -- Dynamic Flex Assembly Bay(s) for major structures: re-tool automatically
     -- toward profitable or Attrition-demanded recipes when idle.

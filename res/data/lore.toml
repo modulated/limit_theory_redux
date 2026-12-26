@@ -8,14 +8,15 @@
 #   faction  its card shows your standing with this faction
 #   kind  the small tag on its card
 #   text  what it is, in two or three short sentences. Other lore words in it
-#         can be hovered in turn, in the info pane.
+#         can be hovered in turn, in the info pane. Finding a place the galaxy
+#         hides may change it for good (landmarks.toml).
 
 [[word]]
 name = "The Vesperate"
 also = ["the Vesperate", "Vesperate"]
 kind = "Guild"
 faction = "vesperate"
-text = "The navigators' guild. It trains them, licenses them and hunts those who work without its seal. It holds no systems and has no war fleet: a realm that offends it finds its navigators recalled."
+text = "The navigators' guild. It trains them, licenses them and hunts those who work without its seal. It holds no systems and has no war fleet: a realm that offends it loses access to the warp."
 
 [[word]]
 name = "Navigator"
@@ -49,7 +50,7 @@ text = "A stray who failed the final test and slipped away before sentence. Safe
 [[word]]
 name = "Defector"
 kind = "Stray"
-text = "A licensed navigator who saw inside a closed house and left. The best there is. The Proctors never stop looking."
+text = "A licensed navigator who saw inside a quiet house and left. The best there is. The Proctors never stop looking."
 
 [[word]]
 name = "Unspoken"
@@ -107,12 +108,12 @@ text = "Teaches that truth is what survives the fire, and sin a flaw in the cast
 [[word]]
 name = "Ashkavar"
 kind = "House"
-text = "Makes refined remnant, reactors and heavy weapons, and wants the Rite out of the remnant trade. Its weapons are opening rifts on its own test ranges."
+text = "Makes refined remnant, reactors and heavy weapons, and wants the Rite out of the remnant trade. Where its own remnant comes from is a closely guarded secret."
 
 [[word]]
 name = "Imre-Dask"
 kind = "House"
-text = "Sells insurance, bonds and Familiar Cores, and wants a machine that can navigate. The cores are its failed attempts, trained on recordings from the closed houses."
+text = "The galaxy's only seller of insurance, bonds and Familiar Cores. What it really wants is a machine that can navigate. The cores are its failed attempts, trained on recordings from the quiet houses."
 
 [[word]]
 name = "The Conclave"
@@ -138,8 +139,8 @@ kind = "Law"
 text = "Every world owes the Vesperate its gifted children. Families receive a pension and a letter each year. The letters are all in the same handwriting."
 
 [[word]]
-name = "Closed house"
-also = ["closed house", "closed houses"]
+name = "The Quiet House"
+also = ["Quiet House", "quiet house", "quiet houses"]
 kind = "Place"
 text = "Where the Vesperate sends a navigator once something in the warp starts to answer back. Nobody visits, and the houses never ask for more food."
 
