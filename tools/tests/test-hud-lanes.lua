@@ -151,6 +151,12 @@ HeadlessEnv.setGlobal("Input", {
     isDown = function() return mouseState.shift end,
 })
 
+---@class (exact) MockGauge
+---@field getMaxShield? fun(): number
+---@field getCurrentShield? fun(): number
+---@field getMaxHealth? fun(): number
+---@field getCurrentHealth? fun(): number
+
 ---@class (exact) MockFont
 ---@field getSize fun(self: MockFont, text: string): { x: number, y: number, z: number }
 
@@ -277,6 +283,8 @@ package.loaded["UI.HmGui.Views.Gameplay.WeaponsPanel"] = {
     ---@return boolean
     drawGroup = function(_status, slot) return mouseState.hover or mouseState.slot == slot end,
 }
+package.loaded["UI.PoiIcons"] = { kindOfEntry = function() return "ship-medium" end }
+package.loaded["Modules.Exploration.Managers.ResourceZones"] = { zoneOf = function() return nil end }
 package.loaded["Modules.Constructs.Systems.AbilitySystem"] = { canEnd = function() return true end }
 -- (a slot is hovered when the test says so)
 local HudSlot = require("UI.HmGui.Components.Hud.HudSlot")
@@ -403,6 +411,11 @@ local MenuBarPanel = require("UI.HmGui.Views.Gameplay.MenuBarPanel")
 local MessageLogPanel = require("UI.HmGui.Views.Gameplay.MessageLogPanel")
 local UIJuice = require("UI.HmGui.Components.Hud.UIJuice")
 
+---@class (exact) MockTargetEntity
+---@field id integer
+---@field isValid fun(): boolean
+---@field get fun(self: MockTargetEntity, part?: string): MockGauge|nil
+
 ---@class (exact) MockHudGame
 ---@field playerShip { id: integer, isValid: fun(): boolean, get: fun(): nil }
 ---@field docked boolean
@@ -417,7 +430,7 @@ local UIJuice = require("UI.HmGui.Components.Hud.UIJuice")
 ---@field overviewAvailable fun(): boolean
 ---@field overviewShowing fun(): boolean
 ---@field confirmationShowing fun(): boolean
----@field targetList fun(): { entity: { id: integer, isValid: fun(): boolean, get: fun(): nil }, name: string, kind: string, faction: integer }[]
+---@field targetList fun(): { entity: MockTargetEntity, name: string, kind: string, faction: integer }[]
 ---@field targetEdge fun(self: MockHudGame, entity: { id: integer }, body: number): number
 ---@field maxTargets fun(): integer
 ---@field isActiveTarget fun(): boolean
@@ -445,8 +458,10 @@ local told = {}
 ---@return MockHudGame
 local function makeGame(docked)
     local shipEntity = { id = 999, isValid = function() return true end, get = function() return nil end }
+    ---@type MockTargetEntity
+    local target = { id = 101, isValid = function() return true end, get = function() return nil end }
     local targetEntry = {
-        entity = { id = 101, isValid = function() return true end, get = function() return nil end },
+        entity = target,
         name = "Corsair Scout",
         kind = "ship",
         faction = 2,
@@ -515,6 +530,39 @@ local VIEWPORTS = {
     { name = "1920x1080@1.0x", w = 1920, h = 1080, scale = 1.0 },
     { name = "1920x1080@1.25x", w = 1920, h = 1080, scale = 1.25 },
 }
+
+-- 0. What a target card says
+test("Target card: name, numbers and keys; the x only under the cursor", function()
+    setViewport(1920, 1080, 1.0)
+    local game = makeGame(false)
+    ---@type table<string, MockGauge>
+    local parts = {
+        def = { getMaxShield = function() return 200 end, getCurrentShield = function() return 100 end },
+        hp = { getMaxHealth = function() return 80 end, getCurrentHealth = function() return 80 end },
+    }
+    local target = game.targetList()[1].entity
+    ---@param part string
+    ---@return MockGauge|nil
+    function target:get(part) return parts[part] end
+    HeadlessEnv.setGlobal("Meridian", game)
+    ---@return string
+    local function said()
+        resetGuiLog()
+        HudLanes.beginFrame()
+        TargetsPanel.render()
+        return "|" .. table.concat(guiLog.texts, "|") .. "|"
+    end
+    local quiet = said()
+    for _, want in ipairs({ "Corsair Scout", "50% S", "100% H", "1", "2" }) do
+        check(quiet:find("|" .. want .. "|", 1, true) ~= nil, "the card must say " .. want .. ": " .. quiet)
+    end
+    check(quiet:find("|x|", 1, true) == nil, "no x without the cursor")
+    check(quiet:lower():find("selected", 1, true) == nil and quiet:lower():find("shield", 1, true) == nil, "no words for what the brackets and bars show")
+    mouseState.hover = true
+    local hovered = said()
+    mouseState.hover = false
+    check(hovered:find("|x|", 1, true) ~= nil, "the x under the cursor")
+end)
 
 -- 1. HudLanes coordinate conversion & reset tests
 test("HudLanes coordinate conversions and beginFrame reset", function()
