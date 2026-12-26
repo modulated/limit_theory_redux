@@ -8,16 +8,17 @@
 
 local Items = require("Shared.Registries.Items")
 local Armor = require("Shared.Helpers.Armor")
+local UiGlossary = require("Shared.Definitions.UiGlossary")
 
---- A hull's harvest bonuses (hulls.toml `bonuses`) and what the card calls them.
+--- A hull's harvest bonuses (hulls.toml `bonuses`), keyed for `UiGlossary.stat`.
 local HULL_RATES = {
-    { "miningRate", "Harvest Speed" },
-    { "rockRate", "Rock Mining Speed" },
-    { "gasRate", "Gas Siphon Speed" },
-    { "starRate", "Starlight Speed" },
-    { "salvageRate", "Salvage Speed" },
-    { "moonRate", "Lunar Lance Speed" },
-    { "planetRate", "Planetary Lance Speed" },
+    "miningRate",
+    "rockRate",
+    "gasRate",
+    "starRate",
+    "salvageRate",
+    "moonRate",
+    "planetRate",
 }
 
 ---@class (exact) ItemTierStyle
@@ -247,34 +248,6 @@ function ItemTiers.classLabel(raw)
     return CLASS_LABELS[key] or tostring(raw or "Small")
 end
 
---- Weapon type id -> a readable name ("MissileTorpedo" -> "Missile Torpedo"),
---- built on first use (the enums load after this file can be required)
----@type table<integer, string>|nil
-local weaponNames = nil
-local ROMAN_NUMERALS = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X" }
----@param id integer
----@return string|nil
-local function weaponName(id)
-    if not weaponNames then
-        weaponNames = {}
-        ---@type string|nil
-        local name = next(Enums.Weapon.Type)
-        while name ~= nil do
-            ---@type integer
-            local typeId = rawget(Enums.Weapon.Type, name)
-            ---@type string
-            local spaced = (name:gsub("(%l)(%u)", "%1 %2"))
-            spaced = (spaced:gsub("Mk(%d+)$", function(digits)
-                local n = tonumber(digits)
-                return "Mk " .. ((n and ROMAN_NUMERALS[n]) or digits)
-            end))
-            weaponNames[typeId] = spaced
-            name = next(Enums.Weapon.Type, name)
-        end
-    end
-    return weaponNames[id]
-end
-
 ---@param n number|nil
 ---@return string
 local function formatCredits(n)
@@ -332,17 +305,18 @@ function ItemTiers.describe(itemOrId)
             if fit.tool and fit.tool.kind then
                 badge = string.format("%s · Tool", size)
             else
-                badge = string.format("%s · Weapon", size)
-                -- (a gun made from another is of that gun's kind)
-                local gunId = fit.weaponId
-                local gun = gunId and require("Shared.Registries.WeaponRegistry"):get(gunId)
-                local typeName = gunId and weaponName(gun and gun.baseWeaponId or gunId)
-                if typeName then
-                    stats[#stats + 1] = { label = "Weapon Class", value = typeName, tone = "normal" }
-                end
+                badge = string.format("%s · %s", size, UiGlossary.slotBadge(fit.slot))
                 local WeaponRegistry = require("Shared.Registries.WeaponRegistry")
                 local WeaponClassData = require("Shared.Data.WeaponClassData")
                 local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
+                local profile = WeaponClassData.forWeaponId(fit.weaponId)
+                if profile then
+                    stats[#stats + 1] = {
+                        label = "Weapon Class",
+                        value = UiGlossary.weaponClass(profile.key),
+                        tone = "normal",
+                    }
+                end
                 local w = fit.weaponId and WeaponRegistry:has(fit.weaponId) and WeaponRegistry:get(fit.weaponId) or nil
                 if w then
                     local isBeam = w.damagePerSecond and w.damagePerSecond > 0 and (not w.damage or w.damage <= 0)
@@ -383,7 +357,6 @@ function ItemTiers.describe(itemOrId)
                             tone = "normal",
                         }
                     end
-                    local profile = WeaponClassData.forWeaponId(fit.weaponId)
                     if profile then
                         if profile.shieldMult and math.abs(profile.shieldMult - 1.0) > 0.01 then
                             local pct = FittingDefinition.percentChange(profile.shieldMult)
@@ -415,7 +388,7 @@ function ItemTiers.describe(itemOrId)
                 end
             end
         else
-            badge = string.format("%s · Module", ItemTiers.classLabel(fit.moduleClass or "S"))
+            badge = string.format("%s · %s", ItemTiers.classLabel(fit.moduleClass or "S"), UiGlossary.slotBadge(fit.slot))
         end
 
         -- What it does: the same attributes the refit screen lists. An
@@ -454,34 +427,34 @@ function ItemTiers.describe(itemOrId)
             -- Its role under its name; the class is the first row
             group = hull.role or "Ship Hull"
             stats[#stats + 1] = { label = "Hull Class", value = cls, tone = "normal" }
-            stats[#stats + 1] = { label = "Weapon Slots", value = hullMountSummary(hull), tone = "good" }
-            stats[#stats + 1] = { label = "Module Slots", value = tostring(hull.moduleSlots or 0), tone = "good" }
+            stats[#stats + 1] = { label = UiGlossary.slotBadge("weapon") .. " Slots", value = hullMountSummary(hull), tone = "good" }
+            stats[#stats + 1] = { label = UiGlossary.slotBadge("module") .. " Slots", value = tostring(hull.moduleSlots or 0), tone = "good" }
             if (hull.auxiliarySlots or 0) > 0 then
-                stats[#stats + 1] = { label = "Auxiliary (A) Slots", value = tostring(hull.auxiliarySlots), tone = "good" }
+                stats[#stats + 1] = { label = UiGlossary.slotBadge("auxiliary") .. " Slots", value = tostring(hull.auxiliarySlots), tone = "good" }
             end
             if (hull.keystoneSlots or 0) > 0 then
-                stats[#stats + 1] = { label = "Keystone (K) Core", value = tostring(hull.keystoneSlots), tone = "good" }
+                stats[#stats + 1] = { label = UiGlossary.slotBadge("keystone") .. " Core", value = tostring(hull.keystoneSlots), tone = "good" }
             end
             if hull.stats then
-                stats[#stats + 1] = { label = "Hull HP", value = tostring(hull.stats.maxHealth or 0), tone = "normal" }
+                stats[#stats + 1] = { label = UiGlossary.stat("maxHealth"), value = tostring(hull.stats.maxHealth or 0), tone = "normal" }
                 stats[#stats + 1] = {
-                    label = "Shield HP",
+                    label = UiGlossary.stat("maxShield"),
                     value = string.format("%d (+%d/s)", hull.stats.maxShield or 0, hull.stats.shieldRegen or 0),
                     tone = "normal",
                 }
             end
             if (hull.stats.armor or 0) > 0 then
-                stats[#stats + 1] = { label = "Armor", tone = "good", value = string.format("stops %.0f%% of hull damage",
+                stats[#stats + 1] = { label = UiGlossary.stat("armor"), tone = "good", value = string.format("stops %.0f%% of hull damage",
                     Armor.share(hull.stats.armor) * 100) }
             end
             -- (against a plain hull, and for turning against others of its size)
-            for _, row in ipairs({ { "Speed", hull.speed }, { "Turning", hull.turn } }) do
+            for _, row in ipairs({ { UiGlossary.stat("thrust"), hull.speed }, { UiGlossary.stat("turn"), hull.turn } }) do
                 local pct = math.floor((row[2] - 1) * 100 + 0.5)
                 if pct ~= 0 then
                     stats[#stats + 1] = { label = row[1], value = string.format("%+d%%", pct), tone = pct > 0 and "good" or "warn" }
                 end
             end
-            stats[#stats + 1] = { label = "Noticed From", value = string.format("%.0f%% of usual range", hull.signature * 100),
+            stats[#stats + 1] = { label = UiGlossary.stat("signature"), value = string.format("%.0f%% of usual range", hull.signature * 100),
                 tone = hull.signature < 1 and "good" or hull.signature > 1 and "warn" or "normal" }
             if hull.capacitor then
                 stats[#stats + 1] = {
@@ -492,20 +465,20 @@ function ItemTiers.describe(itemOrId)
             end
             local baseCargo = hull.cargoCapacity
                 or (Config.game and Config.game.cargo and Config.game.cargo.holdCapacity) or 2400
-            stats[#stats + 1] = { label = "Cargo Hold", value = string.format("%d m³", baseCargo),
+            stats[#stats + 1] = { label = UiGlossary.stat("cargoMass"), value = string.format("%d m³", baseCargo),
                 tone = hull.cargoCapacity and hull.cargoCapacity > 2400 and "good" or "normal" }
-            stats[#stats + 1] = { label = "Scan Range", value = string.format("×%.2f", hull.sensor),
+            stats[#stats + 1] = { label = UiGlossary.stat("scanRange"), value = string.format("×%.2f", hull.sensor),
                 tone = hull.sensor > 1 and "good" or "normal" }
             if hull.bonuses then
-                for _, rate in ipairs(HULL_RATES) do
-                    local bonus = hull.bonuses[rate[1]] or 1
+                for _, rateKey in ipairs(HULL_RATES) do
+                    local bonus = hull.bonuses[rateKey] or 1
                     if bonus ~= 1 then
-                        stats[#stats + 1] = { label = rate[2],
+                        stats[#stats + 1] = { label = UiGlossary.stat(rateKey),
                             value = string.format("%+d%%", math.floor((bonus - 1) * 100 + 0.5)), tone = "good" }
                     end
                 end
                 if hull.bonuses.warpSpool and hull.bonuses.warpSpool > 1 then
-                    stats[#stats + 1] = { label = "Warp Spool",
+                    stats[#stats + 1] = { label = UiGlossary.stat("warpSpool"),
                         value = string.format("+%d%%", math.floor((hull.bonuses.warpSpool - 1) * 100 + 0.5)), tone = "good" }
                 end
             end

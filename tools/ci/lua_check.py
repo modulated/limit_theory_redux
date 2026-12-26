@@ -420,50 +420,19 @@ def scan_missing_returns() -> dict[str, list[missing_returns.MissingReturn]]:
 def check_missing_returns(
     target_set: set[str] | None,
     found: dict[str, list[missing_returns.MissingReturn]] | None = None,
-    baseline: dict[str, int] | None = None,
 ) -> list[Diagnostic]:
-    """The ratchet (missing_returns.py): a file over its allowance fails with
-    its findings; a file under it fails until the allowance is lowered."""
+    """Strict zero-tolerance check (missing_returns.py): every value-returning named function without `---@return` fails."""
     hits_by_file = scan_missing_returns() if found is None else found
-    counts = missing_returns.count_by_file(hits_by_file)
-    base = missing_returns.load_baseline() if baseline is None else baseline
-    result = missing_returns.ratchet(counts, base, target_set)
     diags: list[Diagnostic] = []
-    for rel, (n, allowed) in result.over.items():
-        for hit in hits_by_file.get(rel, []):
+    for rel in sorted(hits_by_file):
+        if target_set is not None and rel not in target_set:
+            continue
+        for hit in hits_by_file[rel]:
             diags.append(Diagnostic(
                 "missing-returns", rel, hit.line, hit.col, "error", "missing-return",
-                f"value-returning function `{hit.name}` omits `---@return` (or `---@type fun(...)` / `---@overload fun(...)`); "
-                f"this file may have {allowed} such, it has {n}"))
-    for rel, (n, allowed) in result.stale.items():
-        diags.append(Diagnostic(
-            "missing-returns", rel, 1, 1, "error", "missing-return-baseline",
-            f"{n} missing `---@return` annotation(s), down from {allowed}: lower the allowance with "
-            "`python3 tools/ci/lua_check.py --update-missing-returns-baseline`"))
+                f"value-returning function `{hit.name}` omits `---@return` "
+                "(or `---@type fun(...)` / `---@overload fun(...)`)"))
     return diags
-
-
-def update_missing_returns_baseline(
-    found: dict[str, list[missing_returns.MissingReturn]],
-    baseline_path: Path = missing_returns.BASELINE_PATH,
-) -> int:
-    """Rewrite missing_returns.json from current findings, never raising an existing file's count."""
-    counts = missing_returns.count_by_file(found)
-    if baseline_path.exists():
-        old = missing_returns.load_baseline(baseline_path)
-        raised = {f: (n, old.get(f, 0)) for f, n in counts.items() if n > old.get(f, 0)}
-        if raised:
-            for f, (n, allowed) in sorted(raised.items()):
-                print(f"{f}: {n} missing `---@return` annotation(s), allowed {allowed}", file=sys.stderr)
-            print(
-                "The allowance only goes down: add `---@return` (or `---@type fun(...)` / "
-                "`---@overload fun(...)`) to value-returning named functions.",
-                file=sys.stderr,
-            )
-            return 1
-    missing_returns.write_baseline(counts, baseline_path)
-    print(f"Wrote {baseline_path.name}: {sum(counts.values())} in {len(counts)} file(s).")
-    return 0
 
 
 # --------------------------------------------------------------------------- loose tables
@@ -1706,11 +1675,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=os.cpu_count() or 1,
         help="lua-language-server worker processes (default: CPU count)",
     )
-    parser.add_argument(
-        "--update-missing-returns-baseline",
-        action="store_true",
-        help="Rewrite tools/ci/missing_returns.json from today's findings, never raising a file's count, and exit",
-    )
     parser.add_argument("--skip-luacheck", action="store_true")
     parser.add_argument("--skip-luals", action="store_true")
     parser.add_argument(
@@ -1723,8 +1687,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.print_luals_version:
         print(LUALS_VERSION)
         return 0
-    if args.update_missing_returns_baseline:
-        return update_missing_returns_baseline(scan_missing_returns())
     luals_dir = args.luals_dir or default_luals_dir()
     if args.install_only:
         print(install_luals(luals_dir))
@@ -1857,7 +1819,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         missing_return_diags = check_missing_returns(target_set)
         for d in missing_return_diags:
             print(f"{d.file}:{d.line}:{d.col}: [ERROR] ({d.code}) {d.message}")
-        print(f"found {len(missing_return_diags)} issue(s) over the allowance (tools/ci/missing_returns.json).")
+        print(f"found {len(missing_return_diags)} missing ---@return annotation(s).")
 
         print("\n=== loose tables ===")
         loose_table_diags = check_loose_tables(target_set)

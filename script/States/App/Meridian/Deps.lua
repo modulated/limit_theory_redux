@@ -3,6 +3,21 @@
 
 local GameFlow = require('States.App.GameFlow')
 
+---@enum HarvestState
+local HarvestState = {
+    Idle            = "idle",
+    Mining          = "mining",
+    Carving         = "carving",
+    LanceDeploy     = "lance_deploy",
+    LanceFiring     = "lance_firing",
+    LanceRelease    = "lance_release",
+    SalvageWreck    = "salvage_wreck",
+    SalvageCanister = "salvage_canister",
+    Scoop           = "scoop",
+    Collector       = "collector",
+    Harrow          = "harrow",
+}
+
 ---@class (exact) MeridianDeps
 ---@field SoundManager SoundManager|fun(): SoundManager
 ---@field UIMouse UIMouse
@@ -57,6 +72,7 @@ local GameFlow = require('States.App.GameFlow')
 ---@field StationNames StationNames
 ---@field PlayerStations PlayerStations
 ---@field ActionBar ActionBar
+---@field HarvestState { Idle: HarvestState, Mining: HarvestState, Carving: HarvestState, LanceDeploy: HarvestState, LanceFiring: HarvestState, LanceRelease: HarvestState, SalvageWreck: HarvestState, SalvageCanister: HarvestState, Scoop: HarvestState, Collector: HarvestState, Harrow: HarvestState }
 ---@field MiningBeam MiningBeam
 ---@field BountyBoard BountyBoard
 ---@field ContractBoard ContractBoard
@@ -178,6 +194,7 @@ local Deps = {
     StationNames = require('Shared.Generation.StationNames'),
     PlayerStations = require('Modules.Economy.Managers.PlayerStations'),
     ActionBar = require('Modules.Constructs.Managers.ActionBar'),
+    HarvestState = HarvestState,
     MiningBeam = require('Modules.Constructs.Systems.MiningBeam'),
     BountyBoard = require('Modules.Economy.Managers.BountyBoard'),
     ContractBoard = require('Modules.Economy.Managers.ContractBoard'),

@@ -494,34 +494,9 @@ function Meridian:processArrivalAction(dt)
     if action.kind == "dock" then
         local dock, refused = self:dockInRange()
         if dock and SystemOverview.same(dock.entity, action.entity) then
-            if not action.dockTimer then
-                -- Let the player enjoy a brief slow final approach to the station
-                -- instead of snapping straight to the docked menu on range entry.
-                action.dockTimer = 2.5
-                AutoPilotSystem:disengage(self.playerShip)
-                self:notify(string.format("Approaching %s — docking clamps engaging...", dock.label),
-                    AUTOPILOT_MESSAGE_COLOR)
-                return
-            end
-            -- Gently damp velocity during the final approach coast
-            local rbCmp = self.playerShip:get(PhysicsComponents.RigidBody)
-            local rb = rbCmp and rbCmp:getRigidBody()
-            if rb and rb.getVelocity and rb.setVelocity then
-                local v = rb:getVelocity()
-                local damp = math.exp(-1.8 * math.max(dt or 0, 0))
-                rb:setVelocity(Vec3f(v.x * damp, v.y * damp, v.z * damp))
-            end
-            action.dockTimer = action.dockTimer - (dt or 0)
-            if action.dockTimer <= 0 then
-                self.arrivalAction = nil
-                self:dockPlayer(dock)
-                self:autosave()
-            end
-            return
-        elseif action.dockTimer then
-            -- Player flew back out of docking range during the approach delay
             self.arrivalAction = nil
-            self:notify("Docking approach canceled.", { 0.85, 0.75, 0.55 })
+            self:dockPlayer(dock)
+            self:autosave()
             return
         end
         if refused and SystemOverview.same(refused.entity, action.entity) then

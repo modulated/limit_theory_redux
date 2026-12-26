@@ -49,6 +49,7 @@ UI_DIR = Path(__file__).resolve().parent / "data-editor"
 FONT_DIR = REPO_ROOT / "res" / "font"
 FONT_FILES = ("Exo2SemiBold.ttf", "Roboto.ttf", "RobotoMedium.ttf")
 FITTING_LUA = REPO_ROOT / "script" / "Shared" / "Types" / "FittingDefinition.lua"
+UI_GLOSSARY_LUA = REPO_ROOT / "script" / "Shared" / "Definitions" / "UiGlossary.lua"
 
 
 # ---------------------------------------------------------------------------
@@ -638,19 +639,34 @@ def cascade_item_rename(old_name: str, new_name: str) -> dict[str, int]:
 
 def load_stat_labels() -> dict[str, dict[str, Any]]:
     """Each module stat's name, unit and direction, as the game shows them:
-    read from FittingDefinition.STATS so the two never drift apart."""
+    read from FittingDefinition.STATS and UiGlossary.STATS so they never drift apart."""
     try:
         text = FITTING_LUA.read_text(encoding="utf-8")
     except OSError:
         return {}
+    glossary_labels: dict[str, str] = {}
+    try:
+        glossary_text = UI_GLOSSARY_LUA.read_text(encoding="utf-8")
+    except OSError:
+        glossary_text = ""
+    stats_block = re.search(r"UiGlossary\.STATS\s*=\s*\{(.*?)\n\}", glossary_text, re.S)
+    if stats_block:
+        for gm in re.finditer(r'^\s*(\w+)\s*=\s*"([^"]+)"', stats_block.group(1), re.M):
+            glossary_labels[gm.group(1)] = gm.group(2)
     out: dict[str, dict[str, Any]] = {}
-    for m in re.finditer(r'\{ key = "(\w+)",\s*label = "([^"]+)"([^}\n]*)\}', text):
-        unit = re.search(r'unit = "([^"]*)"', m.group(3))
-        out[m.group(1)] = {
-            "label": m.group(2),
+    pattern = re.compile(
+        r'\{ key = "(\w+)",\s*label = (?:"([^"]+)"|UiGlossary\.stat\("(\w+)"\))([^}\n]*)\}'
+    )
+    for m in pattern.finditer(text):
+        key = m.group(1)
+        label = m.group(2) if m.group(2) is not None else glossary_labels.get(m.group(3), key)
+        rest = m.group(4)
+        unit = re.search(r'unit = "([^"]*)"', rest)
+        out[key] = {
+            "label": label,
             "unit": unit.group(1) if unit else "",
-            "percent": "percent = true" in m.group(3),
-            "less": "less = true" in m.group(3),
+            "percent": "percent = true" in rest,
+            "less": "less = true" in rest,
         }
     return out
 

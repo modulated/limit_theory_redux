@@ -515,6 +515,16 @@ local function refitCollider(entry, scale)
     entry.rb = rb
 end
 
+--- Create a committed asteroid material with the rock's deterministic mineral tint.
+---@param a BeltAsteroidRecord
+---@return MaterialInstance
+local function createAsteroidMaterial(a)
+    local material = Materials.Asteroid:instance()
+    material:params().tintSeed = AsteroidMotion.of(a).phase / (2 * math.pi)
+    material:commit()
+    return material
+end
+
 --- Synchronize a spawned asteroid's visual shrink & fracture stage with its live ore yield.
 ---@param beltEntity Entity
 ---@param idx integer|nil
@@ -588,7 +598,12 @@ local function syncMiningState(beltEntity, idx, a, entity, dt, worldPos, minerPo
                 local newMesh = AsteroidMeshPool:getLod(newMeshIdx, 0)
                 if newMesh then
                     if entry then entry.meshIdx = newMeshIdx end
-                    rend:setMeshes({ { mesh = newMesh, material = Materials.Asteroid:instance() } })
+                    local existing = rend:getMeshes()
+                    local material = existing and existing[1] and existing[1].material
+                        or createAsteroidMaterial(a)
+                    local lodMesh = AsteroidMeshPool.getEntityLodMesh
+                        and AsteroidMeshPool:getEntityLodMesh(newMeshIdx) or nil
+                    rend:setMeshes({ { mesh = newMesh, material = material, lodMesh = lodMesh } })
                 end
             end
         else
@@ -835,16 +850,19 @@ local function spawnAsteroid(beltEntity, idx, physicsWorld)
     local poolSize = math.max(1, AsteroidMeshPool:getSize())
     local meshIdx = AsteroidVisuals.meshIndexOf(a.rotSeed, poolSize, stage)
     local mesh = AsteroidMeshPool:getLod(meshIdx, 0)
-    if not mesh then
-        local lodMesh = beltCmp:getLodMesh() or AsteroidMeshPool:getFromSeed(a.rotSeed)
-        mesh = lodMesh and lodMesh:get(0) or nil
+    ---@type LodMesh|nil
+    local entityLodMesh = nil
+    if mesh then
+        entityLodMesh = AsteroidMeshPool.getEntityLodMesh
+            and AsteroidMeshPool:getEntityLodMesh(meshIdx) or nil
+    else
+        local fallbackLodMesh = beltCmp:getLodMesh() or AsteroidMeshPool:getFromSeed(a.rotSeed)
+        mesh = fallbackLodMesh and fallbackLodMesh:get(0) or nil
     end
     if mesh then
         -- Its mineral tint from the same seed the far rock's shader used
-        local material = Materials.Asteroid:instance()
-        material:params().tintSeed = AsteroidMotion.of(a).phase / (2 * math.pi)
-        material:commit()
-        local render = entity:add(RenderComp({ { mesh = mesh, material = material } }))
+        local material = createAsteroidMaterial(a)
+        local render = entity:add(RenderComp({ { mesh = mesh, material = material, lodMesh = entityLodMesh } }))
         -- It takes the place of the rock the field drew: no fade in
         if render then
             render:appearAtOnce()

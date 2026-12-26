@@ -1002,14 +1002,7 @@ function Meridian:hailTarget(demandCargo)
     if contract then
         bucketKey = contract.nemesis and "bounty_nemesis" or "bounty"
     elseif record.faction == Factions.Vesperate then
-        local Proctors = require("Modules.NPC.Proctors")
-        if Proctors.phase == "asking" then
-            bucketKey = "proctor_asking"
-        elseif Proctors.phase == "hunting" then
-            bucketKey = "proctor_hunting"
-        else
-            bucketKey = "proctor_leaving"
-        end
+        bucketKey = require("Modules.NPC.Proctors").hailBucket()
     elseif record.faction == Factions.Player then
         bucketKey = record.role == "drone" and "player_drone" or "player_fleet"
     elseif Factions.isLawful(record.faction) then
