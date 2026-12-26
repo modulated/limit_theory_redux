@@ -1,4 +1,4 @@
----@param t fun(x?: number, y?: number, z?: number, w?: number): Vec4Base
+---@param t FfiCtype<Vec4Base>
 ---@param mt FfiMetatable<Vec4Base>
 local function defineVec4_t(t, mt)
     local Vec4 = t
@@ -237,7 +237,7 @@ local function defineVec4_t(t, mt)
     end
 end
 
----@param _t fun(x?: number, y?: number, z?: number, w?: number): Vec4i
+---@param _t FfiCtype<Vec4i>
 ---@param mt FfiMetatable<Vec4i>
 local function defineVec4i_t(_t, mt)
     ---@param v Vec4i
@@ -271,7 +271,7 @@ local function defineVec4i_t(_t, mt)
     end
 end
 
----@param _t fun(x?: number, y?: number, z?: number, w?: number): Vec4f
+---@param _t FfiCtype<Vec4f>
 ---@param mt FfiMetatable<Vec4f>
 local function defineVec4f_t(_t, mt)
     ---@param v Vec4f
@@ -305,7 +305,7 @@ local function defineVec4f_t(_t, mt)
     end
 end
 
----@param _t fun(x?: number, y?: number, z?: number, w?: number): Vec4d
+---@param _t FfiCtype<Vec4d>
 ---@param mt FfiMetatable<Vec4d>
 local function defineVec4d_t(_t, mt)
     ---@param v Vec4d
@@ -339,19 +339,19 @@ local function defineVec4d_t(_t, mt)
     end
 end
 
----@param t fun(x?: number, y?: number, z?: number, w?: number): Vec4i
+---@param t FfiCtype<Vec4i>
 ---@param mt FfiMetatable<Vec4i>
 onDef_Vec4i_t = function(t, mt)
     defineVec4_t(t, mt)
     defineVec4i_t(t, mt)
 end
----@param t fun(x?: number, y?: number, z?: number, w?: number): Vec4f
+---@param t FfiCtype<Vec4f>
 ---@param mt FfiMetatable<Vec4f>
 onDef_Vec4f_t = function(t, mt)
     defineVec4_t(t, mt)
     defineVec4f_t(t, mt)
 end
----@param t fun(x?: number, y?: number, z?: number, w?: number): Vec4d
+---@param t FfiCtype<Vec4d>
 ---@param mt FfiMetatable<Vec4d>
 onDef_Vec4d_t = function(t, mt)
     defineVec4_t(t, mt)

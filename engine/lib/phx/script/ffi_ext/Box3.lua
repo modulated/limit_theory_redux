@@ -1,4 +1,4 @@
----@param _box3 Box3Base
+---@param _box3 ffi.ctype*
 ---@param mt FfiMetatable<Box3Base>
 local function defineBox3(_box3, mt)
     ---@param b Box3Base

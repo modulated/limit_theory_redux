@@ -1,6 +1,7 @@
 -- Memory ----------------------------------------------------------------------
 local ffi = require('ffi')
 local libphx = require('libphx').lib
+---@type Memory
 local Memory
 
 do -- C Definitions
@@ -23,6 +24,8 @@ do -- Global Symbol Table
         MemMove = libphx.Memory_MemMove,
         Realloc = libphx.Memory_Realloc,
     }
+
+    local mt = {}
 
     if onDef_Memory then onDef_Memory(Memory, mt) end
     Memory = setmetatable(Memory, mt)

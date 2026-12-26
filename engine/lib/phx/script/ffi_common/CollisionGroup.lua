@@ -1,11 +1,12 @@
 -- CollisionGroup --------------------------------------------------------------
-local ffi = require('ffi')
-local libphx = require('libphx').lib
+---@type CollisionGroup
 local CollisionGroup
 
 do -- Global Symbol Table
     CollisionGroup = {
     }
+
+    local mt = {}
 
     if onDef_CollisionGroup then onDef_CollisionGroup(CollisionGroup, mt) end
     CollisionGroup = setmetatable(CollisionGroup, mt)

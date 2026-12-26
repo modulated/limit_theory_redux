@@ -60,12 +60,14 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT_DIR = "script"
 TOOLS_DIR = "tools"
 FFI_EXT_DIR = "engine/lib/phx/script/ffi_ext"
+FFI_COMMON_DIR = "engine/lib/phx/script/ffi_common"
 META_LUA_DIR = "engine/lib/phx/script/meta"
 # Engine Lua checked by LuaLS: hand-written wrappers/stubs (ffi_ext,
-# meta_manual) plus auto-generated FFI type stubs (meta). Vendored libraries
-# (e.g. lfs_ffi.lua) are not checked.
+# ffi_common, meta_manual) plus auto-generated FFI type stubs (meta). Vendored
+# libraries (e.g. lfs_ffi.lua) are not checked.
 ENGINE_LUA_DIRS = (
     FFI_EXT_DIR,
+    FFI_COMMON_DIR,
     "engine/lib/phx/script/meta_manual",
     META_LUA_DIR,
 )
@@ -383,6 +385,7 @@ def scan_missing_returns() -> dict[str, list[missing_returns.MissingReturn]]:
     files = list_script_lua_files()
     files.extend((REPO_ROOT / TOOLS_DIR).rglob("*.lua"))
     files.extend((REPO_ROOT / FFI_EXT_DIR).rglob("*.lua"))
+    files.extend((REPO_ROOT / FFI_COMMON_DIR).rglob("*.lua"))
     found: dict[str, list[missing_returns.MissingReturn]] = {}
     for path in sorted(files):
         rel = normalize_rel_path(path)
@@ -1304,7 +1307,7 @@ def run_luacheck(target_files: list[str] | None) -> list[Diagnostic]:
         if not targets:
             return []
     else:
-        targets = [SCRIPT_DIR, TOOLS_DIR, FFI_EXT_DIR]
+        targets = [SCRIPT_DIR, TOOLS_DIR, FFI_EXT_DIR, FFI_COMMON_DIR]
     cmd = [
         luacheck_bin,
         "--config",

@@ -1,6 +1,7 @@
 -- MemPool ---------------------------------------------------------------------
 local ffi = require('ffi')
 local libphx = require('libphx').lib
+---@type MemPoolModule
 local MemPool
 
 do -- C Definitions
@@ -28,6 +29,8 @@ do -- Global Symbol Table
         GetSize     = libphx.MemPool_GetSize,
     }
 
+    local mt = {}
+
     if onDef_MemPool then onDef_MemPool(MemPool, mt) end
     MemPool = setmetatable(MemPool, mt)
 end
@@ -36,6 +39,8 @@ do -- Metatype for class instances
     local t  = ffi.typeof('MemPool')
     local mt = {
         __index = {
+            ---@param self ffi.cdata*
+            ---@return ffi.cdata*
             managed     = function(self) return ffi.gc(self, libphx.MemPool_Free) end,
             free        = libphx.MemPool_Free,
             alloc       = libphx.MemPool_Alloc,
@@ -47,7 +52,7 @@ do -- Metatype for class instances
     }
 
     if onDef_MemPool_t then onDef_MemPool_t(t, mt) end
-    MemPool_t = ffi.metatype(t, mt)
+    ffi.metatype(t, mt)
 end
 
 return MemPool
