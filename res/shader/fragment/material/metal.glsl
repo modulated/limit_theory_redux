@@ -24,6 +24,8 @@ uniform sampler2D texNormal;
 uniform sampler2D texSpec;
 
 #define ENABLE_PAINT 1
+// A side of the triplanar blend with less weight than this is left out
+#define TRIPLANAR_MIN 0.005
 
 // -- Ship hulls ---------------------------------------------------------------
 // Everything below is laid out on the hull itself (its loft coordinates and
@@ -36,19 +38,8 @@ float shipHash(vec2 p) {
   return fract((q.x + q.y) * q.z);
 }
 
-float shipHash(vec3 p) {
-  p = fract(p * 0.1031);
-  p += dot(p, p.zyx + 31.32);
-  return fract((p.x + p.y) * p.z);
-}
-
 float shipNoise(vec3 p) {
-  vec3 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(shipHash(i), shipHash(i + vec3(1.0, 0.0, 0.0)), f.x),
-                 mix(shipHash(i + vec3(0.0, 1.0, 0.0)), shipHash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
-             mix(mix(shipHash(i + vec3(0.0, 0.0, 1.0)), shipHash(i + vec3(1.0, 0.0, 1.0)), f.x),
-                 mix(shipHash(i + vec3(0.0, 1.0, 1.0)), shipHash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
+  return quickNoise(p);
 }
 
 // Noise of `freq` cells a mesh unit (along the finest of `stretch`'s axes), easing to
@@ -189,14 +180,15 @@ void shipMetal(vec3 vn, vec3 w, vec3 uvw, vec3 texel, float specSample) {
   float cloud = 0.62 * shipNoise(p * 0.85) + 0.38 * shipNoise(p * 2.3 + 11.0);
   float mottle = bandNoise(p + 3.7, vec3(1.0), 7.5, px);
   float streak = bandNoise(p, vec3(1.0, 1.0, 0.11), 34.0, px);
-  float trail = bandNoise(p + 9.1, vec3(1.0, 1.0, 0.045), 21.0, px);
+  bool leaks = profile && !wing;
+  float trail = leaks ? bandNoise(p + 9.1, vec3(1.0, 1.0, 0.045), 21.0, px) : 0.5;
   float grit = bandNoise(p, vec3(1.0), 46.0, px);
   float dust = bandNoise(p + 5.3, vec3(1.0), 120.0, px);
   float alloy = dot(texel, vec3(0.30, 0.58, 0.12));
   float brushed = clamp((alloy - 0.17) * 0.52 + (specSample - 0.45) * 0.16, -0.15, 0.17);
   float grime = smoothstep(0.30, 0.82, 0.40 * cloud + 0.34 * streak + 0.26 * mottle);
   // Dirt washed out of a butt joint, trailing aft across the plate behind it
-  float leak = profile && !wing ? pow(1.0 - plate.z, 3.0) * smoothstep(0.42, 0.74, trail) : 0.0;
+  float leak = leaks ? pow(1.0 - plate.z, 3.0) * smoothstep(0.42, 0.74, trail) : 0.0;
   float heat = sized ? smoothstep(0.47, 0.94, z + 0.19 * (streak - 0.5)) : 0.0;
   // Raiders and working hulls are scuffed, the stealth coat is kept whole
   float care = family == 4 ? 1.0 : (family == 3 ? 0.85 : (family == 7 ? 0.25 : (armor ? 0.55 : 0.70)));
@@ -314,16 +306,21 @@ void shipMetal(vec3 vn, vec3 w, vec3 uvw, vec3 texel, float specSample) {
   // texture's repeat where a noise picks it.
   vec3 fineUV = uvw * 2.7 + seed;
   vec3 turnUV = uvw.zxy * 0.93 + 4.1;
-  vec2 nx = texture(texNormal, fineUV.zy).xy * 2.0 - 1.0;
-  vec2 ny = texture(texNormal, fineUV.xz).xy * 2.0 - 1.0;
-  vec2 nz = texture(texNormal, fineUV.xy).xy * 2.0 - 1.0;
-  vec2 mx = texture(texNormal, turnUV.zy).xy * 2.0 - 1.0;
-  vec2 my = texture(texNormal, turnUV.xz).xy * 2.0 - 1.0;
-  vec2 mz = texture(texNormal, turnUV.xy).xy * 2.0 - 1.0;
+  vec3 fineX = dFdx(fineUV), fineY = dFdy(fineUV), turnX = dFdx(turnUV), turnY = dFdy(turnUV);
   float turn = 0.25 + 0.5 * cloud;
-  nx = mix(nx, mx, turn);
-  ny = mix(ny, my, turn);
-  nz = mix(nz, mz, turn);
+  vec2 nx = vec2(0.0), ny = vec2(0.0), nz = vec2(0.0);
+  if (w.x > TRIPLANAR_MIN) {
+    nx = mix(textureGrad(texNormal, fineUV.zy, fineX.zy, fineY.zy).xy,
+             textureGrad(texNormal, turnUV.zy, turnX.zy, turnY.zy).xy, turn) * 2.0 - 1.0;
+  }
+  if (w.y > TRIPLANAR_MIN) {
+    ny = mix(textureGrad(texNormal, fineUV.xz, fineX.xz, fineY.xz).xy,
+             textureGrad(texNormal, turnUV.xz, turnX.xz, turnY.xz).xy, turn) * 2.0 - 1.0;
+  }
+  if (w.z > TRIPLANAR_MIN) {
+    nz = mix(textureGrad(texNormal, fineUV.xy, fineX.xy, fineY.xy).xy,
+             textureGrad(texNormal, turnUV.xy, turnX.xy, turnY.xy).xy, turn) * 2.0 - 1.0;
+  }
   vec3 detail = w.x * vec3(0.0, nx.yx) + w.y * vec3(ny.x, 0.0, ny.y) + w.z * vec3(nz, 0.0);
   // Each plate sits a hair off true, so a run of them breaks up a highlight
   vec3 cant = vec3(kind, sheen, tone) - 0.5;
@@ -433,18 +430,25 @@ void main() {
     uvZ.x *= axisSign.z;
   }
 
-  vec3 diff =
-      texture(texDiffuse, uvX).xyz * w.x
-    + texture(texDiffuse, uvY).xyz * w.y
-    + texture(texDiffuse, uvZ).xyz * w.z;
+  // Most faces are flat to an axis: what has no weight isn't sampled
+  vec2 xdx = dFdx(uvX), xdy = dFdy(uvX), ydx = dFdx(uvY), ydy = dFdy(uvY), zdx = dFdx(uvZ), zdy = dFdy(uvZ);
+  vec3 diff = vec3(0.0);
+  float specSample = 0.0;
+  if (w.x > TRIPLANAR_MIN) {
+    diff += textureGrad(texDiffuse, uvX, xdx, xdy).xyz * w.x;
+    specSample += textureGrad(texSpec, uvX, xdx, xdy).x * w.x;
+  }
+  if (w.y > TRIPLANAR_MIN) {
+    diff += textureGrad(texDiffuse, uvY, ydx, ydy).xyz * w.y;
+    specSample += textureGrad(texSpec, uvY, ydx, ydy).x * w.y;
+  }
+  if (w.z > TRIPLANAR_MIN) {
+    diff += textureGrad(texDiffuse, uvZ, zdx, zdy).xyz * w.z;
+    specSample += textureGrad(texSpec, uvZ, zdx, zdy).x * w.z;
+  }
   if (dot(diffuseTint, diffuseTint) > 0.0) {
     diff *= diffuseTint;
   }
-
-  float specSample =
-      texture(texSpec, uvX).x * w.x
-    + texture(texSpec, uvY).x * w.y
-    + texture(texSpec, uvZ).x * w.z;
 
   if (shipReflectance > 0.0) {
     shipMetal(vn, w, uvw, diff, specSample);
@@ -458,21 +462,21 @@ void main() {
   //   3) Subtle per-plate alloy tone variation (individual oxidized armor panels)
   //   4) Fine sandblasted micro-grit grain
   //   5) Localized bare-alloy scuffs & bright ridges that catch crisp star glints
-  float macroA = smoothNoise(uvw * 0.55 + vec3(3.1, 1.7, 5.3));
-  float macroB = smoothNoise(uvw * 1.65 + vec3(11.4, 7.2, 2.9));
+  float macroA = quickNoise(uvw * 0.55 + vec3(3.1, 1.7, 5.3));
+  float macroB = quickNoise(uvw * 1.65 + vec3(11.4, 7.2, 2.9));
   float grime = smoothstep(0.28, 0.76, macroA * 0.60 + macroB * 0.40);
 
-  float streakNoise = smoothNoise(vec3(uvw.x * 3.0, uvw.y * 3.0, uvw.z * 0.40) + vec3(4.2, 9.1, 1.3));
+  float streakNoise = quickNoise(vec3(uvw.x * 3.0, uvw.y * 3.0, uvw.z * 0.40) + vec3(4.2, 9.1, 1.3));
   float streaks = smoothstep(0.42, 0.84, streakNoise) * (0.40 + 0.60 * grime);
 
   float plateVar = noise(floor(uvw * 1.35));
 
-  float microGrit = smoothNoise(uvw * 11.5 + vec3(17.3, 23.1, 8.7));
-  float fineGrain = smoothNoise(uvw * 24.0 + vec3(5.9, 13.7, 31.2));
+  float microGrit = quickNoise(uvw * 11.5 + vec3(17.3, 23.1, 8.7));
+  float fineGrain = quickNoise(uvw * 24.0 + vec3(5.9, 13.7, 31.2));
   float grit = microGrit * 0.62 + fineGrain * 0.38;
 
   // Exposed scuffed metal on raised / cleaner patches catches crisp starlight glints
-  float scuffRaw = smoothNoise(uvw * 4.6 + vec3(2.4, 19.8, 6.1)) * 0.55
+  float scuffRaw = quickNoise(uvw * 4.6 + vec3(2.4, 19.8, 6.1)) * 0.55
                  + fineGrain * 0.45;
   float scuff = smoothstep(0.58, 0.82, scuffRaw) * smoothstep(0.26, 0.50, specSample) * (1.0 - 0.50 * grime);
 

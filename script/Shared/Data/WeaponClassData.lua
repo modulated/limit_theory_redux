@@ -102,8 +102,7 @@ local function variantProfile(class, v)
 end
 
 ---@return WeaponClassTable
-local function load()
-    if cache then return cache end
+local function read()
     local raw = Fields.of(Toml.load("weapons.toml"), "weapons.toml")
     local classes = {} ---@type table<string, WeaponClassProfile>
     for key, c in pairs(raw:optSubMap("classes") or {}) do
@@ -173,6 +172,13 @@ local function load()
     end
     cache = { classes = classes, byTypeId = byTypeId, map = weaponMap, variants = variants }
     return cache
+end
+
+-- (apart from what loads it: LuaJIT compiles no caller of a function that
+-- holds closures, even where it returns before them)
+---@return WeaponClassTable
+local function load()
+    return cache or read()
 end
 
 ---@param weaponId integer|string|nil a weapon type (Enums.Weapon.Type) or its name

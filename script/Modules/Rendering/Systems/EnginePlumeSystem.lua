@@ -22,6 +22,7 @@
 --- One render entity draws every ship's plumes (`ensureRenderEntity`), like
 --- WeaponCombatSystem's projectiles; `clear` removes it with the scene.
 local Pipelines = require("Render.Pipelines")
+local Preload = require("Render.Preload")
 local SceneDepth = require("Render.SceneDepth")
 local Primitive = require("Shared.Gen.Primitive")
 local Entity = require("Core.ECS.Entity")
@@ -121,6 +122,7 @@ local function ensureResources()
     shaderPlume = Cache.Shader("wvp", "effect/thrusterplume_draw")
     DrawBlock = shaderHead:blockType("DrawBlock")
 end
+Preload.Add(ensureResources)
 
 ---@param x number
 ---@param a number

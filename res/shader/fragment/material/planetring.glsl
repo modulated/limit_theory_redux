@@ -582,10 +582,20 @@ void main() {
     // (combined with step-size Nyquist filtering) so dust stays smooth and fast.
     totalSteps = int(mix(float(totalSteps), 14.0, insideRing) + 0.5);
 
+    // What stands close by (a hangar's walls, the ship's own hull) cuts the ray
+    // short: the dust before it is too thin to see, or takes few steps.
+    // At most: `evalRingBand`'s tau below 2.5 times the opacity, `wisp` below 2.1.
+    float lastDist = (len1 > 0.0) ? seg1.y : seg0.y;
+    float mostTau = 5.25 * opacity * pathScale * totalLen / (2.506628 * sigma)
+                  * smoothstep(0.0, sigma * 0.14, lastDist);
+    if (mostTau < 0.002) discard;
+    totalSteps = min(totalSteps, 3 + int(totalLen / sigma * 6.0));
+
     int steps0 = 0;
     int steps1 = 0;
     if (len0 > 0.0 && len1 > 0.0) {
-        steps0 = clamp(int(float(totalSteps) * (len0 / totalLen) + 0.5), 6, totalSteps - 6);
+        int least = min(6, totalSteps / 2);
+        steps0 = clamp(int(float(totalSteps) * (len0 / totalLen) + 0.5), least, totalSteps - least);
         steps1 = totalSteps - steps0;
     } else if (len0 > 0.0) {
         steps0 = totalSteps;

@@ -4,6 +4,7 @@ local Physics       = require("Modules.Physics.Components")
 local Rendering     = require("Modules.Rendering.Components")
 local CameraManager = require("Modules.Cameras.Managers.CameraManager")
 local Pipelines     = require("Render.Pipelines")
+local Preload       = require("Render.Preload")
 local SceneDepth    = require("Render.SceneDepth")
 
 local ExplosionEffectComponent =
@@ -32,6 +33,8 @@ local function ensureAssets()
         EXPLOSION_PIPELINE = { blend = BlendMode.Additive, cull = CullFace.None, depthTest = false, depthWrite = false }
     end
 end
+
+Preload.Add(ensureAssets)
 
 ---Render callback invoked by RenderCoreSystem during the additive pass.
 ---Positions are camera-relative at the draw boundary; the shader marches a

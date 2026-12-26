@@ -81,6 +81,26 @@ float smoothNoise(vec3 p) {
                  mix(noise(f + vec3(0.0, 1.0, 1.0)), noise(f + vec3(1.0, 1.0, 1.0)), i.x), i.y), i.z);
 }
 
+// `smoothNoise(vec3)` for shaders that take many samples a pixel: the eight corners share their products and one
+// round of mixing, a fraction of the cost of a full hash each. The same kind of noise, not the same values.
+vec4 latticeHash(uvec4 h) {
+  h ^= h >> 16u;
+  h *= 0x7feb352du;
+  h ^= h >> 15u;
+  return vec4(h >> 8u) * (1.0 / 16777216.0);
+}
+
+float quickNoise(vec3 p) {
+  vec3 f = floor(p), i = fract(p);
+  i = i * i * (3.0 - 2.0*i);
+  uvec3 a = uvec3(ivec3(f)) * uvec3(73856093u, 19349663u, 83492791u);
+  uvec3 b = a + uvec3(73856093u, 19349663u, 83492791u);
+  uvec4 side = uvec4(a.x ^ a.y, b.x ^ a.y, a.x ^ b.y, b.x ^ b.y);
+  vec4 h = mix(latticeHash(side ^ uvec4(a.z)), latticeHash(side ^ uvec4(b.z)), i.z);
+  h.xy = mix(h.xz, h.yw, i.x);
+  return mix(h.x, h.y, i.y);
+}
+
 /* --- Cell ----------------------------------------------------------------- */
 
 float cellNoise(vec2 p, float s) {

@@ -76,6 +76,10 @@ local function splitName(name)
     return table.concat(words, " ")
 end
 
+--- Names worked out from the buttons' own (the HUD asks every frame)
+---@type table<string, string>
+local plainNames = {}
+
 ---@param button integer a Button value
 ---@param inCombo boolean|nil
 ---@return string
@@ -84,8 +88,13 @@ local function keyName(button, inCombo)
     if not name then return "?" end
     if inCombo and SIDELESS[name] then return SIDELESS[name] end
     if KEY_NAMES[name] then return KEY_NAMES[name] end
-    local short = name:gsub("^Keyboard", ""):gsub("^Gamepad", ""):gsub("^Digit", ""):gsub("^Key(%d+)$", "%1")
-    return splitName(short)
+    local text = plainNames[name]
+    if not text then
+        local short = name:gsub("^Keyboard", ""):gsub("^Gamepad", ""):gsub("^Digit", ""):gsub("^Key(%d+)$", "%1")
+        text = splitName(short)
+        plainNames[name] = text
+    end
+    return text
 end
 
 ---@param control integer|ControlBind a Button value or a Control table (Input/Control.lua)

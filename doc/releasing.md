@@ -42,6 +42,10 @@ Linux (`meridian-linux.zip`), and macOS (`meridian-macos.zip`).
   (`.exe`) and its library, the `res`, `script` and `engine` folders it reads,
   and `licenses`. `tools/ci/stage_release.sh` assembles it. Local builds still go
   to `bin/`.
+- **Collision shapes** (`res/shapes`, Windows and Linux): made by the start-up test
+  of the release build (`MERIDIAN_SHAPES_DIR`), so a player's first new game
+  doesn't work them out. On macOS, and after a hull is changed locally, the game
+  makes them once itself and keeps them in the user's cache folder.
 - **Left out on every platform:** documents, tests, testbeds, editor type
   annotations and other developer files (`copy_game_files` in `utils.sh`).
 - **No console on Windows** (`./build.sh --no-console`): the log is in `log/`

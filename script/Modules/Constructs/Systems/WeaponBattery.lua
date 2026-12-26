@@ -41,6 +41,10 @@ local ENGAGEMENT_RANGE_FACTOR = 2.0
 -- candidate set is stable and every assigned mount target stays valid/in range.
 local TARGET_RESCORE_INTERVAL = 0.1
 
+-- The ship's place and turn, and a turret's (placeTurrets)
+local hullPos, hullRot = Position(), Quat.Identity()
+local gunPos, gunRot = Position(), Quat.Identity()
+
 -- Pulse effect structs come from a memory pool and are never freed by the
 -- projectile code (Pulse's destructor expects a reference-counted source),
 -- so spent ones are kept here and reused.
@@ -355,6 +359,7 @@ end
 ---@field weaponCapacitor WeaponCapacitorComponent
 ---@field turrets WeaponMount[]
 ---@field turretsById table<string, WeaponMount>
+---@field placeTurrets fun(shipBody: RigidBody, turrets: WeaponMount[], count: integer)
 ---@field mountIds string[]
 ---@field mountCount integer
 ---@field mountIndexById table<string, integer>
@@ -803,18 +808,42 @@ function WeaponBattery:assignTargets(dt)
     self.control:setTriggerHeld(self.manualTrigger and focus ~= nil)
 end
 
+---Put turrets where they sit on a ship. Twice a frame for every gun in the
+---scene, so in plain numbers: as vector sums (RigidBodyComponent:toWorldScaled)
+---this was a third of all the garbage the game made.
+---@param shipBody RigidBody
+---@param turrets WeaponMount[]
+---@param count integer
+function WeaponBattery.placeTurrets(shipBody, turrets, count)
+    local p, r = shipBody:getPos(hullPos), shipBody:getRot(hullRot)
+    local scale = shipBody:getScale()
+    local px, py, pz = p.x, p.y, p.z
+    local x, y, z, w = r.x, r.y, r.z, r.w
+    -- The ship's right, up and forward (-z), a scaled unit long
+    local rx, ry, rz = scale * (1 - 2 * (y * y + z * z)), scale * 2 * (x * y + z * w), scale * 2 * (x * z - y * w)
+    local ux, uy, uz = scale * 2 * (x * y - z * w), scale * (1 - 2 * (x * x + z * z)), scale * 2 * (y * z + x * w)
+    local fx, fy, fz = -scale * 2 * (x * z + y * w), -scale * 2 * (y * z - x * w), -scale * (1 - 2 * (x * x + y * y))
+    for i = 1, count do
+        local turret = turrets[i]
+        local at, q = turret.bodyLocalPosition or turret.localPosition, turret.localRotation
+        local ax, ay, az = at.x, at.y, at.z
+        gunPos.x = px + rx * ax + ux * ay + fx * az
+        gunPos.y = py + ry * ax + uy * ay + fy * az
+        gunPos.z = pz + rz * ax + uz * ay + fz * az
+        turret.body:setPos(gunPos)
+        local qx, qy, qz, qw = q.x, q.y, q.z, q.w
+        gunRot.x = w * qx + x * qw + y * qz - z * qy
+        gunRot.y = w * qy - x * qz + y * qw + z * qx
+        gunRot.z = w * qz + x * qy - y * qx + z * qw
+        gunRot.w = w * qw - x * qx - y * qy - z * qz
+        turret.body:setRot(gunRot)
+    end
+end
+
 ---Move the turret bodies with the ship (they are kept out of the physics
 ---world, so nothing else does).
 function WeaponBattery:syncTurretTransforms()
-    local bodyComponent = self.shipBodyComponent
-    local parentRotation = self.shipBody:getRot()
-    local turrets = self.turrets
-    for i = 1, self.mountCount do
-        local turret = turrets[i]
-        turret.body:setPos(bodyComponent:toWorldScaled(
-            turret.bodyLocalPosition or turret.localPosition))
-        turret.body:setRot(parentRotation * turret.localRotation)
-    end
+    WeaponBattery.placeTurrets(self.shipBody, self.turrets, self.mountCount)
 end
 
 ---The contact a mount engages, else the battery's focus.

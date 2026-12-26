@@ -8,7 +8,7 @@
     "script/Config/Scenarios/SensorTestbedSetups.lua": 3,
     "script/Core/CFFI/Type.lua": 5,
     "script/Core/ECS/Component.lua": 1,
-    "script/Core/ECS/Registry.lua": 8,
+    "script/Core/ECS/Registry.lua": 6,
     "script/Core/Util/Distribution.lua": 1,
     "script/Core/Util/ErrorHandler.lua": 1,
     "script/Core/Util/GC.lua": 3,
