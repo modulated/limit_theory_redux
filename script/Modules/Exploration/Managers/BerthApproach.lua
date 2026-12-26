@@ -155,7 +155,7 @@ function BerthApproach.isActive()
     return not approachFsm:is(ApproachState.Idle)
 end
 
---- The ship is at rest and the clamps are closing on it.
+--- Whether the active approach has reached the clamped or fading phase.
 ---@return boolean
 function BerthApproach.isClamped()
     local state = approachFsm:get()

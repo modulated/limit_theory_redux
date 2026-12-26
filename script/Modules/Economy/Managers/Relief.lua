@@ -573,6 +573,32 @@ function Relief:update(game, dt)
     end
 end
 
+--- Cancel any rebuild or shortage appeals pinned to a destroyed station,
+--- refunding unarrived player-funded convoys.
+---@param _game Meridian|nil
+---@param key string|nil
+---@return integer closed, integer refunded
+function Relief:onStationLost(_game, key)
+    if not key then return 0, 0 end
+    local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
+    local closed, refunded = 0, 0
+    for i = #self.appeals, 1, -1 do
+        local a = self.appeals[i]
+        if a.key == key and (a.kind == "rebuild" or a.kind == "shortage") then
+            for _, cv in ipairs(a.convoys or {}) do
+                local cost = math.floor(cv.cost or 0)
+                if cost > 0 then
+                    PlayerWallet:add(cost, "Relief convoy refund: " .. Relief.title(a))
+                    refunded = refunded + cost
+                end
+            end
+            table.remove(self.appeals, i)
+            closed = closed + 1
+        end
+    end
+    return closed, refunded
+end
+
 ------------------------------------------------------------------------------
 -- Saving
 
