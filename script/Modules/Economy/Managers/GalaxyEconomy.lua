@@ -235,6 +235,7 @@ end
 ---@field isTradeHub boolean|nil
 ---@field lunarMineral integer|nil the moon mineral a lunar operation supplies it with (a capital's trade hub: LunarOps)
 ---@field remnantSupply integer|nil Raw Remnant, at a trade hub its system's rifts keep supplied (RemnantOps)
+---@field gatefireSupply boolean|nil whether a trade hub has local or neighbouring rift supply for Gatefire (RemnantOps)
 ---@field isHideout boolean|nil
 ---@field systemHostility integer|nil
 ---@field systemRuleset string|nil
@@ -321,6 +322,9 @@ function GalaxyEconomy:seedGalaxy(galaxy, currentSystemId, now)
                 local op = i == 1 and require("Modules.Economy.Managers.LunarOps").at(system.id)
                 station.lunarMineral = op and op.itemId or nil
                 station.remnantSupply = i == 1 and RemnantOps.supplies(galaxy, system.id, system.hostility) or nil
+                station.gatefireSupply = i == 1
+                    and (station.remnantSupply ~= nil or RemnantOps.hasNearbySupply(galaxy, system.id, system.hostility))
+                    or nil
                 ProductionSystem:assign(station, rng, i == 1 or station.stationArchetype == "shipyard", oreIds, station.stationArchetype)
                 StationTradeSystem:stock(station, rng, oreIds)
                 local key = string.format("%d:%d", system.id, i)

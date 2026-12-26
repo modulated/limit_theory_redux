@@ -177,15 +177,42 @@ local hubShip = env.makeMockShip({ name = "Hub", pos = { x = 0, y = 0, z = 0 } }
 local hub = hubShip
 hub:add(Economy.Stock())
 hub.isTradeHub, hub.stationArchetype = true, "tradeHub"
-require("Modules.Economy.Systems.ProductionSystem"):assign(hub, RNG.Create(5), false, {}, "tradeHub")
+hub.remnantSupply = RemnantOps.rawId()
+local ProductionSystem = require("Modules.Economy.Systems.ProductionSystem")
+ProductionSystem:assign(hub, RNG.Create(5), false, {}, "tradeHub")
 local production = hub:get(Economy.Production)
 local stock = hub:get(Economy.Stock)
 assert(production and stock)
-local makes = false
-for _, recipe in ipairs(production:getRecipes()) do
-    for _, entry in ipairs(recipe.outputs) do makes = makes or entry.item.id == fire end
+---@param prod ProductionComponent
+---@return boolean
+local function makesGatefire(prod)
+    for _, recipe in ipairs(prod:getRecipes()) do
+        for _, entry in ipairs(recipe.outputs) do
+            if entry.item.id == fire then return true end
+        end
+    end
+    return false
 end
-check(makes, "every trade hub makes gatefire")
+check(makesGatefire(production), "a supplied trade hub makes gatefire")
+do
+    ---@type StationEntity
+    local neighbourHub = env.makeMockShip({ name = "NeighbourHub", pos = { x = 0, y = 0, z = 0 } })
+    neighbourHub:add(Economy.Stock())
+    neighbourHub.isTradeHub, neighbourHub.stationArchetype, neighbourHub.gatefireSupply = true, "tradeHub", true
+    ProductionSystem:assign(neighbourHub, RNG.Create(5), false, {}, "tradeHub")
+    local nProd = neighbourHub:get(Economy.Production)
+    assert(nProd)
+    check(makesGatefire(nProd), "a trade hub with neighbouring rift supply makes gatefire")
+
+    ---@type StationEntity
+    local dryHub = env.makeMockShip({ name = "DryHub", pos = { x = 0, y = 0, z = 0 } })
+    dryHub:add(Economy.Stock())
+    dryHub.isTradeHub, dryHub.stationArchetype = true, "tradeHub"
+    ProductionSystem:assign(dryHub, RNG.Create(5), false, {}, "tradeHub")
+    local dProd = dryHub:get(Economy.Production)
+    assert(dProd)
+    check(not makesGatefire(dProd), "a trade hub without rift supply skips the gatefire line")
+end
 stock:add(fire, 30)
 for _, id in ipairs(gates) do Gatefire.set(1, id, 20) end
 local mock = env.makeMockGame({ playerShip = hubShip, seed = 1, currentSystemId = 1 })
