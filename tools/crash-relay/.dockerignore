@@ -4,3 +4,4 @@ target/
 README.md
 compose.yaml
 .gitignore
+rustfmt.toml
