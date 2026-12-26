@@ -1346,8 +1346,10 @@ function Logistics:buy(key, itemId, units)
             brokerageOrdered = true
             if bought >= units then break end
         end
+        ---@type integer
         local take = math.min(units - bought, offer.units, math.floor(PlayerWallet.balance / math.max(1, landed)))
         if (offer.jumps or 0) == 0 then take = math.min(take, hangar:getRoomFor(itemId)) end
+        ---@type integer, integer
         local got, spent = 0, 0
         if take > 0 and offer.dock and self.liveMarket then
             got, spent = self.liveMarket.buyAt(offer.dock, itemId, take, offer.ask)

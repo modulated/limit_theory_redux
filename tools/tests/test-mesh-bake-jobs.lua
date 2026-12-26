@@ -338,6 +338,14 @@ package.loaded["Shared.Registries.Materials"] = {
     DriveMetal = {},
     StationWindow = {},
 }
+---@class (exact) MockMeshBuilder
+---@field addBox fun()
+---@field addQuad fun()
+---@field addTri fun()
+---@field addStrut fun()
+---@field getMesh fun(): MockMesh
+
+---@return MockMeshBuilder
 local function mockBuilder()
     return {
         addBox = function() end,

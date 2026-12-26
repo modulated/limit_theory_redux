@@ -1,20 +1,17 @@
 local CoreComponents    = require("Modules.Core.Components")
 local PhysicsComponents = require("Modules.Physics.Components")
 local SpatialComponents = require("Modules.Spatial.Components")
-local ConstructComponents = require("Modules.Constructs.Components")
 local ScaleConfig       = require("Config.Gen.UniverseScaleConfig")
 local Sfx               = require("Shared.Audio.Sfx")
 
 --- Gravity Well System: which body's well the player's ship is in, and
 --- what that well does (Config.game.gravityWells):
 ---  * it carries the ship along with the body as it orbits;
----  * it pulls, gently: a share of the ship's own thrust, falling off with
----    distance and fading out just above the surface;
 ---  * it caps the travel drive's speed and makes it slower to charge;
 ---  * hostile ships close by can interdict the drive while you are in it;
 ---  * it hides the ships deep in it from sensors.
---- Holding position (`setHold`) cancels the pull: the ship hangs where it
---- is over the body, moving with it.
+--- It does not pull: a ship in it is in orbit with the body, as the stations
+--- there are, so one left alone stays where it is.
 ---@class (exact) GravityWellZone
 ---@field entity Entity
 ---@field parentEntity Entity
@@ -29,8 +26,6 @@ local Sfx               = require("Shared.Audio.Sfx")
 ---@field prevBodyPositions table<Entity, Position>
 ---@field depth number how deep the ship is in its deepest well, 0..1
 ---@field deepZone GravityWellZone|nil that well
----@field pull number the pull on the ship now, as a share of its thrust
----@field hold boolean holding position: the pull is cancelled
 ---@field _interdictAt number|nil
 ---@field _interdictLabel string|nil
 ---@field shipPos Position|nil
@@ -47,8 +42,6 @@ local GravityWellSystem = Class("GravityWellSystem",
     self.depth = 0
     ---@type GravityWellZone|nil
     self.deepZone = nil
-    self.pull = 0
-    self.hold = false
 end)
 
 --- Where a well's body is, and its radius (its transform's scale, or its
@@ -153,7 +146,7 @@ end
 ---@param shipEntity Entity
 function GravityWellSystem:update(_dt, shipEntity)
     if not shipEntity or #self.zones == 0 then
-        self.depth, self.deepZone, self.pull = 0, nil, 0
+        self.depth, self.deepZone = 0, nil
         return
     end
 
@@ -235,14 +228,12 @@ function GravityWellSystem:update(_dt, shipEntity)
         end
     end
 
-    -- How deep, and the pull; deep in, a slow low thrum
+    -- How deep; deep in, a slow low thrum
     self.depth, self.deepZone = self:depthAt(shipPos)
     local cue = Config.game.gravityWells.cue
     if self.depth >= cue.thrumDepth then
         Sfx.play("well_thrum", cue.thrumGain * self.depth, cue.thrumEvery)
     end
-    if not bestZone and self.hold then self.hold = false end
-    self:applyPull(shipEntity, shipRb, shipPos)
 
     -- Update previous body position for next frame's delta
     if bestZone then
@@ -271,38 +262,6 @@ function GravityWellSystem:depthAt(pos)
         end
     end
     return math.min(1, best), bestZone
-end
-
---- The pull at `pos`, as a share of a ship's forward thrust, and its
---- direction (a unit vector toward the bodies, or nil for none).
----@param pos Position
----@return number share
----@return number|nil x, number|nil y, number|nil z
-function GravityWellSystem:pullAt(pos)
-    local cfg = Config.game.gravityWells
-    ---@type number, number, number
-    local fx, fy, fz = 0, 0, 0
-    for _, zone in ipairs(self.zones) do
-        local c, r = bodyOf(zone)
-        ---@type number|nil
-        local surface = cfg.pull[zone.zoneType]
-        if c and r > 0 and surface then
-            local dx, dy, dz = c.x - pos.x, c.y - pos.y, c.z - pos.z
-            local d = math.sqrt(dx * dx + dy * dy + dz * dz)
-            if d < zone.radius and d > 1e-9 then
-                ---@type number
-                local share = surface * (r / math.max(d, r)) ^ 2
-                -- Fading out just above the surface: the ship settles there
-                local height = d / r - 1
-                share = share * Math.Clamp((height - cfg.floor[1]) / (cfg.floor[2] - cfg.floor[1]), 0, 1)
-                fx, fy, fz = fx + dx / d * share, fy + dy / d * share, fz + dz / d * share
-            end
-        end
-    end
-    local share = math.sqrt(fx * fx + fy * fy + fz * fz)
-    if share < 1e-6 then return 0, nil, nil, nil end
-    local capped = math.min(share, cfg.maxPull)
-    return capped, fx / share, fy / share, fz / share
 end
 
 --- How many seconds the travel drive takes to charge at `pos`.
@@ -371,35 +330,6 @@ function GravityWellSystem:interdictorLabel(game)
     local _, label = self:interdictor(game)
     self._interdictLabel = label
     return label
-end
-
---- Hold position: cancel the pull, so the ship hangs where it is over the
---- body (moving with it). Off by itself on leaving every well.
----@param on boolean
-function GravityWellSystem:setHold(on)
-    self.hold = on == true
-end
-
---- Push the player's ship along the pull (unless holding position, in
---- warp or flown by the autopilot).
----@param shipEntity Entity
----@param rb RigidBody
----@param pos Position
-function GravityWellSystem:applyPull(shipEntity, rb, pos)
-    local share, x, y, z = self:pullAt(pos)
-    self.pull = share
-    if share <= 0 or not x or self.hold then return end
-    local drive = shipEntity:get(ConstructComponents.TravelDrive)
-    local state = drive and drive:getState()
-    if state == "active" or state == "decelerating" then return end
-    local ap = shipEntity:get(ConstructComponents.AutoPilot)
-    if ap and ap:isActive() then return end
-    -- A share of the ship's own forward thrust (ShipFlightSystem pushes with
-    -- thrustForward x the fit's thrust): the same feel on every hull
-    local flight = shipEntity:get(ConstructComponents.ShipFlightControl)
-    local fit = flight and flight.fitThrustScale or 1
-    local force = share * Config.game.shipFlight.thrustForward * fit
-    rb:applyForce(Vec3f(x * force, y * force, z * force))
 end
 
 --- How deep the player's ship is in a well, for the flight HUD's depth

@@ -36,9 +36,9 @@ local DockGlide = {}
 --- station radii
 local SEEN, HANDOVER = 9, 2
 --- How much quicker than a capital they come in
-local PACE = 1.7
+local PACE = 1.3
 --- Seconds on the way out
-local OUT_TIME = 4
+local OUT_TIME = 6
 
 ---@param a Position|{ x: number, y: number, z: number }
 ---@param b Position

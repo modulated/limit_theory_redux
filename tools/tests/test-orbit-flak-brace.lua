@@ -287,7 +287,6 @@ do
     ---@type table<Entity, OrbitTestVec3>
     local entityPositions = {}
 
-    ---@return NpcSystem
     ---@class (exact) OrbitTestNpcSystem : NpcSystem
     ---@field __index? OrbitTestNpcSystem
     local OrbitTestNpcSystemMT = {}
@@ -298,6 +297,7 @@ do
     local OrbitTestNpcRecordMT = {}
     OrbitTestNpcRecordMT.__index = OrbitTestNpcRecordMT
 
+    ---@return OrbitTestNpcSystem
     local function makeCtx()
         return setmetatable({
             rng = {

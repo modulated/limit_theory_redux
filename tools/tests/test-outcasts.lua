@@ -346,6 +346,7 @@ check(brood.prey == nil, "it doesn't see a medium ship")
 local big = spawn(nil, "pirateBattleship", { x = 0, y = 0, z = 0 }, 1)
 hunt(4)
 check(brood.prey == big.entity, "it goes for a large one")
+---@return number
 local function gap() return math.abs(brood.records[1].body:getPos().x) end
 hunt(gc.fold.every + 1)
 check(gap() < 80 and gap() >= gc.range * 0.59, "folding the distance as it comes")

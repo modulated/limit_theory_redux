@@ -47,10 +47,12 @@ rawset(table, "unpack", table.unpack or rawget(_G, "unpack"))
 local QuatMT = {}
 QuatMT.__index = QuatMT
 local identityQuat = setmetatable({ x = 0, y = 0, z = 0, w = 1 }, QuatMT)
+---@return TestPdQuat
 function QuatMT:__mul(_) return identityQuat end
 ---@param v Vec3f
 ---@return Vec3f
 function QuatMT:mulV(v) return Vec3f(v.x, v.y, v.z) end
+---@return TestPdQuat
 function QuatMT:inverse() return identityQuat end
 
 HeadlessEnv.setGlobal("Quat", {
@@ -93,6 +95,7 @@ local function createMockShotField()
     end
 
     function field:setGuidance() end
+    ---@return integer
     function field:step() return 0 end
 
     ---@param x number
@@ -257,18 +260,25 @@ local function makeBody(x, y, z, omitGetVelocity)
         _scale = 1.0,
         _radius = 0.1,
     }, TestPdBodyMT)
+    ---@return Position
     function rb:getPos() return self._pos end
     ---@param p Position
     function rb:setPos(p) self._pos.x, self._pos.y, self._pos.z = p.x, p.y, p.z end
+    ---@return Quat
     function rb:getRot() return self._rot end
     ---@param r Quat
     function rb:setRot(r) self._rot = r end
     if not omitGetVelocity then
+        ---@return Vec3f
         function rb:getVelocity() return self._vel end
     end
+    ---@return Vec3f
     function rb:getVelocityA() return self._angVel end
+    ---@return number
     function rb:getScale() return self._scale end
+    ---@return number
     function rb:getBoundingRadius() return self._radius end
+    ---@return Position
     function rb:toWorldScaled(_) return self._pos end
     return rb
 end
@@ -478,6 +488,7 @@ do
         assert(attShip:get(ConstructComponents.Targetable)),
     }
     local iterIdx = 0
+    ---@return Entity|nil, (TargetableComponent|fun(team?: string, sizeClass?: string): TargetableComponent)|nil
     local function staticNext()
         iterIdx = iterIdx + 1
         local e = iterEntities[iterIdx]

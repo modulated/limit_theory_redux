@@ -174,15 +174,19 @@ local function makeRigidBody()
     function rb:setCollidable(v) rbCollidable[self] = v end
     ---@param p Position
     function rb:setPos(p) self.pos.x, self.pos.y, self.pos.z = p.x, p.y, p.z end
+    ---@return Position
     function rb:getPos() return self.pos end
     ---@param r Quat
     function rb:setRot(r) self.rot.x, self.rot.y, self.rot.z, self.rot.w = r.x, r.y, r.z, r.w end
+    ---@return Quat
     function rb:getRot() return self.rot end
     ---@param s number
     function rb:setScale(s) self.scale = s end
+    ---@return number
     function rb:getScale() return self.scale end
     function rb:setFriction(_) end
     function rb:setRestitution(_) end
+    ---@return number
     function rb:getBoundingRadius() return 1 end
     return rb
 end

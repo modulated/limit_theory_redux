@@ -1270,6 +1270,7 @@ local function new(_, args)
                 ---@param a number
                 ---@return number
                 local function radiusAt(a)
+                    ---@type number, number
                     local deg, m = a / DEG, 0
                     for _, b in ipairs(bumps) do
                         local x = wrapDegrees(deg - b[1]) / width

@@ -1499,20 +1499,6 @@ function Meridian:onInput(data)
         self:orbitAtOptimal(nil)
     end
 
-    -- Hold position in a gravity well: the pull cancelled, hanging over the body
-    if GeneralActions.HoldPosition:isPressed() and not self.docked and not self:isMapOpen() and self.playerShip then
-        if GravityWellSystem.hold then
-            GravityWellSystem:setHold(false)
-            self:notify("Holding position: off. The well pulls again.", { 0.75, 0.85, 1.0 })
-        elseif GravityWellSystem.currentZone then
-            GravityWellSystem:setHold(true)
-            self:notify(string.format("Holding position over %s (Backspace to release).",
-                GravityWellSystem.currentZone.parentName or "the body"), { 0.51, 0.92, 1.0 })
-        else
-            self:notify("Nothing to hold against: no gravity well here.", { 0.75, 0.8, 0.85 })
-        end
-    end
-
     for _, w in ipairs({ { GeneralActions.Inventory, "inventory" }, { GeneralActions.Ship, "ship" },
                          { GeneralActions.Fleet, "fleet" },
                          { GeneralActions.Standings, "standings" }, { GeneralActions.Career, "career" },

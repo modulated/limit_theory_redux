@@ -291,6 +291,7 @@ files["script/Modules/Navigation/Systems/SystemOverview.lua"] = {
                     fields = {
                         overviewFilterOrder = { read_only = false },
                         overviewFilters = { read_only = false },
+                        overviewStances = { read_only = false },
                         overviewSort = { read_only = false },
                         overviewSortDescending = { read_only = false },
                     },

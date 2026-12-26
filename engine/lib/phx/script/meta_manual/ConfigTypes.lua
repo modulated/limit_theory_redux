@@ -529,19 +529,11 @@ function _ConfigCredits:formatted() end
 ---@field minDepth number
 ---@field range number
 
----@class (exact) ConfigGameGravityWellsPull
----@field moon number
----@field planet number
----@field star number
-
 ---@class (exact) ConfigGameGravityWells
 ---@field charge ConfigGameGravityWellsCharge
 ---@field cue ConfigGameGravityWellsCue
----@field floor number[]
 ---@field interdiction ConfigGameGravityWellsInterdiction
 ---@field masking number
----@field maxPull number
----@field pull ConfigGameGravityWellsPull
 
 ---@class (exact) ConfigGameHideoutsContrabandDemand
 ---@field hostilityBias number

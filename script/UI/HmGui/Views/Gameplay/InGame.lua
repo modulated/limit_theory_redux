@@ -163,23 +163,12 @@ end
 ---@param ship Entity
 local function updateAutopilot(ship)
     if not AutoPilotSystem:isActive(ship) then
-        -- Holding position over a body (the well's own line is a status line)
-        local zone = GravityWellSystem.currentZone
-        if GravityWellSystem.hold and zone then
-            hud.apActive = true
-            hud.apKicker = "HOLDING POSITION"
-            hud.apTarget = zone.parentName or "Local Body"
-            hud.apMeta = ""
-            hud.apCancelKey = ControlsHelp.keyOf(GeneralActions.HoldPosition) or "Backspace"
-            hud.apCancelVerb = "release"
-        else
-            hud.apActive = false
-            hud.apKicker = ""
-            hud.apTarget = ""
-            hud.apMeta = ""
-            hud.apCancelKey = ""
-            hud.apCancelVerb = ""
-        end
+        hud.apActive = false
+        hud.apKicker = ""
+        hud.apTarget = ""
+        hud.apMeta = ""
+        hud.apCancelKey = ""
+        hud.apCancelVerb = ""
         return
     end
     local cmp = ship:get(ConstructComponents.AutoPilot)

@@ -320,8 +320,11 @@ rawset(table, "unpack", table.unpack or rawget(_G, "unpack"))
 ---@field z number
 local VecMT = {}
 VecMT.__index = VecMT
+---@return number
 function VecMT:length() return math.sqrt(self.x * self.x + self.y * self.y + self.z * self.z) end
+---@return number
 function VecMT:lengthSquared() return self.x * self.x + self.y * self.y + self.z * self.z end
+---@return TestVec3f
 function VecMT:normalize()
     local l = self:length()
     if l < 1e-9 then return setmetatable({ x = 0, y = 0, z = 1 }, VecMT) end
@@ -353,10 +356,12 @@ end)
 local QuatMT = {}
 QuatMT.__index = QuatMT
 local identityQuat = setmetatable({ x = 0, y = 0, z = 0, w = 1 }, QuatMT)
+---@return TestMockQuat
 function QuatMT:__mul(_) return identityQuat end
 ---@param v Vec3f
 ---@return Vec3f
 function QuatMT:mulV(v) return Vec3f(v.x, v.y, v.z) end
+---@return TestMockQuat
 function QuatMT:inverse() return identityQuat end
 
 HeadlessEnv.setGlobal("Quat", {
