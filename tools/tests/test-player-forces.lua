@@ -170,6 +170,14 @@ local replaced = PlayerFleet:parkedAt("2:1")[2]
 check(PlayerFleet:get(harpy.id) == nil and replaced ~= nil and replaced.hullId == harpy.hullId
     and PlayerFleet.fittingCount(replaced) == 0, "one with hull cover is replaced by a bare hull at its base")
 
+local backupHarpy = parked("Harpy", { "Starbolt Turret" })
+assert(ShipInsurance:buy(backupHarpy, "hull"))
+pilot = assert(PlayerForces:hire(K.Mercenary, 2, "2:1", 0, backupHarpy))
+PlayerForces:remove(pilot.id, "3:1")
+local redirected = PlayerFleet:parkedAt("3:1")[1]
+check(PlayerFleet:get(backupHarpy.id) == nil and redirected ~= nil and redirected.hullId == backupHarpy.hullId,
+    "one with hull cover can be replaced at an explicit fallback station")
+
 pilot = assert(PlayerForces:hire(K.Trader, 2, "2:1", 0, freighter))
 PlayerWallet:remove(PlayerWallet:get(), "test")
 PlayerForces:payWages(360000)

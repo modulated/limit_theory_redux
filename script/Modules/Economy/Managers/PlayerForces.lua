@@ -512,9 +512,10 @@ end
 --- the player's it still has goes with it: one dismissed parks it first
 --- (`CrewedShips.park`).
 ---@param id integer
-function PlayerForces:remove(id)
+---@param destKey? string
+function PlayerForces:remove(id, destKey)
     local unit = self.units[id]
-    if unit then CrewedShips.lose(unit) end
+    if unit then CrewedShips.lose(unit, destKey) end
     self.units[id] = nil
 end
 

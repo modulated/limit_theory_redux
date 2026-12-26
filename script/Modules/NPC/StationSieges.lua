@@ -298,12 +298,100 @@ local function refuge(game, from)
     ---@type StationDock|nil, number
     local best, least = nil, math.huge
     for _, dock in ipairs(docksOf(game)) do
-        if dock ~= from and not dock.hideout and dock.entity:isValid() then
+        if dock ~= from and not dock.hideout and not StationSieges.isLost(dock.key) and dock.entity:isValid() then
             local d = apart(from.position, dock.position) + (dock.outpost and 1e6 or 0)
             if d < least then best, least = dock, d end
         end
     end
     return best
+end
+
+--- Whether a station key belongs to a pirate hideout dock in the current system.
+---@param game Meridian
+---@param key string
+---@return boolean
+local function isHideoutDock(game, key)
+    for _, dock in ipairs(docksOf(game)) do
+        if dock.key == key and dock.hideout then return true end
+    end
+    return false
+end
+
+--- Deterministic cross-system fallback station when no surviving friendly
+--- station remains in the current system.
+---@param game Meridian
+---@param from StationDock
+---@return string|nil key, string|nil label
+local function fallbackRefuge(game, from)
+    local GalaxyEconomy = require("Modules.Economy.Managers.GalaxyEconomy")
+    local PlayerStations = require("Modules.Economy.Managers.PlayerStations")
+    local excludeKey = from.key
+
+    local home = game.homeStation
+    if home and home.key and home.key ~= excludeKey
+        and not StationSieges.isLost(home.key)
+        and not isHideoutDock(game, home.key) then
+        local homeOk = true
+        if PlayerStations.isOwnedKey(home.key) then
+            local ps = PlayerStations:byKey(home.key)
+            local kindCfg = ps and PlayerStations.kindOf(ps.kind)
+            if not ps or (ps.defense and ps.defense.destroyed) or (kindCfg and kindCfg.isHideout == true) then
+                homeOk = false
+            end
+        else
+            local ledger = GalaxyEconomy.stations[home.key]
+            if ledger and ledger.isHideout == true then homeOk = false end
+        end
+        if homeOk then
+            return home.key, home.name or home.key
+        end
+    end
+
+    ---@type number
+    local bestOutpostId = math.huge
+    ---@type PlayerStation|nil
+    local bestOutpost = nil
+    for _, station in pairs(PlayerStations.stations) do
+        local pKey = PlayerStations.keyOf(station.id)
+        local kindCfg = PlayerStations.kindOf(station.kind)
+        if pKey ~= excludeKey
+            and not StationSieges.isLost(pKey)
+            and not (station.defense and station.defense.destroyed)
+            and not (kindCfg and kindCfg.isHideout == true)
+            and station.id < bestOutpostId then
+            bestOutpostId = station.id
+            bestOutpost = station
+        end
+    end
+    if bestOutpost then
+        local pKey = PlayerStations.keyOf(bestOutpost.id)
+        return pKey, bestOutpost.name or pKey
+    end
+
+    ---@type number
+    local bestSystemId = math.huge
+    ---@type string|nil
+    local bestKey = nil
+    ---@type GalaxyLedger|nil
+    local bestLedger = nil
+    for sKey, ledger in pairs(GalaxyEconomy.stations) do
+        if sKey ~= excludeKey
+            and not StationSieges.isLost(sKey)
+            and not PlayerStations.isOwnedKey(sKey)
+            and not isHideoutDock(game, sKey)
+            and ledger.isHideout ~= true then
+            local sysId = ledger.systemId or math.huge
+            if sysId < bestSystemId or (sysId == bestSystemId and (bestKey == nil or sKey < bestKey)) then
+                bestSystemId = sysId
+                bestKey = sKey
+                bestLedger = ledger
+            end
+        end
+    end
+    if bestKey and bestLedger then
+        return bestKey, bestLedger.label or bestKey
+    end
+    return nil, nil
 end
 
 --- The nearest open NPC station matching `from`'s pirate/lawful parity,
@@ -349,6 +437,13 @@ local function settle(game, dock)
     local ShipInsurance = require("Modules.Economy.Managers.ShipInsurance")
     local StationEquity = require("Modules.Economy.Managers.StationEquity")
     local c, key, to = cfg(), dock.key, refuge(game, dock)
+    ---@type string|nil, string|nil
+    local shipDestKey, shipDestLabel
+    if to then
+        shipDestKey, shipDestLabel = to.key, to.label
+    else
+        shipDestKey, shipDestLabel = fallbackRefuge(game, dock)
+    end
     ---@type string[]
     local lines = {}
     ---@type SalvageDrop[]
@@ -379,16 +474,16 @@ local function settle(game, dock)
         local hullId = ShipInsurance:claim(ship)
         local hull = hullId and Hulls:get(hullId)
         PlayerFleet.ships[ship.id] = nil
-        if hull and to then
-            PlayerFleet:commission(hull, to.key)
+        if hull and shipDestKey then
+            PlayerFleet:commission(hull, shipDestKey)
             insured = insured + 1
         else
             gone = gone + 1
         end
     end
-    if insured > 0 and to then
+    if insured > 0 and shipDestLabel then
         lines[#lines + 1] = string.format("%s insured: a bare hull for each is waiting at %s.",
-            Copy.plural(insured, "ship"), to.label)
+            Copy.plural(insured, "ship"), shipDestLabel)
     end
     if gone > 0 then lines[#lines + 1] = string.format("%s lost with it, uninsured.", Copy.plural(gone, "ship")) end
 
@@ -415,18 +510,30 @@ local function settle(game, dock)
     end
 
     -- Its crews
-    local moved, left = 0, 0
+    local CrewedShips = require("Modules.Economy.Managers.CrewedShips")
+    local moved, left, shipsParked, shipsLost = 0, 0, 0, 0
     for _, unit in ipairs(PlayerForces:homedAt(key)) do
         if to and PlayerForces:setHome(unit.id, game.currentSystemId or 1, to.key) then
             moved = moved + 1
         else
             -- (a ship of the player's they had waits where the rest went)
-            if to then require("Modules.Economy.Managers.CrewedShips").park(unit, to.key) end
-            PlayerForces:remove(unit.id)
+            if shipDestKey then
+                if CrewedShips.park(unit, shipDestKey) then shipsParked = shipsParked + 1 end
+            elseif CrewedShips.shipOf(unit) then
+                shipsLost = shipsLost + 1
+            end
+            PlayerForces:remove(unit.id, shipDestKey)
             left = left + 1
         end
     end
     if moved > 0 and to then lines[#lines + 1] = string.format("%s moved to %s.", Copy.plural(moved, "crew"), to.label) end
+    if shipsParked > 0 and shipDestLabel then
+        lines[#lines + 1] = string.format("%s relocated to %s.", Copy.plural(shipsParked, "crewed ship"), shipDestLabel)
+    end
+    if shipsLost > 0 then
+        lines[#lines + 1] = string.format("%s lost with it: no surviving station to relocate to.",
+            Copy.plural(shipsLost, "crewed ship"))
+    end
     if left > 0 then lines[#lines + 1] = string.format("%s left your service: no berths for them.", Copy.plural(left, "crew")) end
 
     -- Contracts and escorts transfer only to a faction-aligned NPC station;
