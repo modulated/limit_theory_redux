@@ -48,12 +48,6 @@ function onDef_RenderPass_t(_t, mt)
     end
 
     ---@param self RenderPass
-    ---@param slot integer
-    index.clearInput = function(self, slot)
-        libphx.RenderPass_ClearInput(self, Renderer, slot)
-    end
-
-    ---@param self RenderPass
     ---@param group integer
     ---@param bindGroup BindGroup
     index.setBindGroup = function(self, group, bindGroup)
@@ -64,17 +58,6 @@ function onDef_RenderPass_t(_t, mt)
     ---@param mesh Mesh
     index.drawMesh = function(self, mesh)
         libphx.RenderPass_DrawMesh(self, Renderer, mesh)
-    end
-
-    --- Instanced draw: `instances` is a cdata `InstanceData[?]` array (model
-    --- matrix, color, scale per instance). Copied into
-    --- the vertex ring, so the array can be reused at once.
-    ---@param self RenderPass
-    ---@param mesh Mesh
-    ---@param instances InstanceData
-    ---@param count integer
-    index.drawMeshInstanced = function(self, mesh, instances, count)
-        libphx.RenderPass_DrawMeshInstanced(self, Renderer, mesh, instances, count)
     end
 
     --- Texture-fetch instancing: `indices` is a cdata `uint32_t[?]` array, one
@@ -112,12 +95,6 @@ function onDef_RenderPass_t(_t, mt)
 
     index.clearScissor = function(self)
         libphx.RenderPass_ClearScissor(self, Renderer)
-    end
-
-    ---@param self RenderPass
-    ---@param transform Matrix
-    index.setUiTransform = function(self, transform)
-        libphx.RenderPass_SetUiTransform(self, Renderer, transform)
     end
 
     --- `pass:alloc(T)`: a zeroed `T*` (T from `shader:blockType(name)`) that
