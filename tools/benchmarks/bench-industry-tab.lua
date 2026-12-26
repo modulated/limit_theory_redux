@@ -243,7 +243,7 @@ for _, def in pairs(Items.byName) do
     if def.group == "Ore" then
         hangar:add(def.id, 120)
         hold:add(def.id, 40)
-    elseif def.group == "Refined Materials" or def.group == "Components" then
+    elseif def.group == "Refined Material" or def.group == "Component" then
         hangar:add(def.id, 50)
     end
 end

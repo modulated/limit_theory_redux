@@ -823,7 +823,7 @@ local Economy = require("Modules.Economy.Components")
 local sampleGood = nil
 for _, def in pairs(Items.byName or {}) do
     if def.group ~= "Waste" and def.group ~= "Currency" and def.group ~= "Ore"
-        and def.group ~= "Raw Materials" and def.startEquilibriumPrice and def.startEquilibriumPrice <= 400 then
+        and def.group ~= "Raw Material" and def.startEquilibriumPrice and def.startEquilibriumPrice <= 400 then
         sampleGood = def
         break
     end

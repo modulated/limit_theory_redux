@@ -1430,7 +1430,7 @@ function StationFrame.itemTwoLine(width, itemOrId, bottom, maxChars, noIcon)
 end
 
 local RESOURCE_GROUPS = {
-    ["Ore"] = true, ["Raw Materials"] = true, ["Refined Materials"] = true,
+    ["Ore"] = true, ["Raw Material"] = true, ["Refined Material"] = true,
     ["Gases"] = true, ["Waste"] = true,
 }
 
@@ -1441,7 +1441,7 @@ local RESOURCE_GROUPS = {
 function StationFrame.iconKind(item)
     if not item then return "cargo" end
     if item.group == "Module" or item.group == "Weapon" then return "module" end
-    if item.group == "Ship Hull" or (item.group == "Constructs" and item.displayName:find("Hull$")) then return "ship" end
+    if item.group == "Ship Hull" or (item.group == "Structure" and item.displayName:find("Hull$")) then return "ship" end
     if RESOURCE_GROUPS[item.group] then return "resource" end
     return "cargo"
 end

@@ -16,7 +16,7 @@
 #                   too (the loader says where).
 #   group           the item's category. Groups appear in the order their
 #                   first item does. Code reaches items by group
-#                   (Items.RawMaterials.Siderite), so a group is not renamed
+#                   (Items.RawMaterial.Siderite), so a group is not renamed
 #                   lightly either.
 #   mass            tonnes per unit: affects ship flight, turn, and warp speed
 #   volume          cubic metres (m^3) per unit: what it takes in holds and storage
@@ -79,7 +79,7 @@ price = 470
 description = "A small, dim mind cast in amber or silicon, good for aiming one gun or minding one door. Leave two alone together and they hum."
 
 # --------------------------------------------------------------------------
-# Raw Materials
+# Raw Material
 # --------------------------------------------------------------------------
 
 [[item]]
@@ -153,13 +153,13 @@ price = 260
 description = "A silver-blue ore from the richest belts, refined into iridium. Claims change hands over it, usually at gunpoint, sometimes on paper."
 
 # --------------------------------------------------------------------------
-# Refined Materials
+# Refined Material
 # --------------------------------------------------------------------------
 
 [[item]]
 id = 11
 name = "Iron"
-group = "Refined Materials"
+group = "Refined Material"
 mass = 5
 volume = 2
 price = 50
@@ -168,7 +168,7 @@ description = "Plain iron. Stations rise on it, ships rust with it, and nobody h
 [[item]]
 id = 12
 name = "Copper"
-group = "Refined Materials"
+group = "Refined Material"
 mass = 5
 volume = 2.0
 price = 75
@@ -177,7 +177,7 @@ description = "Wire, busbar and winding. Thieves strip it from anything that hol
 [[item]]
 id = 13
 name = "Aluminum"
-group = "Refined Materials"
+group = "Refined Material"
 mass = 3
 volume = 1.2
 price = 55
@@ -186,7 +186,7 @@ description = "Light metal for light ships. A small hull is mostly this and opti
 [[item]]
 id = 14
 name = "Silver"
-group = "Refined Materials"
+group = "Refined Material"
 mass = 5
 volume = 2
 price = 150
@@ -195,7 +195,7 @@ description = "Soft, bright metal for mirrors and coils. It is worth more in a s
 [[item]]
 id = 15
 name = "Gold"
-group = "Refined Materials"
+group = "Refined Material"
 mass = 6
 volume = 2.4
 price = 200
@@ -204,7 +204,7 @@ description = "It never corrodes, so it goes on every contact that must not fail
 [[item]]
 id = 16
 name = "Platinum"
-group = "Refined Materials"
+group = "Refined Material"
 mass = 8
 volume = 3.2
 price = 250
@@ -213,7 +213,7 @@ description = "Dense metal that shrugs off plasma. Reactors are lined with it, a
 [[item]]
 id = 17
 name = "Steel"
-group = "Refined Materials"
+group = "Refined Material"
 mass = 7
 volume = 2.8
 price = 160
@@ -222,7 +222,7 @@ description = "Rolled plate, stocked in every yard. The Assay teaches that God i
 [[item]]
 id = 18
 name = "Micronite"
-group = "Refined Materials"
+group = "Refined Material"
 mass = 5
 volume = 2
 price = 165
@@ -231,7 +231,7 @@ description = "Ceramic and metal, ground fine and fired together. Every small ma
 [[item]]
 id = 19
 name = "Glassiron"
-group = "Refined Materials"
+group = "Refined Material"
 mass = 11
 volume = 4.4
 price = 280
@@ -240,7 +240,7 @@ description = "Clear as glass and harder than steel. It is why a bridge can have
 [[item]]
 id = 20
 name = "Polymer Composite"
-group = "Refined Materials"
+group = "Refined Material"
 mass = 3
 volume = 1.2
 price = 70
@@ -249,7 +249,7 @@ description = "Resin and carbon thread, pressed in sheets. Most of a ship that i
 [[item]]
 id = 21
 name = "Thorium"
-group = "Refined Materials"
+group = "Refined Material"
 mass = 9
 volume = 3.6
 price = 300
@@ -260,7 +260,7 @@ description = "Dense, dull metal that burns for decades in a reactor. It asks fo
 [[item]]
 id = 53
 name = "Silicon"
-group = "Refined Materials"
+group = "Refined Material"
 mass = 2
 volume = 0.8
 price = 55
@@ -269,7 +269,7 @@ description = "Grown in long gray rods and sliced thin. Every machine that decid
 [[item]]
 id = 54
 name = "Carbon"
-group = "Refined Materials"
+group = "Refined Material"
 mass = 2
 volume = 0.8
 price = 60
@@ -278,7 +278,7 @@ description = "Black and plain. It turns iron into steel, resin into armor, and 
 [[item]]
 id = 55
 name = "Beryllium"
-group = "Refined Materials"
+group = "Refined Material"
 mass = 2
 volume = 0.8
 price = 65
@@ -287,7 +287,7 @@ description = "Stiff, featherlight, and poison as dust. Workshops that cut it ar
 [[item]]
 id = 56
 name = "Lithium"
-group = "Refined Materials"
+group = "Refined Material"
 mass = 1
 volume = 0.4
 price = 70
@@ -296,7 +296,7 @@ description = "The lightest metal, stored under oil. Cells are packed with it. K
 [[item]]
 id = 57
 name = "Boron"
-group = "Refined Materials"
+group = "Refined Material"
 mass = 2
 volume = 0.8
 price = 50
@@ -307,7 +307,7 @@ description = "A hard, dark powder that swallows stray neutrons. Lenses are dope
 [[item]]
 id = 58
 name = "Hydrocarbons"
-group = "Refined Materials"
+group = "Refined Material"
 mass = 6
 volume = 2.4
 price = 55
@@ -316,7 +316,7 @@ description = "Oil, by its polite name. Plastics, grease and half the food print
 [[item]]
 id = 72
 name = "Iridium"
-group = "Refined Materials"
+group = "Refined Material"
 mass = 6
 volume = 2.4
 price = 1350
@@ -587,7 +587,7 @@ volume = 27.5
 price = 4550
 
 # --------------------------------------------------------------------------
-# Constructs
+# Structure
 # --------------------------------------------------------------------------
 
 
@@ -658,7 +658,7 @@ description = "A whole shipyard, folded up. Open it in empty space and a starbas
 [[item]]
 id = 69
 name = "Refinery Outpost Kit"
-group = "Constructs"
+group = "Structure"
 mass = 2000
 volume = 2600
 price = 823369
@@ -667,7 +667,7 @@ description = "An ore refinery in crates, ready to unfold at a site you own. The
 [[item]]
 id = 70
 name = "Manufacturing Outpost Kit"
-group = "Constructs"
+group = "Structure"
 mass = 2000
 volume = 2600
 price = 1234810
@@ -678,7 +678,7 @@ description = "A factory in crates, printers and docking arms included. It will 
 [[item]]
 id = 74
 name = "Warhound Drone"
-group = "Constructs"
+group = "Structure"
 mass = 900
 volume = 1170
 price = 98143
@@ -945,7 +945,7 @@ price = 3600
 [[item]]
 id = 100
 name = "Caged Lightning"
-group = "Raw Materials"
+group = "Raw Material"
 mass = 2
 volume = 1.1
 price = 185
@@ -954,7 +954,7 @@ description = "Star plasma in a magnetic flask, skimmed from pulsar jets. It cha
 [[item]]
 id = 101
 name = "Deadlight"
-group = "Raw Materials"
+group = "Raw Material"
 mass = 3
 volume = 1.7
 price = 650
@@ -1017,7 +1017,7 @@ description = "Matter that fell in on itself and stopped. It forges into Glassir
 [[item]]
 id = 108
 name = "Xenon Gas"
-group = "Raw Materials"
+group = "Raw Material"
 mass = 2
 volume = 1.1
 price = 230
@@ -1026,7 +1026,7 @@ description = "A heavy, sluggish gas from deep nebulae. It feeds thrusters and s
 [[item]]
 id = 109
 name = "Veilsoot"
-group = "Raw Materials"
+group = "Raw Material"
 mass = 3
 volume = 1.7
 price = 440
@@ -1035,7 +1035,7 @@ description = "Soot from burned-out stars, a cage of carbon round nothing at all
 [[item]]
 id = 110
 name = "Burdenwater"
-group = "Raw Materials"
+group = "Raw Material"
 mass = 3
 volume = 1.7
 price = 980
@@ -1301,7 +1301,7 @@ price = 6800
 [[item]]
 id = 141
 name = "Capacitor Cell"
-group = "Components"
+group = "Component"
 mass = 2
 volume = 2
 price = 207
@@ -1310,7 +1310,7 @@ description = "A bank that fills slowly and empties all at once. Guns and shield
 [[item]]
 id = 142
 name = "Cryo-Propellant"
-group = "Components"
+group = "Component"
 mass = 2
 volume = 2
 price = 140
@@ -1319,7 +1319,7 @@ description = "Slush so cold it smokes. Thrusters love it. So do torpedoes, and 
 [[item]]
 id = 143
 name = "Superconductor Coil"
-group = "Components"
+group = "Component"
 mass = 3
 volume = 3
 price = 638
@@ -1328,7 +1328,7 @@ description = "Wire wound so cold that current never stops. Someone once lit a c
 [[item]]
 id = 144
 name = "Optics Matrix"
-group = "Components"
+group = "Component"
 mass = 2
 volume = 2
 price = 663
@@ -1337,7 +1337,7 @@ description = "Lenses and mirrors in a sealed block, trued to the width of a tho
 [[item]]
 id = 145
 name = "Plasma Injector"
-group = "Components"
+group = "Component"
 mass = 3
 volume = 3
 price = 719
@@ -1346,7 +1346,7 @@ description = "It meters star-hot plasma, a spoonful at a time, thousands of tim
 [[item]]
 id = 146
 name = "Guidance Chip"
-group = "Components"
+group = "Component"
 mass = 1
 volume = 1
 price = 625
@@ -1355,7 +1355,7 @@ description = "It knows where a thing is and where it will be. It has no opinion
 [[item]]
 id = 147
 name = "Reinforced Bulkhead"
-group = "Components"
+group = "Component"
 mass = 8
 volume = 8
 price = 1032
@@ -1364,7 +1364,7 @@ description = "A ribbed wall that holds when the next one doesn't. Crews learn t
 [[item]]
 id = 148
 name = "Binding Gimbal"
-group = "Components"
+group = "Component"
 mass = 3
 volume = 3
 price = 4200
@@ -1593,7 +1593,7 @@ price = 185355
 [[item]]
 id = 180
 name = "Carbon-Titanium Alloy"
-group = "Refined Materials"
+group = "Refined Material"
 mass = 8
 volume = 3.2
 price = 720
@@ -1602,7 +1602,7 @@ description = "Titanium threaded with carbon. It holds a capital keel straight, 
 [[item]]
 id = 181
 name = "Shroudweave"
-group = "Refined Materials"
+group = "Refined Material"
 mass = 4
 volume = 1.6
 price = 574
@@ -1611,7 +1611,7 @@ description = "Cloth woven so fine that light loses its way in it. It lines shie
 [[item]]
 id = 182
 name = "Cathedral Lattice"
-group = "Refined Materials"
+group = "Refined Material"
 mass = 9
 volume = 3.6
 price = 3930
@@ -1624,7 +1624,7 @@ description = "A crystal grown in weightless foundries, spire on spire, that car
 [[item]]
 id = 183
 name = "Structural Hull Frame"
-group = "Components"
+group = "Component"
 mass = 17
 volume = 17
 price = 2980
@@ -1633,7 +1633,7 @@ description = "The spine of a ship, welded in one piece. A yard chalks a name in
 [[item]]
 id = 184
 name = "Sublight Thruster Assembly"
-group = "Components"
+group = "Component"
 mass = 12
 volume = 12
 price = 2090
@@ -1642,7 +1642,7 @@ description = "A thruster in a crate: nozzles, lines and mounts. Bolt it on stra
 [[item]]
 id = 185
 name = "Fusion Reactor Core"
-group = "Components"
+group = "Component"
 mass = 15
 volume = 15
 price = 2724
@@ -1651,7 +1651,7 @@ description = "A small star in a strong box. The Assay certifies each one, and k
 [[item]]
 id = 186
 name = "Avionics & Sensor Suite"
-group = "Components"
+group = "Component"
 mass = 8
 volume = 8
 price = 3162
@@ -1660,7 +1660,7 @@ description = "Eyes, ears and a sense of balance for a ship. It sees everything 
 [[item]]
 id = 187
 name = "Armored Keel Section"
-group = "Components"
+group = "Component"
 mass = 23
 volume = 23
 price = 4838
@@ -1669,7 +1669,7 @@ description = "A length of keel, plated and pinned. A ship can lose almost anyth
 [[item]]
 id = 188
 name = "Shield Emitter Matrix"
-group = "Components"
+group = "Component"
 mass = 11
 volume = 11
 price = 3608
@@ -1678,7 +1678,7 @@ description = "The part that throws the shield. It has to be tuned to its hull, 
 [[item]]
 id = 189
 name = "Modular Cargo Bay"
-group = "Components"
+group = "Component"
 mass = 18
 volume = 18
 price = 2490
@@ -1687,7 +1687,7 @@ description = "A hold in a box, with clamps, doors and scales. The scales are fo
 [[item]]
 id = 190
 name = "Capital Drive Core"
-group = "Components"
+group = "Component"
 mass = 35
 volume = 35
 price = 22253
@@ -2141,7 +2141,7 @@ price = 48000
 [[item]]
 id = 247
 name = "Hideout Anchor Kit"
-group = "Constructs"
+group = "Structure"
 mass = 1200
 volume = 1560
 price = 285000
@@ -2346,7 +2346,7 @@ description = "A flask of living gel, spent when you fire a shield booster. It r
 [[item]]
 id = 272
 name = "Raw Remnant"
-group = "Raw Materials"
+group = "Raw Material"
 mass = 3
 volume = 1.7
 price = 1400
@@ -2355,7 +2355,7 @@ description = "What the warp leaves behind when it touches real space. Found in 
 [[item]]
 id = 273
 name = "Refined Remnant"
-group = "Refined Materials"
+group = "Refined Material"
 mass = 4
 volume = 1.6
 price = 3200
@@ -2409,7 +2409,7 @@ description = "Superdense metal ore from metallic belts and iron worlds, alloyed
 [[item]]
 id = 279
 name = "Metallic Hydrogen"
-group = "Raw Materials"
+group = "Raw Material"
 mass = 3
 volume = 1.2
 price = 540
@@ -2454,7 +2454,7 @@ description = "Pale ceramic ore from shattered worlds and old belts, fired into 
 [[item]]
 id = 284
 name = "Abyssal Wax"
-group = "Raw Materials"
+group = "Raw Material"
 mass = 2
 volume = 1.2
 price = 150
@@ -2463,7 +2463,7 @@ description = "Raised from the floors of ocean and hycean worlds. Makes seals, p
 [[item]]
 id = 285
 name = "Censer Resin"
-group = "Raw Materials"
+group = "Raw Material"
 mass = 2
 volume = 1.2
 price = 160
@@ -2535,7 +2535,7 @@ description = "Black glass from shattered worlds, ground into beam optics and st
 [[item]]
 id = 293
 name = "Starmarrow"
-group = "Raw Materials"
+group = "Raw Material"
 mass = 20
 volume = 1.0
 price = 1500
@@ -2553,7 +2553,7 @@ description = "Corrosive gas from toxic clouds and from lava and toxic worlds. M
 [[item]]
 id = 295
 name = "Blackwater"
-group = "Raw Materials"
+group = "Raw Material"
 mass = 3
 volume = 2.0
 price = 140
@@ -2562,7 +2562,7 @@ description = "Coolant drawn from the deep trenches of ocean worlds, below where
 [[item]]
 id = 296
 name = "Glowing Aether"
-group = "Raw Materials"
+group = "Raw Material"
 mass = 1
 volume = 1.1
 price = 380
@@ -2571,7 +2571,7 @@ description = "Luminous gas from pulsar jets, sealed in signal lamps and lasers.
 [[item]]
 id = 297
 name = "Wraithmist"
-group = "Raw Materials"
+group = "Raw Material"
 mass = 1
 volume = 1.1
 price = 540
@@ -2580,7 +2580,7 @@ description = "Sensor-blind vapor from deep nebulae, spun into cloaks and decoys
 [[item]]
 id = 298
 name = "Palefire"
-group = "Raw Materials"
+group = "Raw Material"
 mass = 2
 volume = 1.1
 price = 650
@@ -2589,7 +2589,7 @@ description = "Plasma skimmed from hot Jupiters for burners and plasma weapons. 
 [[item]]
 id = 299
 name = "Gravemoss"
-group = "Raw Materials"
+group = "Raw Material"
 mass = 1
 volume = 1.2
 price = 45
@@ -2598,7 +2598,7 @@ description = "Gray moss scraped from old wrecks. Cleans air and heals burns. It
 [[item]]
 id = 300
 name = "Weepvine"
-group = "Raw Materials"
+group = "Raw Material"
 mass = 1
 volume = 1.1
 price = 260
@@ -2607,7 +2607,7 @@ description = "Vine from living worlds, boiled down for painkillers. The sap bri
 [[item]]
 id = 301
 name = "Hollow Amber"
-group = "Raw Materials"
+group = "Raw Material"
 mass = 2
 volume = 1.1
 price = 880
@@ -2616,7 +2616,7 @@ description = "Fossil resin from shattered worlds that once held life, cut into 
 [[item]]
 id = 302
 name = "Gravewrought Steel"
-group = "Refined Materials"
+group = "Refined Material"
 mass = 8
 volume = 3.0
 price = 300
@@ -2625,7 +2625,7 @@ description = "Duskiron and Gallowstone quenched in the dark, by smiths who won'
 [[item]]
 id = 303
 name = "Sintered Weave"
-group = "Refined Materials"
+group = "Refined Material"
 mass = 3
 volume = 1.4
 price = 1200
@@ -3021,7 +3021,7 @@ description = "Signed in triplicate. The third copy is for the wreck."
 [[item]]
 id = 347
 name = "Voidpearl"
-group = "Raw Materials"
+group = "Raw Material"
 mass = 3
 volume = 1.0
 price = 2600
@@ -3030,7 +3030,7 @@ description = "Found where a rift has closed. A scar left in the dark, hard enou
 [[item]]
 id = 348
 name = "Stilled Hour"
-group = "Raw Materials"
+group = "Raw Material"
 mass = 1
 volume = 1.0
 price = 3400
@@ -3039,7 +3039,7 @@ description = "Left by a rift closed with the harrow. A sliver of a moment that 
 [[item]]
 id = 349
 name = "Runed Lattice"
-group = "Components"
+group = "Component"
 mass = 3
 volume = 2.0
 price = 3000
@@ -3102,7 +3102,7 @@ description = "Slow white flame, fed day and night to keep a gate open. Never lo
 [[item]]
 id = 356
 name = "Hallowed Remnant"
-group = "Refined Materials"
+group = "Refined Material"
 mass = 4
 volume = 1.6
 price = 5000
@@ -3219,7 +3219,7 @@ price = 337925
 [[item]]
 id = 370
 name = "Mote Ash"
-group = "Raw Materials"
+group = "Raw Material"
 mass = 1
 volume = 0.8
 price = 520
@@ -3228,7 +3228,7 @@ description = "What is left of Motes shot out of the dark. It holds a charge. Sw
 [[item]]
 id = 371
 name = "Husk Chitin"
-group = "Raw Materials"
+group = "Raw Material"
 mass = 6
 volume = 3.2
 price = 2100
@@ -3255,7 +3255,7 @@ description = "Banned by a treaty every realm signed and every realm stocks."
 [[item]]
 id = 374
 name = "Caller's Tongue"
-group = "Raw Materials"
+group = "Raw Material"
 mass = 1
 volume = 0.6
 price = 3800
@@ -3296,7 +3296,7 @@ price = 612868
 [[item]]
 id = 379
 name = "Heliophos"
-group = "Refined Materials"
+group = "Refined Material"
 mass = 8
 volume = 2
 price = 2400
@@ -3323,7 +3323,7 @@ description = "A barbed head, a long line, and a winch that was built for someth
 [[item]]
 id = 382
 name = "Attendant's Shard"
-group = "Components"
+group = "Component"
 mass = 4
 volume = 1.0
 price = 250000
@@ -3433,7 +3433,7 @@ description = "Salvage crews call them the quiet shift. They work in rows."
 [[item]]
 id = 394
 name = "Cipher Board"
-group = "Components"
+group = "Component"
 mass = 0.1
 volume = 0.1
 price = 130

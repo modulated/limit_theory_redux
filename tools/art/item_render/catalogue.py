@@ -490,8 +490,8 @@ def assign(item, mod):
     if mod is not None:
         return equipment(name, mod)
     group = item['group']
-    if group in ('Raw Materials',):
+    if group in ('Raw Material',):
         return 'ore', {}
-    if group in ('Refined Materials',):
+    if group in ('Refined Material',):
         return 'ingots', {}
     return 'crate', {}

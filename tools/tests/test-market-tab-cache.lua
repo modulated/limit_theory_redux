@@ -327,7 +327,7 @@ MarketSystem:setPlayerAccess({
     cargo = function() return PlayerCargo:get() end,
 })
 
--- Pick real items across distinct kinds (Ore, Refined Materials, Goods/Equipment)
+-- Pick real items across distinct kinds (Ore, Refined Material, Goods/Equipment)
 ---@type ItemDefinition[]
 local allItems = {}
 for _, def in pairs(Items.byName) do
@@ -342,11 +342,11 @@ table.sort(allItems, function(a, b) return a.id < b.id end)
 local oreItem, refinedItem, otherItem = nil, nil, nil
 for _, def in ipairs(allItems) do
     if not oreItem and def.group == "Ore" then oreItem = def end
-    if not refinedItem and def.group == "Refined Materials" then refinedItem = def end
-    if not otherItem and def.group ~= "Ore" and def.group ~= "Refined Materials" then otherItem = def end
+    if not refinedItem and def.group == "Refined Material" then refinedItem = def end
+    if not otherItem and def.group ~= "Ore" and def.group ~= "Refined Material" then otherItem = def end
 end
 local ITEM_ORE = assert(oreItem, "expected an Ore item in registry")
-local ITEM_REFINED = assert(refinedItem, "expected a Refined Materials item in registry")
+local ITEM_REFINED = assert(refinedItem, "expected a Refined Material item in registry")
 local ITEM_OTHER = assert(otherItem, "expected a non-ore/refined item in registry")
 
 -- Find a production recipe whose first input is a real item

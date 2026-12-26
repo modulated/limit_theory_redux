@@ -1,7 +1,7 @@
 local Copy = require("Shared.Copy")
 
 --- The hulls the player can fly (`Shared/Definitions/HullDefs.lua`): by id,
---- by name, and by the `Constructs` item that is the hull, which is how a
+--- by name, and by the `Structure` item that is the hull, which is how a
 --- shipyard turns a hull in the hangar into something to fly.
 ---
 --- Ids are permanent: a saved game records which hull is being flown.

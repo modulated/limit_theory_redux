@@ -1131,10 +1131,10 @@ Config.game = {
         worldBoosts    = { raids = 2.5, boom = 2.0, famine = 2.5 },
         worldBoostStep = { raids = 0.5, boom = 0.35, famine = 0.5 },
         kinds = {
-            { id = "fire", weight = 3, groups = { "Refined Materials" }, count = { 1, 2 },
+            { id = "fire", weight = 3, groups = { "Refined Material" }, count = { 1, 2 },
               factor = { 1.6, 2.4 }, duration = { 900, 1800 },
               title = "Refinery fire in %s", text = "Output halted: %s prices climbing" },
-            { id = "boom", weight = 3, groups = { "Ore", "Raw Materials" }, count = { 1, 2 },
+            { id = "boom", weight = 3, groups = { "Ore", "Raw Material" }, count = { 1, 2 },
               factor = { 0.45, 0.7 }, duration = { 900, 2100 },
               title = "Mining boom in %s", text = "Rich strikes flood the market: %s prices falling" },
             { id = "famine", weight = 2, groups = { "Consumable" }, count = { 1, 2 },
@@ -1654,10 +1654,10 @@ Config.game = {
         targetValueByGroup = {
             ["Ore"]               = 12000,
             ["Gases"]             = 12000,
-            ["Raw Materials"]     = 18000,
+            ["Raw Material"]      = 18000,
             ["Consumable"]        = 12000,
-            ["Refined Materials"] = 12000,
-            ["Components"]        = 12000,
+            ["Refined Material"]  = 12000,
+            ["Component"]         = 12000,
         },
         minTargetUnits  = 4,     -- ...but at least this many units of it
         priceSoftness   = 25,    -- units added to both sides of the scarcity ratio
@@ -1668,10 +1668,10 @@ Config.game = {
         buyCeilingByGroup = {
             ["Ore"]               = 60.0,
             ["Gases"]             = 70.0,
-            ["Raw Materials"]     = 70.0,
+            ["Raw Material"]      = 70.0,
             ["Consumable"]        = 50.0,
-            ["Refined Materials"] = 12.0,
-            ["Components"]        = 8.0,
+            ["Refined Material"]  = 12.0,
+            ["Component"]         = 8.0,
             ["Data"]              = 8.0,
         },
         defaultPrice    = 100,   -- for an item with no equilibrium price
@@ -2378,7 +2378,7 @@ Config.game = {
         survival = { 0.2, 0.3 },
         roles = {
             blockadeRunner = { value = { 9000, 18000 }, kinds = { 2, 3 },
-                               groups = { "Module", "Weapon", "Refined Materials", "Consumable" } },
+                               groups = { "Module", "Weapon", "Refined Material", "Consumable" } },
             pirateMerchant = { value = { 4800, 5600 }, pirateParts = true },
         },
     },

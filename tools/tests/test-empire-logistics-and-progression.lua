@@ -248,7 +248,7 @@ suite("Logistics: foremen, demand, orders, quartermaster, approvals, save", func
     -- Pick a second item for expensive approval test (any ore/raw item not made here)
     local dearItemId = cheapItemId
     for _, def in pairs(Items.byName) do
-        if def.id ~= cheapItemId and (def.group == "Ore" or def.group == "Raw Materials") then
+        if def.id ~= cheapItemId and (def.group == "Ore" or def.group == "Raw Material") then
             dearItemId = def.id
             break
         end
@@ -534,7 +534,7 @@ suite("Academy: chapter gating, events, trade tracking, claims, graduation, save
     -- Test noteBought + sold (ore + inter-system trade)
     local oreItemId = nil
     for _, def in pairs(Items.byName) do
-        if def.group == "Ore" or def.group == "Raw Materials" then
+        if def.group == "Ore" or def.group == "Raw Material" then
             oreItemId = def.id
             break
         end

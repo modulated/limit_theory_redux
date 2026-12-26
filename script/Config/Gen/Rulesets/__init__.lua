@@ -1,4 +1,4 @@
--- Rulesets reference Items registry entries (e.g. Items.RawMaterials.Desoxene),
+-- Rulesets reference Items registry entries (e.g. Items.RawMaterial.Desoxene),
 -- so ItemDefs must be loaded first to populate the registry.
 require("Shared.Definitions.ItemDefs")
 

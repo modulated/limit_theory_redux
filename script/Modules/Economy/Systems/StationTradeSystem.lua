@@ -59,7 +59,7 @@ end
 ---     and industrialists always have a liquid market.
 ---   * Primary Trade Hubs (`station.isTradeHub`) stock and post buy/sell orders
 ---     for all refined materials, consumables, data, T1 equipment, and starter/
----     mid-tier constructs (hulls & drones).
+---     mid-tier structures (hulls & drones).
 --- Built once per station.
 ---@param station StationEntity
 ---@return table<integer, boolean>
@@ -110,7 +110,7 @@ local function tradedItems(station)
             local g = def.group
             local name = def.displayName or ""
             local isAnointed = name:find(", Anointed", 1, true) ~= nil
-            if g == "Refined Materials" or g == "Gases" or g == "Raw Materials" or g == "Components" or def.id == 50
+            if g == "Refined Material" or g == "Gases" or g == "Raw Material" or g == "Component" or def.id == 50
                 or ammo[def.name] then
                 traded[def.id] = true
             elseif isHub then
@@ -118,7 +118,7 @@ local function tradedItems(station)
                     traded[def.id] = true
                 elseif (g == "Module" or g == "Weapon") and not isAnointed then
                     traded[def.id] = true
-                elseif g == "Ship Hull" or g == "Constructs" then
+                elseif g == "Ship Hull" or g == "Structure" then
                     local hull = Hulls:forItem(def.id)
                     if hull then
                         -- Trade hubs stock Class S hulls and entry Class M hulls (<= 150k cr);
@@ -254,15 +254,15 @@ local FINISHED_GROUPS = {
     ["Module"] = true,
     ["Weapon"] = true,
     ["Ship Hull"] = true,
-    ["Constructs"] = true,
+    ["Structure"] = true,
     ["Consumable"] = true,
-    ["Refined Materials"] = true,
+    ["Refined Material"] = true,
     ["Data"] = true,
 }
 
 local RAW_GROUPS = {
     ["Ore"] = true,
-    ["Raw Materials"] = true,
+    ["Raw Material"] = true,
     ["Gases"] = true,
 }
 
@@ -270,7 +270,7 @@ local HIDEOUT_BUY_GROUPS = {
     ["Module"] = true,
     ["Weapon"] = true,
     ["Ship Hull"] = true,
-    ["Constructs"] = true,
+    ["Structure"] = true,
     ["Consumable"] = true,
 }
 
@@ -346,10 +346,10 @@ local REGIONAL_BY_ITEM = {
 
 ---@type table<string, table<string, number>>
 local REGIONAL_BY_GROUP = {
-    FrostReach    = { ["Gases"] = 0.86, ["Ore"] = 1.16, ["Raw Materials"] = 1.16, ["Refined Materials"] = 1.12 },
+    FrostReach    = { ["Gases"] = 0.86, ["Ore"] = 1.16, ["Raw Material"] = 1.16, ["Refined Material"] = 1.12 },
     DyingStar     = { ["Data"] = 0.90, ["Gases"] = 1.18, ["Consumable"] = 1.12 },
-    ShatteredBelt = { ["Ore"] = 0.85, ["Raw Materials"] = 0.85, ["Refined Materials"] = 0.90, ["Consumable"] = 1.16 },
-    GiantsHarbour = { ["Gases"] = 0.84, ["Ore"] = 1.18, ["Raw Materials"] = 1.18, ["Module"] = 1.10, ["Weapon"] = 1.10 },
+    ShatteredBelt = { ["Ore"] = 0.85, ["Raw Material"] = 0.85, ["Refined Material"] = 0.90, ["Consumable"] = 1.16 },
+    GiantsHarbour = { ["Gases"] = 0.84, ["Ore"] = 1.18, ["Raw Material"] = 1.18, ["Module"] = 1.10, ["Weapon"] = 1.10 },
     Frontier      = { ["Module"] = 1.08, ["Weapon"] = 1.08, ["Consumable"] = 1.10 },
 }
 
