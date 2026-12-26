@@ -1,4 +1,5 @@
--- Over the flight view once the ship is lost (Meridian.playerDead):
+-- Over the flight view once the ship is lost (Meridian.playerDead) and has
+-- been seen to go (`dead.watch`):
 -- the screen fades down, though not out, so the camera can still be swung
 -- round the wreck (right mouse) to see what happened; then, in the
 -- loading screen's layout,
@@ -196,7 +197,7 @@ function DeathPanel.render()
     local game = Meridian
     local dead = game and game.playerDead
     if not dead or game:isPaused() or game:isMapOpen() then return end
-    local t = dead.time or 0
+    local t = math.max(0, (dead.time or 0) - dead.watch)
     local fade = math.min(1, t / FADE_TIME)
 
     Gui:beginStackContainer()

@@ -28,6 +28,8 @@ In order: each step builds on the one before.
          Noon. Story is told by places, never by dialogue or a quest log: no markers, no reward
          screen, nothing to sell, and the Meridian Log never says how many are left.
    - [ ] *Later:* boarding ships; passengers.
+   - [ ] *Later:* **a jump gate burning with gatefire** when it is destroyed: slow, white, nearly silent,
+         and the frame keeps burning. The gate model is to be updated first; design the fire on that.
 
 ## 2. Performance
 

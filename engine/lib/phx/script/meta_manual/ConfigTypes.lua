@@ -2501,12 +2501,50 @@ function _ConfigCredits:formatted() end
 ---@field general ConfigUIGeneral
 
 ---@class (exact) ConfigWeaponsDeathExplosionPreset
----@field duration number
 ---@field lightIntensity number
 ---@field lightRadius number
----@field secondary integer
 ---@field size number
+
+--- The ways to go (Config.weapons.deathBlast, DeathBlasts).
+---@alias BlastKind "pop"|"breach"|"annihilation"|"warp"|"hub"|"critical"
+
+---@class (exact) ConfigDeathBlastHits
+---@field count integer
+---@field from number
+---@field to number
+---@field size number
+---@field burns boolean
+
+---@class (exact) ConfigDeathBlastFlames
+---@field tail number
+---@field tint number[]
+
+---@class (exact) ConfigDeathBlastBoom
+---@field [1] number
+---@field [2] string
+
+---@class (exact) ConfigDeathBlast
+---@field scale number
+---@field main number
+---@field lasts number
+---@field opens number
+---@field throws number
+---@field style WreckStyle
+---@field hits? ConfigDeathBlastHits
+---@field throw number
+---@field ease number
+---@field spin number
+---@field flames ConfigDeathBlastFlames
+---@field booms ConfigDeathBlastBoom[]
+---@field length number
+
+---@class (exact) ConfigDeathBlastOf
+---@field role table<string, BlastKind>
+---@field hull table<string, BlastKind>
+---@field station table<string, BlastKind>
 
 ---@class (exact) ConfigWeapons
 ---@field deathExplosion table<string, ConfigWeaponsDeathExplosionPreset>
+---@field deathBlast table<BlastKind, ConfigDeathBlast>
+---@field deathBlastOf ConfigDeathBlastOf
 ---@field targetPriorityByRole table<string, table<string, number>>
