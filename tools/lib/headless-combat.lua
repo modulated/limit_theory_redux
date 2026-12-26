@@ -21,6 +21,7 @@ local HeadlessCombat = {}
 ---@field normalize fun(self: HeadlessVec3): HeadlessVec3
 ---@field dot fun(self: HeadlessVec3, o: HeadlessVec3): number
 ---@field cross fun(self: HeadlessVec3, o: HeadlessVec3): HeadlessVec3
+---@field scale fun(self: HeadlessVec3, by: number): HeadlessVec3
 
 ---@class (exact) HeadlessQuat
 ---@field __index? HeadlessQuat
@@ -183,6 +184,12 @@ VecMT.__index = VecMT
 ---@return HeadlessVec3
 local function newVec(x, y, z)
     return setmetatable({ x = x or 0, y = y or 0, z = z or 0 }, VecMT)
+end
+
+---@param by number
+---@return HeadlessVec3
+function VecMT:scale(by)
+    return newVec(self.x * by, self.y * by, self.z * by)
 end
 
 ---@return number

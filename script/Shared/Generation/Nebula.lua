@@ -55,7 +55,8 @@ local FACES = {
 ---@class (exact) NebulaKind
 ---@field params ShaderParams
 ---@field inputs [TexView, integer][]
----@field statsTex Tex2D
+---@field textures (Tex1D|Tex2D)[] what `inputs` are views of. A view does not keep its texture: one let go
+--- while a loading screen waits between slices is blank in the rest of the sky
 
 ---@param kind NebulaKind
 ---@param label string
@@ -104,7 +105,7 @@ local function draw(rng)
     ---@type NebulaKind
     local kind = {
         params = p,
-        statsTex = statsTex,
+        textures = { lutR, lutG, lutB, statsTex },
         inputs = {
             { lutR:view(), Samplers.LinearClamp },
             { lutG:view(), Samplers.LinearClamp },
