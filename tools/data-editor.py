@@ -381,6 +381,15 @@ def serialize_toml_doc(doc: dict[str, Any], existing_text: str = "") -> str:
     while header_lines and header_lines[-1].strip() == "":
         header_lines.pop()
 
+    # A small table that has its own [header] keeps it: put on one line, the
+    # comments of its keys would have nowhere to go
+    headed = {
+        code for ln in existing_text.splitlines() if (code := _split_comment(ln)[0].strip()).startswith("[")
+    }
+
+    def header(path: list[str]) -> str:
+        return "[" + ".".join(_toml_key(p) for p in path) + "]"
+
     out: list[str] = []
     if header_lines:
         out.extend(header_lines)
@@ -395,7 +404,12 @@ def serialize_toml_doc(doc: dict[str, Any], existing_text: str = "") -> str:
                 continue
             if isinstance(v, dict):
                 # Keep small flat dicts (like npcs/security/time/interval) inline inside a section
-                if path and _is_compact_inline_table(v) and k not in ("levels", "roles", "archetypes", "composition"):
+                if (
+                    path
+                    and _is_compact_inline_table(v)
+                    and k not in ("levels", "roles", "archetypes", "composition")
+                    and header([*path, k]) not in headed
+                ):
                     scalars.append((k, v))
                 else:
                     subtables.append((k, v))
@@ -409,7 +423,7 @@ def serialize_toml_doc(doc: dict[str, Any], existing_text: str = "") -> str:
                 scalars.append((k, v))
 
         if path and (scalars or (not subtables and not aot_lists)):
-            out.append("[" + ".".join(_toml_key(p) for p in path) + "]")
+            out.append(header(path))
         for k, v in scalars:
             if _is_array_of_tables(v):
                 out.append(f"{_toml_key(k)} = [")
