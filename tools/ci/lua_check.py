@@ -713,50 +713,20 @@ def scan_pcall_captures() -> dict[str, list[pcall_captures.UnannotatedPcallCaptu
 def check_pcall_captures(
     target_set: set[str] | None,
     found: dict[str, list[pcall_captures.UnannotatedPcallCapture]] | None = None,
-    baseline: dict[str, int] | None = None,
 ) -> list[Diagnostic]:
-    """The ratchet (pcall_captures.py): a file over its allowance fails with
-    its findings; a file under it fails until the allowance is lowered."""
+    """Strict zero-tolerance check (pcall_captures.py): every unannotated `pcall`/`xpcall` capture fails."""
     hits_by_file = scan_pcall_captures() if found is None else found
-    counts = pcall_captures.count_by_file(hits_by_file)
-    base = pcall_captures.load_baseline() if baseline is None else baseline
-    result = pcall_captures.ratchet(counts, base, target_set)
     diags: list[Diagnostic] = []
-    for rel, (n, allowed) in result.over.items():
-        for hit in hits_by_file.get(rel, []):
+    for rel in sorted(hits_by_file):
+        if target_set is not None and rel not in target_set:
+            continue
+        for hit in hits_by_file[rel]:
             var_list = ", ".join(f"`{v}`" for v in hit.vars)
             diags.append(Diagnostic(
                 "pcall-captures", rel, hit.line, hit.col, "error", "pcall-capture",
-                f"`{hit.call}` capture {var_list} omits `---@type` (implicit `any`); "
-                f"this file may have {allowed} such, it has {n}"))
-    for rel, (n, allowed) in result.stale.items():
-        diags.append(Diagnostic(
-            "pcall-captures", rel, 1, 1, "error", "pcall-capture-baseline",
-            f"{n} unannotated `pcall`/`xpcall` capture(s), down from {allowed}: lower the allowance with "
-            "`python3 tools/ci/lua_check.py --update-pcall-captures-baseline`"))
+                f"`{hit.call}` capture {var_list} omits `---@type` (implicit `any`): "
+                "add `---@type boolean, <Type>` above the capture"))
     return diags
-
-
-def update_pcall_captures_baseline(
-    found: dict[str, list[pcall_captures.UnannotatedPcallCapture]],
-    baseline_path: Path = pcall_captures.BASELINE_PATH,
-) -> int:
-    """Rewrite pcall_captures.json from current findings, never raising an existing file's count."""
-    counts = pcall_captures.count_by_file(found)
-    if baseline_path.exists():
-        old = pcall_captures.load_baseline(baseline_path)
-        raised = {f: (n, old.get(f, 0)) for f, n in counts.items() if n > old.get(f, 0)}
-        if raised:
-            for f, (n, allowed) in sorted(raised.items()):
-                print(f"{f}: {n} unannotated `pcall`/`xpcall` capture(s), allowed {allowed}", file=sys.stderr)
-            print(
-                "The allowance only goes down: add `---@type boolean, <Type>` above `pcall`/`xpcall` captures.",
-                file=sys.stderr,
-            )
-            return 1
-    pcall_captures.write_baseline(counts, baseline_path)
-    print(f"Wrote {baseline_path.name}: {sum(counts.values())} in {len(counts)} file(s).")
-    return 0
 
 
 # --------------------------------------------------------------------------- no-unknown
@@ -1741,11 +1711,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         action="store_true",
         help="Rewrite tools/ci/missing_returns.json from today's findings, never raising a file's count, and exit",
     )
-    parser.add_argument(
-        "--update-pcall-captures-baseline",
-        action="store_true",
-        help="Rewrite tools/ci/pcall_captures.json from today's findings, never raising a file's count, and exit",
-    )
     parser.add_argument("--skip-luacheck", action="store_true")
     parser.add_argument("--skip-luals", action="store_true")
     parser.add_argument(
@@ -1760,8 +1725,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     if args.update_missing_returns_baseline:
         return update_missing_returns_baseline(scan_missing_returns())
-    if args.update_pcall_captures_baseline:
-        return update_pcall_captures_baseline(scan_pcall_captures())
     luals_dir = args.luals_dir or default_luals_dir()
     if args.install_only:
         print(install_luals(luals_dir))
@@ -1942,7 +1905,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         pcall_capture_diags = check_pcall_captures(target_set)
         for d in pcall_capture_diags:
             print(f"{d.file}:{d.line}:{d.col}: [ERROR] ({d.code}) {d.message}")
-        print(f"found {len(pcall_capture_diags)} issue(s) over the allowance (tools/ci/pcall_captures.json).")
+        print(f"found {len(pcall_capture_diags)} unannotated pcall/xpcall capture(s).")
 
     no_unknown_diags: list[Diagnostic] = []
     if no_unknown_by_file is not None:

@@ -1,7 +1,0 @@
-{
-  "_comment": "Unannotated `pcall`/`xpcall` result captures per file, from before the rule (tools/ci/pcall_captures.py). Counts only go down: add `---@type boolean, <Type>` above the capture, then run python3 tools/ci/lua_check.py --update-pcall-captures-baseline",
-  "files": {
-    "tools/tests/test-hud-lanes.lua": 1,
-    "tools/tests/test-weapon-los-gating.lua": 1
-  }
-}

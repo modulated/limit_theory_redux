@@ -389,6 +389,7 @@ local function runTests()
     ---@param name string
     ---@param fn fun()
     local function check(name, fn)
+        ---@type boolean, string?
         local ok, err = pcall(fn)
         if ok then
             passed = passed + 1
