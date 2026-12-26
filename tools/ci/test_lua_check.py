@@ -1710,22 +1710,19 @@ class PcallCaptures(unittest.TestCase):
     def test_check_pcall_captures_enforces_ratchet_and_scope(self):
         hit = lc.pcall_captures.UnannotatedPcallCapture(10, 5, "pcall", ("res",))
         findings = {
-            "script/Over.lua": [hit, hit],
-            "script/Equal.lua": [hit],
+            "script/A.lua": [hit, hit],
+            "script/B.lua": [hit],
         }
-        baseline = {
-            "script/Over.lua": 1,
-            "script/Equal.lua": 1,
-            "script/Stale.lua": 1,
-        }
-        diags = lc.check_pcall_captures(None, found=findings, baseline=baseline)
-        self.assertEqual([(d.file, d.code) for d in diags], [
-            ("script/Over.lua", "pcall-capture"),
-            ("script/Over.lua", "pcall-capture"),
-            ("script/Stale.lua", "pcall-capture-baseline"),
+        diags = lc.check_pcall_captures(None, found=findings)
+        self.assertEqual([(d.file, d.line, d.code) for d in diags], [
+            ("script/A.lua", 10, "pcall-capture"),
+            ("script/A.lua", 10, "pcall-capture"),
+            ("script/B.lua", 10, "pcall-capture"),
         ])
-        scoped = lc.check_pcall_captures({"script/Equal.lua"}, found=findings, baseline=baseline)
-        self.assertEqual(scoped, [])
+        scoped = lc.check_pcall_captures({"script/B.lua"}, found=findings)
+        self.assertEqual([(d.file, d.line, d.code) for d in scoped], [
+            ("script/B.lua", 10, "pcall-capture"),
+        ])
 
 
 if __name__ == "__main__":
