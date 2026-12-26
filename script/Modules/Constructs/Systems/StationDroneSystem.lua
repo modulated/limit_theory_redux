@@ -106,8 +106,10 @@ function StationDroneSystem:pickStations(eye)
     table.sort(found, function(a, b) return a.dist < b.dist end)
     ---@type { entity: Entity, first: integer, count: integer }[]
     local kept = {}
+    ---@type integer
     local used = 0
     for _, f in ipairs(found) do
+        ---@type integer
         local count = math.min(PER_STATION, MAX_DRONES - used)
         if count <= 0 then break end
         kept[#kept + 1] = { entity = f.entity, first = used + 1, count = count }
