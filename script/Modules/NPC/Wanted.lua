@@ -27,6 +27,7 @@ local Wanted = {
     listeners = {},
 }
 
+---@return ConfigGameWanted
 local function cfg() return Config.game.wanted end
 
 function Wanted:reset()

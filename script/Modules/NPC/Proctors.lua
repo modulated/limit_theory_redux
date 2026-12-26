@@ -37,6 +37,7 @@ local NAMES = { "Aldous Crane", "Sabine Thrall", "Merrick Vole", "Agnes Hallow",
 ---@type RNG|nil
 local rng = nil
 
+---@return ConfigGameProctors
 local function cfg() return Config.game.proctors end
 
 function Proctors.reset()

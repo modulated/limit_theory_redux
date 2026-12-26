@@ -32,6 +32,7 @@ local WARN = { 1.0, 0.45, 0.35 }
 ---@type RNG|nil
 local rng = nil
 
+---@return ConfigGameStrayRaids
 local function cfg() return Config.game.strayRaids end
 
 function StrayRaids.reset()

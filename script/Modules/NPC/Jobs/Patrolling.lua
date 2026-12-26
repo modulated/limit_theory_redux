@@ -17,6 +17,7 @@ end)
 
 local SCAN_INTERVAL = 0.5
 
+---@return string
 function Patrolling:getName() return "Patrolling" end
 
 ---@param _npc NpcRecord

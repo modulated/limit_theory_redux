@@ -14,6 +14,7 @@ local Wait = Subclass("NpcWait", Action,
     self.name = name or "Waiting"
 end)
 
+---@return string
 function Wait:getName() return self.name end
 
 function Wait:onStart(_npc, _ctx)

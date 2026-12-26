@@ -76,6 +76,7 @@ local StationSieges = { states = {}, watched = {}, siege = nil, timer = nil, gam
 
 local WARN, GOOD, PALE = { 1.0, 0.45, 0.35 }, { 0.45, 0.95, 0.6 }, { 0.75, 0.80, 0.85 }
 
+---@return ConfigGameStationSieges
 local function cfg() return Config.game.stationSieges end
 
 --- What a hit with each of the player's siege weapons counts for, by weapon id.

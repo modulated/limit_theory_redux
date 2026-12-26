@@ -80,6 +80,7 @@ function Encounters.update(game, dt)
     for _, kind in ipairs(kinds()) do kind.update(game, dt) end
 end
 
+---@return EncountersSave
 function Encounters.snapshot()
     ---@type EncountersSave
     local out = { done = {}, timers = {} }

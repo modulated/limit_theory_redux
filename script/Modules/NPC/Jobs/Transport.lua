@@ -36,6 +36,7 @@ local BuyListings = Subclass("NpcBuyListings", Action,
     ---@param self NpcBuyListings
     ---@param dock StationDock
     function(self, dock) self.dock = dock end)
+---@return string
 function BuyListings:getName() return "Trading" end
 ---@param npc NpcRecord
 ---@param _ctx NpcSystem
@@ -79,6 +80,7 @@ local LoadCargo = Subclass("NpcLoadCargo", Action,
     self.dock = dock
     self.order = order
 end)
+---@return string
 function LoadCargo:getName() return "Loading cargo" end
 ---@param npc NpcRecord
 ---@param _ctx NpcSystem
@@ -133,6 +135,7 @@ local DeliverCargo = Subclass("NpcDeliverCargo", Action,
     self.dock = dock
     self.order = order
 end)
+---@return string
 function DeliverCargo:getName() return "Unloading cargo" end
 ---@param npc NpcRecord
 ---@param _ctx NpcSystem
@@ -180,6 +183,7 @@ local UnloadParts = Subclass("NpcUnloadParts", Action,
     ---@param self NpcUnloadParts
     ---@param dock StationDock
     function(self, dock) self.dock = dock end)
+---@return string
 function UnloadParts:getName() return "Unloading" end
 ---@param npc NpcRecord
 ---@param ctx NpcSystem
@@ -204,6 +208,7 @@ function UnloadParts:onUpdate(npc, ctx, _dt)
     self:finish(npc)
 end
 
+---@return string
 function Transport:getName() return self.name end
 
 --- What is left of an order book, as a save keeps it.

@@ -27,6 +27,7 @@ local Orbit = Subclass("NpcOrbit", Action,
     self.name = name or "Orbiting"
 end)
 
+---@return string
 function Orbit:getName() return self.name end
 
 ---@param _npc NpcRecord

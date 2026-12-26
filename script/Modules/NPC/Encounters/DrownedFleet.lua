@@ -36,6 +36,7 @@ local DEAD_REALMS = { "the Seventh Orrisane", "Old Dunmarrow", "the Kingdom Unde
 
 local LOOK_EVERY = 2 -- seconds between looks for the weakest ship
 
+---@return { from: integer, every: number[], retry: number, distance: number[], ships: integer, perLevel: number, reach: number, breaks: number, close: number, mend: number, mended: number, stay: number, idle: number }
 local function cfg() return Config.game.encounters.drownedFleet end
 
 ---@param fleet Drowned

@@ -86,6 +86,7 @@ local LINES = {
 --- Hull models by the size of the ship it copies
 local HULL_LIKE = { small = "compact", medium = "medium", large = "large", capital = "large" }
 
+---@return ConfigGameRiftHunters
 local function cfg() return Config.game.riftHunters end
 
 ---@param game Meridian

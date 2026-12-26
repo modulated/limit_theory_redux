@@ -22,6 +22,7 @@ end)
 -- NpcSystem:isFleeing looks for this on the stack
 Flee.isFlee = true
 
+---@return string
 function Flee:getName() return "Fleeing" end
 
 function Flee:onStart(_npc, _ctx)

@@ -17,6 +17,7 @@ local DockAt = Subclass("NpcDockAt", Action,
     self.dock = dock -- a place: { entity, position, radius, faction }
 end)
 
+---@return string
 function DockAt:getName() return "Docking" end
 
 ---@param npc NpcRecord

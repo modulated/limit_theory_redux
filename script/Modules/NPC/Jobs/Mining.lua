@@ -12,6 +12,7 @@ local MarketSystem = require("Modules.Economy.Systems.MarketSystem")
 --- station fill and its prices fall.
 ---@class (exact) NpcSellCargo: NpcAction
 local SellCargo = Subclass("NpcSellCargo", Action)
+---@return string
 function SellCargo:getName() return "Selling" end
 ---@param npc NpcRecord
 ---@param _ctx NpcSystem

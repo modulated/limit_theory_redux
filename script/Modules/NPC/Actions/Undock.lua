@@ -6,6 +6,7 @@ local Action = require("Modules.NPC.Actions.Action")
 ---@class (exact) NpcUndock: NpcAction
 local Undock = Subclass("NpcUndock", Action)
 
+---@return string
 function Undock:getName() return "Undocking" end
 
 ---@param npc NpcRecord

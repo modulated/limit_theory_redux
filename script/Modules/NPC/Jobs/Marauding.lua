@@ -25,6 +25,7 @@ local MAX_SEARCHES = 8
 -- Who a pirate goes for first
 local PREY = { Factions.Trader, Factions.Player, Factions.Security }
 
+---@return string
 function Marauding:getName() return "Marauding" end
 
 ---@param _npc NpcRecord

@@ -194,6 +194,7 @@ local function compareShares(a, b)
     return a.share > b.share or (a.share == b.share and a.id < b.id)
 end
 
+---@return ConfigGamePolities
 local function cfg()
     return Config.game.polities
 end

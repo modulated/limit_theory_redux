@@ -38,6 +38,7 @@ local function chargeBody(charge)
     return rbCmp and rbCmp:getRigidBody() or nil
 end
 
+---@return string
 function Escort:getName() return self.quiet or "Escorting" end
 
 --- Watching for hostiles near the charge (and near itself)

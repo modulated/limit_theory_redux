@@ -36,6 +36,7 @@ local WARNINGS = { 40, 20, 10 }
 
 local PALE = { 0.86, 0.84, 0.95 }
 
+---@return { from: integer, every: number[], retry: number, rift: string, near: number, stands: number, reach: number, closes: integer, falters: number, strikes: number, strike: number }
 local function cfg() return Config.game.encounters.attendant end
 
 --- What it does (Think).

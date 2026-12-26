@@ -26,6 +26,7 @@ local Unmaker = { place = nil }
 
 local COLD = { 0.66, 0.70, 0.86 }
 
+---@return { from: integer, every: number[], retry: number, distance: number[], stay: number, reach: number, builds: number, clears: number, shields: number, power: number, hull: number, bites: number }
 local function cfg() return Config.game.encounters.unmaker end
 
 --- What it does (Think).
