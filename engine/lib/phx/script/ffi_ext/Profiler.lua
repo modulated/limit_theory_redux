@@ -1,6 +1,3 @@
----@type number
-local memory
-
 ---@param t Profiler
 ---@param _mt FfiMetatable<Profiler>
 function onDef_Profiler(t, _mt)
@@ -35,29 +32,5 @@ function onDef_Profiler(t, _mt)
         rawLoop()
         depth = 0
         if LuaTimers then LuaTimers.frame() end
-    end
-
-    t.BeginMemoryProfile = function()
-        GC.Collect()
-        --GC.Stop()
-        memory = GC.GetMemory()
-    end
-
-    ---@return number
-    t.EndMemoryProfile = function()
-        local dMemory = GC.GetMemory() - memory
-        --GC.Start() **disable automatic since we do manually GC in Application.lua (@IllustrisJack)**
-        return dMemory
-    end
-
-    ---@param name string
-    ---@param fn fun()
-    t.TimeGPU = function(name, fn)
-        Renderer:gpuFinish()
-        local begin = TimeStamp.Now()
-        fn()
-        Renderer:gpuFinish()
-        local duration = begin:getElapsedMs()
-        Log.Info('%s : %.2f ms', name, duration)
     end
 end

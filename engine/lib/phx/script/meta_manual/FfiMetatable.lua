@@ -34,8 +34,3 @@
 
 ---@class (exact) File
 ---@field public Read fun(path: string): string|nil
-
----@class (exact) Profiler
----@field public BeginMemoryProfile fun()
----@field public EndMemoryProfile fun(): number
----@field public TimeGPU fun(name: string, fn: fun())

@@ -3,12 +3,6 @@ local libphx = require('libphx').lib
 ---@param _t Mesh
 ---@param mt FfiMetatable<Mesh>
 function onDef_Mesh_t(_t, mt)
-    ---@return Box3f
-    mt.__index.getBound  = function(self)
-        local b = Box3f()
-        libphx.Mesh_GetBound(self, b)
-        return b
-    end
     ---@return Vec3f
     mt.__index.getCenter = function(self)
         local v = Vec3f()
@@ -53,11 +47,5 @@ function onDef_Mesh_t(_t, mt)
     ---@return integer
     mt.__index.resourceId = function(self)
         return libphx.Mesh_ResourceId(self, Renderer)
-    end
-
-    ---@param self Mesh
-    ---@param scale number
-    mt.__index.drawNormals = function(self, scale)
-        libphx.Mesh_DrawNormals(self, Renderer, scale)
     end
 end

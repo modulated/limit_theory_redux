@@ -97,12 +97,6 @@ function onDef_Tex2D_t(_t, mt)
         libphx.Tex2D_Clear(self, Renderer, red, green, blue, alpha)
     end
 
-    ---@return Tex2D
-    mt.__index.deepClone = function(self)
-        local _instance = libphx.Tex2D_DeepClone(self, Renderer)
-        return assert(Core.ManagedObject(_instance, libphx.Tex2D_Free))
-    end
-
     mt.__index.genMipmap = function(self)
         libphx.Tex2D_GenMipmap(self, Renderer)
     end

@@ -15,15 +15,6 @@ function onDef_Font(t, _mt)
             or libphx.Font_Load(Renderer, name, size)
         return assert(Core.ManagedObject(_instance, libphx.Font_Free))
     end
-
-    ---@param name string
-    ---@param size integer
-    ---@param density number
-    ---@return Font
-    t.LoadWithDensity = function(name, size, density)
-        local _instance = libphx.Font_LoadWithDensity(Renderer, name, size, density)
-        return assert(Core.ManagedObject(_instance, libphx.Font_Free))
-    end
 end
 
 ---@param _t Font
@@ -55,16 +46,5 @@ function onDef_Font_t(_t, mt)
     ---@param color Color
     mt.__index.draw = function(self, text, x, y, color)
         libphx.Font_Draw(self, Renderer, text, x, y, color)
-    end
-
-    ---@param self Font
-    ---@param text string
-    ---@param x number
-    ---@param y number
-    ---@param color Color
-    ---@param outline Color
-    ---@param halo Color
-    mt.__index.drawOutlined = function(self, text, x, y, color, outline, halo)
-        libphx.Font_DrawOutlined(self, Renderer, text, x, y, color, outline, halo)
     end
 end

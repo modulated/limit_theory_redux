@@ -38,19 +38,8 @@ function onDef_ShaderError(t, _mt)
         return libphx.ShaderError_GetMessage(Renderer, index)
     end
 
-    ---@param index integer
-    ---@return number
-    t.GetTimestamp = function(index)
-        return libphx.ShaderError_GetTimestamp(Renderer, index)
-    end
-
     t.Clear = function()
         libphx.ShaderError_Clear(Renderer)
-    end
-
-    ---@param index integer
-    t.ClearAt = function(index)
-        libphx.ShaderError_ClearAt(Renderer, index)
     end
 
     ---@param shaderKey string
@@ -65,10 +54,5 @@ function onDef_ShaderError(t, _mt)
     ---@return ffi.cdata*
     t.GetLatestMessage = function()
         return libphx.ShaderError_GetLatestMessage(Renderer)
-    end
-
-    ---@return ffi.cdata*
-    t.GetLatestShaderKey = function()
-        return libphx.ShaderError_GetLatestShaderKey(Renderer)
     end
 end
