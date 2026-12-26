@@ -1557,6 +1557,7 @@ end
 local PartTrack = {}
 PartTrack.__index = PartTrack
 
+---@return number[]
 local function emptyBox() return { 1e30, 1e30, 1e30, -1e30, -1e30, -1e30 } end
 
 ---@param b number[]

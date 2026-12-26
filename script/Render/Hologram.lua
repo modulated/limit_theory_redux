@@ -40,6 +40,7 @@ local DEFAULT_EDGE_ANGLE = 30                     -- degrees between faces that 
 ---@type { faces: PipelineState, edges: PipelineState, post: PipelineState }|nil
 local states
 
+---@return { faces: PipelineState, edges: PipelineState, post: PipelineState }
 local function pipelineStates()
     if not states then
         states = {

@@ -44,6 +44,7 @@ local Academy = {
     trackerHidden = false,
 }
 
+---@return ConfigGameAcademy
 local function cfg() return Config.game.academy end
 
 --- A new game: nothing done.

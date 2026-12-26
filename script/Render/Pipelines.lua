@@ -31,6 +31,7 @@ local Pipelines = {}
 -- The scene states are built on first use: this module is loaded by
 -- `requireAll` before `Config` exists, and the opaque pass reads
 -- `Config.render.renderState.cullFace`.
+---@return table<string, PipelineState|table<BlendMode, PipelineState>>
 local function buildSceneStates()
     local opaqueCull = Config.render.renderState.cullFace and CullFace.Back or CullFace.None
 

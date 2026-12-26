@@ -41,6 +41,7 @@ local CHUNK_COUNT = 32
 --- Worker threads for the Rust belt cull: env MERIDIAN_BELT_WORKERS wins
 --- (testing), else Config.render.belt.workers. 0 or 1 = single-threaded.
 local envWorkers = tonumber(os.getenv('MERIDIAN_BELT_WORKERS') or '')
+---@return number
 local function beltWorkers()
     if envWorkers then return envWorkers end
     local cfg = Config.render.belt

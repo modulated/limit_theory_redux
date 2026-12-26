@@ -92,6 +92,7 @@ local STRAYS = {
     "Anselm Unsworn", "Mother Lark", "Old Quill", "The Boy from Ansgar",
 }
 
+---@return ConfigGameNavigators
 local function cfg() return Config.game.navigators end
 
 function Navigators.reset()

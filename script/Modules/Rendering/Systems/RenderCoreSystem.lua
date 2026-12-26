@@ -1939,6 +1939,7 @@ function RenderCoreSystem:presentAll(pass, sx, sy)
     draw(Enums.BufferName.zBufferL, 0, hx, 0)
 end
 
+---@return number
 function RenderCoreSystem:getFPS()
     return self.currentFPS
 end
@@ -1963,6 +1964,7 @@ function RenderCoreSystem:getSmoothFrameTime(inMs)
     end
 end
 
+---@return number
 function RenderCoreSystem:getSmoothFPS()
     return self.smoothFPS
 end
