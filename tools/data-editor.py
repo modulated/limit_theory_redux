@@ -46,6 +46,9 @@ except ModuleNotFoundError:
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = REPO_ROOT / "res" / "data"
 UI_DIR = Path(__file__).resolve().parent / "data-editor"
+FONT_DIR = REPO_ROOT / "res" / "font"
+FONT_FILES = ("Exo2SemiBold.ttf", "Roboto.ttf", "RobotoMedium.ttf")
+FITTING_LUA = REPO_ROOT / "script" / "Shared" / "Types" / "FittingDefinition.lua"
 
 
 # ---------------------------------------------------------------------------
@@ -100,6 +103,11 @@ def format_item_block(d: dict[str, Any]) -> str:
     desc = (d.get("description") or "").strip()
     if desc:
         lines.append(f"description = {toml_str(desc)}")
+    # What the form has no box for (prize, found) stays as it was
+    known = {"id", "name", "group", "mass", "volume", "price", "description"}
+    for k, v in d.items():
+        if k not in known and v is not None and v != "" and v is not False:
+            lines.append(f"{k} = {toml_val(v)}")
     return "\n".join(lines) + "\n"
 
 
@@ -255,8 +263,115 @@ def _is_compact_inline_table(d: dict[str, Any]) -> bool:
     return all(not isinstance(v, (dict, list)) for v in d.values())
 
 
+def _split_comment(line: str) -> tuple[str, str]:
+    """A line's TOML, and the comment after it (a # inside a string is not one)."""
+    quote = ""
+    i = 0
+    while i < len(line):
+        c = line[i]
+        if quote:
+            if c == "\\" and quote == '"':
+                i += 1
+            elif c == quote:
+                quote = ""
+        elif c in "\"'":
+            quote = c
+        elif c == "#":
+            return line[:i].rstrip(), line[i:].rstrip()
+        i += 1
+    return line.rstrip(), ""
+
+
+def _toml_anchors(lines: list[str]) -> list[tuple[str, tuple[Any, ...]]]:
+    """For each line, the table it is in and what it is there: a table header,
+    a key, or a row of the list a key opened. Rows go by the item they name,
+    so a comment follows its row when others come or go. Comments and blank
+    lines are ()."""
+    out: list[tuple[str, tuple[Any, ...]]] = []
+    seen: dict[tuple[Any, ...], int] = {}
+    section, open_key = "", ""
+    for line in lines:
+        code = _split_comment(line)[0].strip()
+        if not code:
+            out.append((section, ()))
+            continue
+        key = re.match(r"""([A-Za-z0-9_.-]+|"(?:[^"\\]|\\.)*")\s*=""", code)
+        what: tuple[Any, ...]
+        if not open_key and code.startswith("["):
+            section, what = code, ("table",)
+            n = seen.get((code,), 0)
+            seen[(code,)] = n + 1
+            section = f"{code}{n}" if n else code
+        elif not open_key and key:
+            what = ("key", key.group(1))
+            if code.endswith("["):
+                open_key = key.group(1)
+        elif open_key and code == "]":
+            what, open_key = ("end", open_key), ""
+        else:
+            named = re.search(r'\b(?:item|name|id)\s*=\s*("[^"]*"|\d+)', code)
+            what = ("row", open_key, named.group(1) if named else code)
+            n = seen.get((section, *what), 0)
+            seen[(section, *what)] = n + 1
+            what = (*what, n)
+        out.append((section, what))
+    return out
+
+
+def _carry_comments(old_text: str, new_text: str) -> str:
+    """Put the comments of old_text back into new_text, each on the line it was
+    on or above. One whose line is gone goes above its table; one whose table
+    is gone goes with it. The file's header is new_text's own already."""
+    old = old_text.splitlines()
+    start = next((i for i, ln in enumerate(old) if _split_comment(ln)[0].strip()), len(old))
+    above: dict[tuple[str, tuple[Any, ...]], list[str]] = {}
+    beside: dict[tuple[str, tuple[Any, ...]], str] = {}
+    waiting: list[str] = []
+    for i, (line, anchor) in enumerate(zip(old, _toml_anchors(old))):
+        comment = _split_comment(line)[1]
+        if anchor[1]:
+            if waiting:
+                above[anchor], waiting = waiting, []
+            if comment:
+                beside[anchor] = comment
+        elif comment and i >= start:
+            waiting.append(line.rstrip())
+
+    new = new_text.splitlines()
+    anchors = _toml_anchors(new)
+    present = set(anchors)
+    for anchor in [*above, *beside]:
+        table = (anchor[0], ("table",))
+        if anchor not in present and table in present:
+            lost = above.pop(anchor, [])
+            if anchor in beside:
+                lost.append(beside.pop(anchor))
+            above.setdefault(table, []).extend(ln.strip() for ln in lost)
+    out: list[str] = []
+    for line, anchor in zip(new, anchors):
+        out.extend(above.get(anchor, []))
+        out.append(f"{line}  {beside[anchor]}" if anchor in beside else line)
+    if waiting:
+        out.extend(["", *waiting])
+    return "\n".join(out) + "\n"
+
+
+def _keep_number_style(old: Any, new: Any) -> Any:
+    """new, with each number that is the same as before written as before: the
+    browser sends 1.0 back as 1."""
+    if isinstance(old, dict) and isinstance(new, dict):
+        return {k: _keep_number_style(old.get(k), v) for k, v in new.items()}
+    if isinstance(old, list) and isinstance(new, list):
+        return [_keep_number_style(old[i] if i < len(old) else None, v) for i, v in enumerate(new)]
+    if isinstance(old, float) and type(new) is int and old == new:
+        return old
+    return new
+
+
 def serialize_toml_doc(doc: dict[str, Any], existing_text: str = "") -> str:
-    """Serialize a parsed TOML dict back to clean, idiomatic TOML, preserving leading header comments."""
+    """Serialize a parsed TOML dict back to clean, idiomatic TOML, keeping the comments of the text it replaces."""
+    if existing_text:
+        doc = _keep_number_style(tomllib.loads(existing_text), doc)
     header_lines: list[str] = []
     for line in existing_text.splitlines():
         if line.startswith("#") or line.strip() == "":
@@ -320,7 +435,10 @@ def serialize_toml_doc(doc: dict[str, Any], existing_text: str = "") -> str:
 
     emit_table(doc, [])
     text = "\n".join(out).rstrip() + "\n"
-    tomllib.loads(text)
+    if existing_text:
+        text = _carry_comments(existing_text, text)
+    if tomllib.loads(text) != doc:
+        raise ValueError("The file would not read back as it was edited")
     return text
 
 
@@ -504,6 +622,25 @@ def cascade_item_rename(old_name: str, new_name: str) -> dict[str, int]:
 # Data loader & validator
 # ---------------------------------------------------------------------------
 
+def load_stat_labels() -> dict[str, dict[str, Any]]:
+    """Each module stat's name, unit and direction, as the game shows them:
+    read from FittingDefinition.STATS so the two never drift apart."""
+    try:
+        text = FITTING_LUA.read_text(encoding="utf-8")
+    except OSError:
+        return {}
+    out: dict[str, dict[str, Any]] = {}
+    for m in re.finditer(r'\{ key = "(\w+)",\s*label = "([^"]+)"([^}\n]*)\}', text):
+        unit = re.search(r'unit = "([^"]*)"', m.group(3))
+        out[m.group(1)] = {
+            "label": m.group(2),
+            "unit": unit.group(1) if unit else "",
+            "percent": "percent = true" in m.group(3),
+            "less": "less = true" in m.group(3),
+        }
+    return out
+
+
 def load_all_data() -> dict[str, Any]:
     files = sorted(p.name for p in DATA_DIR.glob("*.toml"))
     items_raw = (DATA_DIR / "items.toml").read_text(encoding="utf-8")
@@ -538,6 +675,7 @@ def load_all_data() -> dict[str, Any]:
         "hulls": hulls,
         "weapons": weapons_doc,
         "docs": docs,
+        "stats": load_stat_labels(),
         "nextIds": {
             "item": next_free_id(items, items_raw, "item"),
             "module": next_free_id(modules, modules_raw, "module"),
@@ -748,15 +886,146 @@ class DataEditorHandler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _send_font(self, path: Path) -> None:
+        body = path.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", "font/ttf")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "max-age=86400")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(body)
+
     def _read_json(self) -> dict[str, Any]:
+        # Read first, even to refuse: see _deny
+        length = int(self.headers.get("Content-Length", "0"))
+        raw = self.rfile.read(length) if length > 0 else b"{}"
         raw_content_type = (self.headers.get("Content-Type") or "").strip()
         if not raw_content_type or self.headers.get_content_type() != "application/json":
             raise UnsupportedMediaTypeError(
                 "Unsupported Media Type: expected Content-Type application/json"
             )
-        length = int(self.headers.get("Content-Length", "0"))
-        raw = self.rfile.read(length) if length > 0 else b"{}"
         return json.loads(raw.decode("utf-8"))
+
+    def _save_all(self, body: dict[str, Any]) -> None:
+        """Write every edit, then (with "check") run data-check on the result.
+        A failed write or a failed check puts every file back as it was."""
+        before = {p: p.read_bytes() for p in DATA_DIR.glob("*.toml")}
+
+        def put_back() -> None:
+            for p, content in before.items():
+                if p.read_bytes() != content:
+                    p.write_bytes(content)
+
+        check: dict[str, Any] | None = None
+        try:
+            saved, cascades = self._apply_edits(body)
+            if body.get("check"):
+                check = run_tool("data-check")
+        except BaseException:
+            put_back()
+            raise
+        # 124 and 127: the check never ran (timed out, no luajit), so it says nothing
+        if check and not check["ok"] and check["code"] not in (124, 127):
+            put_back()
+            self._send_json(
+                {"error": "The data check found a problem, so nothing was saved", "check": check}, 409
+            )
+            return
+        self._send_json(
+            {"ok": True, "saved": saved, "cascades": cascades, "check": check, "data": load_all_data()}
+        )
+
+    def _apply_edits(self, body: dict[str, Any]) -> tuple[int, list[dict[str, Any]]]:
+        saved = 0
+        cascades: list[dict[str, Any]] = []
+        renames: dict[str, str] = {}
+        items_path = DATA_DIR / "items.toml"
+        old_by_id = {
+            int(it["id"]): str(it["name"])
+            for it in tomllib.loads(items_path.read_text(encoding="utf-8")).get("item", [])
+        }
+        for item_obj in body.get("items") or []:
+            entry_id = int(item_obj["id"])
+            old_name = old_by_id.get(entry_id)
+            new_name = str(item_obj["name"]).strip()
+            block = format_item_block(item_obj)
+            surgical_upsert_array_table(items_path, "item", "item", entry_id, block)
+            saved += 1
+            if old_name and old_name != new_name:
+                renames[old_name] = new_name
+                touched = cascade_item_rename(old_name, new_name)
+                if touched:
+                    cascades.append({"from": old_name, "to": new_name, "files": touched})
+        for mod_obj in body.get("modules") or []:
+            mod_copy = dict(mod_obj)
+            if mod_copy.get("item") in renames:
+                mod_copy["item"] = renames[mod_copy["item"]]
+            if mod_copy.get("name") in renames:
+                mod_copy["name"] = renames[mod_copy["name"]]
+            entry_id = int(mod_copy["id"])
+            if mod_copy.pop("_createItem", False):
+                items_raw = items_path.read_text(encoding="utf-8")
+                items_arr = tomllib.loads(items_raw).get("item", [])
+                existing = {it.get("name") for it in items_arr}
+                if mod_copy["item"] not in existing:
+                    new_item_id = next_free_id(items_arr, items_raw, "item")
+                    item_block = format_item_block({
+                        "id": new_item_id,
+                        "name": mod_copy["item"],
+                        "group": "Weapon" if mod_copy.get("slot") == "weapon" else "Module",
+                        "mass": mod_copy.pop("_itemMass", 15),
+                        "price": mod_copy.pop("_itemPrice", 5000),
+                    })
+                    surgical_upsert_array_table(items_path, "item", "item", new_item_id, item_block)
+            mod_copy.pop("_itemMass", None)
+            mod_copy.pop("_itemPrice", None)
+            block = format_module_block(mod_copy)
+            surgical_upsert_array_table(DATA_DIR / "modules.toml", "module", "module", entry_id, block)
+            saved += 1
+        for rec_obj in body.get("recipes") or []:
+            rec_copy = dict(rec_obj)
+            if rec_copy.get("name") in renames:
+                rec_copy["name"] = renames[rec_copy["name"]]
+            for io_key in ("inputs", "outputs"):
+                if rec_copy.get(io_key):
+                    rec_copy[io_key] = [
+                        {**x, "item": renames.get(x["item"], x["item"])}
+                        for x in rec_copy[io_key]
+                    ]
+            entry_id = int(rec_copy["id"])
+            block = format_recipe_block(rec_copy)
+            surgical_upsert_array_table(DATA_DIR / "recipes.toml", "recipe", "recipe", entry_id, block)
+            saved += 1
+        for wep_obj in body.get("weapons") or []:
+            surgical_update_weapon_class(DATA_DIR / "weapons.toml", str(wep_obj["key"]), wep_obj["fields"])
+            saved += 1
+        for hull_obj in body.get("hulls") or []:
+            hull_copy = dict(hull_obj)
+            if hull_copy.get("item") in renames:
+                hull_copy["item"] = renames[hull_copy["item"]]
+            entry_id = int(hull_copy["id"])
+            block = format_hull_block(hull_copy)
+            surgical_upsert_array_table(DATA_DIR / "hulls.toml", "hull", "hull", entry_id, block)
+            saved += 1
+        for fname, doc_obj in (body.get("docs") or {}).items():
+            safe_name = os.path.basename(str(fname))
+            if safe_name not in STRUCTURED_DOC_FILES:
+                raise ValueError(f"Unsupported structured file: {safe_name}")
+            target = DATA_DIR / safe_name
+            existing_text = target.read_text(encoding="utf-8") if target.is_file() else ""
+            text = serialize_toml_doc(doc_obj, existing_text)
+            target.write_text(text, encoding="utf-8")
+            saved += 1
+        for fname, content in (body.get("raw") or {}).items():
+            safe_name = os.path.basename(str(fname))
+            target = DATA_DIR / safe_name
+            if not safe_name.endswith(".toml") or not target.is_file():
+                raise ValueError(f"Invalid file: {safe_name}")
+            tomllib.loads(str(content))
+            target.write_text(str(content), encoding="utf-8")
+            saved += 1
+        return saved, cascades
 
     def do_GET(self) -> None:
         if not self._guard_request(require_csrf=False):
@@ -769,6 +1038,9 @@ class DataEditorHandler(http.server.BaseHTTPRequestHandler):
                 return
             if path == "/app.js":
                 self._send_js(UI_DIR / "app.js")
+                return
+            if path.startswith("/fonts/") and path[len("/fonts/") :] in FONT_FILES:
+                self._send_font(FONT_DIR / path[len("/fonts/") :])
                 return
             if path == "/api/data":
                 self._send_json(load_all_data())
@@ -865,95 +1137,7 @@ class DataEditorHandler(http.server.BaseHTTPRequestHandler):
                 return
 
             if path == "/api/save-all":
-                saved = 0
-                cascades = []
-                renames: dict[str, str] = {}
-                items_path = DATA_DIR / "items.toml"
-                old_by_id = {
-                    int(it["id"]): str(it["name"])
-                    for it in tomllib.loads(items_path.read_text(encoding="utf-8")).get("item", [])
-                }
-                for item_obj in body.get("items") or []:
-                    entry_id = int(item_obj["id"])
-                    old_name = old_by_id.get(entry_id)
-                    new_name = str(item_obj["name"]).strip()
-                    block = format_item_block(item_obj)
-                    surgical_upsert_array_table(items_path, "item", "item", entry_id, block)
-                    saved += 1
-                    if old_name and old_name != new_name:
-                        renames[old_name] = new_name
-                        touched = cascade_item_rename(old_name, new_name)
-                        if touched:
-                            cascades.append({"from": old_name, "to": new_name, "files": touched})
-                for mod_obj in body.get("modules") or []:
-                    mod_copy = dict(mod_obj)
-                    if mod_copy.get("item") in renames:
-                        mod_copy["item"] = renames[mod_copy["item"]]
-                    if mod_copy.get("name") in renames:
-                        mod_copy["name"] = renames[mod_copy["name"]]
-                    entry_id = int(mod_copy["id"])
-                    if mod_copy.pop("_createItem", False):
-                        items_raw = items_path.read_text(encoding="utf-8")
-                        items_arr = tomllib.loads(items_raw).get("item", [])
-                        existing = {it.get("name") for it in items_arr}
-                        if mod_copy["item"] not in existing:
-                            new_item_id = next_free_id(items_arr, items_raw, "item")
-                            item_block = format_item_block({
-                                "id": new_item_id,
-                                "name": mod_copy["item"],
-                                "group": "Weapon" if mod_copy.get("slot") == "weapon" else "Module",
-                                "mass": mod_copy.pop("_itemMass", 15),
-                                "price": mod_copy.pop("_itemPrice", 5000),
-                            })
-                            surgical_upsert_array_table(items_path, "item", "item", new_item_id, item_block)
-                    mod_copy.pop("_itemMass", None)
-                    mod_copy.pop("_itemPrice", None)
-                    block = format_module_block(mod_copy)
-                    surgical_upsert_array_table(DATA_DIR / "modules.toml", "module", "module", entry_id, block)
-                    saved += 1
-                for rec_obj in body.get("recipes") or []:
-                    rec_copy = dict(rec_obj)
-                    if rec_copy.get("name") in renames:
-                        rec_copy["name"] = renames[rec_copy["name"]]
-                    for io_key in ("inputs", "outputs"):
-                        if rec_copy.get(io_key):
-                            rec_copy[io_key] = [
-                                {**x, "item": renames.get(x["item"], x["item"])}
-                                for x in rec_copy[io_key]
-                            ]
-                    entry_id = int(rec_copy["id"])
-                    block = format_recipe_block(rec_copy)
-                    surgical_upsert_array_table(DATA_DIR / "recipes.toml", "recipe", "recipe", entry_id, block)
-                    saved += 1
-                for wep_obj in body.get("weapons") or []:
-                    surgical_update_weapon_class(DATA_DIR / "weapons.toml", str(wep_obj["key"]), wep_obj["fields"])
-                    saved += 1
-                for hull_obj in body.get("hulls") or []:
-                    hull_copy = dict(hull_obj)
-                    if hull_copy.get("item") in renames:
-                        hull_copy["item"] = renames[hull_copy["item"]]
-                    entry_id = int(hull_copy["id"])
-                    block = format_hull_block(hull_copy)
-                    surgical_upsert_array_table(DATA_DIR / "hulls.toml", "hull", "hull", entry_id, block)
-                    saved += 1
-                for fname, doc_obj in (body.get("docs") or {}).items():
-                    safe_name = os.path.basename(str(fname))
-                    if safe_name not in STRUCTURED_DOC_FILES:
-                        raise ValueError(f"Unsupported structured file: {safe_name}")
-                    target = DATA_DIR / safe_name
-                    existing_text = target.read_text(encoding="utf-8") if target.is_file() else ""
-                    text = serialize_toml_doc(doc_obj, existing_text)
-                    target.write_text(text, encoding="utf-8")
-                    saved += 1
-                for fname, content in (body.get("raw") or {}).items():
-                    safe_name = os.path.basename(str(fname))
-                    target = DATA_DIR / safe_name
-                    if not safe_name.endswith(".toml") or not target.is_file():
-                        raise ValueError(f"Invalid file: {safe_name}")
-                    tomllib.loads(str(content))
-                    target.write_text(str(content), encoding="utf-8")
-                    saved += 1
-                self._send_json({"ok": True, "saved": saved, "cascades": cascades, "data": load_all_data()})
+                self._save_all(body)
                 return
 
             if path == "/api/validate":

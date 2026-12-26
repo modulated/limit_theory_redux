@@ -451,7 +451,130 @@ class DataEditorSecurityTests(unittest.TestCase):
             mock_run.assert_called_once_with("data-check")
 
 
+    def _save_all(self, **edits: Any) -> tuple[int, dict[str, Any]]:
+        status, _, body = self._request(
+            "POST",
+            "/api/save-all",
+            headers=self._valid_post_headers(),
+            body=json.dumps(edits),
+        )
+        return status, json.loads(body.decode("utf-8"))
+
+    def _files(self) -> dict[str, bytes]:
+        return {p.name: p.read_bytes() for p in self.data_dir.glob("*.toml")}
+
+    def test_failed_check_puts_every_file_back(self) -> None:
+        item = {"id": 1, "name": "Refined Iron", "group": "Resource", "mass": 1.0, "price": 25}
+        before = self._files()
+        failed = {"ok": False, "code": 1, "output": "items.toml: bad"}
+        with mock.patch.object(data_editor, "run_tool", return_value=failed):
+            status, res = self._save_all(items=[item], check=True)
+        self.assertEqual(status, 409)
+        self.assertEqual(res["check"]["output"], "items.toml: bad")
+        self.assertEqual(self._files(), before)
+
+        # A check that could not run says nothing about the data: the save stands
+        missing = {"ok": False, "code": 127, "output": "luajit not found"}
+        with mock.patch.object(data_editor, "run_tool", return_value=missing):
+            status, res = self._save_all(items=[item], check=True)
+        self.assertEqual(status, 200)
+        self.assertNotEqual(self._files(), before)
+
+    def test_failed_write_puts_every_file_back(self) -> None:
+        item = {"id": 1, "name": "Refined Iron", "group": "Resource", "mass": 1.0, "price": 25}
+        before = self._files()
+        status, _ = self._save_all(items=[item], weapons=[{"key": "no_such_class", "fields": {}}])
+        self.assertEqual(status, 400)
+        self.assertEqual(self._files(), before)
+
+    def test_item_flags_survive_a_save(self) -> None:
+        block = data_editor.format_item_block(
+            {"id": 1, "name": "Relic", "group": "Data", "mass": 1, "prize": True, "found": False}
+        )
+        self.assertIn("prize = true", block)
+        self.assertNotIn("found", block)
+
+    def test_structured_files_keep_their_comments(self) -> None:
+        """A save from the browser (which knows no 1.0) of an unchanged file loses
+        no comment of it, and a comment stays with its table and its row."""
+        def comments(text: str) -> list[str]:
+            return sorted(
+                c for c in (data_editor._split_comment(ln)[1] for ln in text.splitlines()) if c
+            )
+
+        for fname in data_editor.STRUCTURED_DOC_FILES:
+            text = (REPO_ROOT / "res" / "data" / fname).read_text(encoding="utf-8")
+            doc = json.loads(json.dumps(data_editor.tomllib.loads(text)), parse_float=lambda v: (
+                int(float(v)) if float(v).is_integer() else float(v)
+            ))
+            self.assertEqual(comments(data_editor.serialize_toml_doc(doc, text)), comments(text), fname)
+
+        text = (
+            '# head\n\n[role.a]\ndrops = [\n    # best\n    { item = "X # 1", chance = 1.0 },  # sure\n'
+            '    { item = "Y", chance = 0.5 },\n]\n\n# about b\n[role.b]\ngone = 1  # why\nn = 2.0\npair = [1, 2]\n'
+        )
+        doc = data_editor.tomllib.loads(text)
+        doc["role"]["a"]["drops"].insert(0, {"item": "New", "chance": 1})
+        del doc["role"]["b"]["gone"]
+        self.assertEqual(
+            data_editor.serialize_toml_doc(doc, text),
+            '# head\n\n[role.a]\ndrops = [\n    { item = "New", chance = 1.0 },\n    # best\n'
+            '    { item = "X # 1", chance = 1.0 },  # sure\n    { item = "Y", chance = 0.5 },\n]\n\n'
+            '# about b\n# why\n[role.b]\nn = 2.0\npair = [1, 2]\n',
+        )
+
+    def test_stat_labels_come_from_the_game(self) -> None:
+        stats = data_editor.load_stat_labels()
+        self.assertEqual(stats["maxShield"]["label"], "Max Shield")
+        self.assertTrue(stats["shieldResist"]["percent"])
+        self.assertTrue(stats["signature"]["less"])
+
+    def test_only_the_listed_fonts_are_served(self) -> None:
+        headers = {"Host": f"127.0.0.1:{self.port}", "Sec-Fetch-Site": "same-origin"}
+        self.assertEqual(self._request("GET", "/fonts/Roboto.ttf", headers=headers)[0], 200)
+        for path in ("/fonts/LICENSE.txt", "/fonts/../data/items.toml", "/fonts/..%2f..%2fCargo.toml"):
+            self.assertEqual(self._request("GET", path, headers=headers)[0], 404)
+
+
 class DataEditorXssAndCspTests(unittest.TestCase):
+    def test_opening_and_syncing_a_record_changes_nothing(self) -> None:
+        """Every record in res/data, put through its own form's description and
+        diff rules unchanged, is not a pending change; texts an item and its
+        equipment entry do not share stay apart."""
+        script = f"""
+const fs = require('fs'), vm = require('vm');
+const el = () => new Proxy(function(){{}}, {{ get: (t, k) => k === 'dataset' ? {{}} : k === Symbol.toPrimitive ? () => '' : k === 'length' ? 0 : el(), apply: () => null, set: () => true }});
+const doc = {{ getElementById: () => el(), querySelector: () => null, querySelectorAll: () => [], addEventListener() {{}}, createElement: () => el() }};
+const ctx = vm.createContext({{ console, document: doc, window: {{ addEventListener() {{}} }}, localStorage: {{ getItem: () => null }}, setTimeout: () => 0, clearTimeout() {{}} }});
+vm.runInContext(fs.readFileSync({json.dumps(str(APP_JS))}, 'utf8').replace(/reloadAll\\(\\);\\s*$/, ''), ctx);
+ctx.input = fs.readFileSync(0, 'utf8');
+process.stdout.write(JSON.stringify(vm.runInContext(`(() => {{
+  DB = JSON.parse(input);
+  const bad = [];
+  for (const bucket of ['items', 'modules', 'recipes', 'hulls']) for (const rec of DB[bucket]) {{
+    DRAFT[bucket][rec.id] = {{ ...rec }};
+    if (bucket === 'items' || bucket === 'modules') syncLinkedDescription(bucket, rec);
+    pruneDrafts();
+    if (pendingRecords().length) {{ bad.push(bucket + ' ' + rec.id); DRAFT = {{ items: {{}}, modules: {{}}, recipes: {{}}, hulls: {{}}, weapons: {{}}, docs: {{}}, raw: {{}} }}; }}
+  }}
+  const h = DB.hulls[0];
+  DRAFT.hulls[h.id] = {{ ...h, stats: {{ ...h.stats, maxShield: h.stats.maxShield + 1 }} }};
+  return {{ bad, rows: pendingRecords().map(r => r.rows) }};
+}})()`, ctx)));
+"""
+        proc = subprocess.run(
+            ["node", "-e", script],
+            input=json.dumps(data_editor.load_all_data()),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        res = json.loads(proc.stdout)
+        self.assertEqual(res["bad"], [])
+        self.assertEqual(len(res["rows"]), 1)
+        self.assertEqual([r["name"] for r in res["rows"][0]], ["Shield"])
+
     def test_http_server_csp_and_app_js(self) -> None:
         httpd = data_editor.DataEditorServer(
             ("127.0.0.1", 0), data_editor.DataEditorHandler
@@ -534,7 +657,7 @@ function makeEl(id) {{
       style: {{}},
       className: '',
       dataset: {{}},
-      classList: {{ add(){{}}, remove(){{}}, contains(){{ return false; }} }},
+      classList: {{ add(){{}}, remove(){{}}, toggle(){{}}, contains(){{ return false; }} }},
       addEventListener(){{}},
       querySelector(){{ return null; }},
       querySelectorAll(){{ return []; }},
@@ -560,6 +683,7 @@ const sandbox = {{
     querySelector: () => null,
     querySelectorAll: () => [],
     createElement: () => makeEl('tmp'),
+    addEventListener() {{}},
   }},
 }};
 sandbox.globalThis = sandbox;
@@ -632,25 +756,30 @@ res.fmtKmEvil = fmtKm(evilNum);
 
 STATE.selectedId = 1;
 renderItems(app);
-res.itemsHtml = app.innerHTML;
-res.itemFormHtml = document.getElementById('itemEditor').innerHTML;
+res.itemsHtml = app.innerHTML + document.getElementById('listBody').innerHTML;
+res.itemFormHtml = document.getElementById('itemsEditor').innerHTML;
 res.ttPrevHtml = document.getElementById('ttPrev').innerHTML;
 
 renderModules(app);
-res.modulesHtml = app.innerHTML;
-res.modFormHtml = document.getElementById('modEditor').innerHTML;
+res.modulesHtml = app.innerHTML + document.getElementById('listBody').innerHTML;
+res.modFormHtml = document.getElementById('modulesEditor').innerHTML;
 
 renderRecipes(app);
-res.recipesHtml = app.innerHTML;
-res.recFormHtml = document.getElementById('recEditor').innerHTML;
+res.recipesHtml = app.innerHTML + document.getElementById('listBody').innerHTML;
+res.recFormHtml = document.getElementById('recipesEditor').innerHTML;
 
 renderHulls(app);
-res.hullsHtml = app.innerHTML;
-res.hullFormHtml = document.getElementById('hullEditor').innerHTML;
+res.hullsHtml = app.innerHTML + document.getElementById('listBody').innerHTML;
+res.hullFormHtml = document.getElementById('hullsEditor').innerHTML;
 
 DRAFT.weapons[evilKey] = DB.weapons.classes[evilKey];
 renderWeapons(app);
 res.weaponsHtml = app.innerHTML;
+DB.weapons.classes[evilKey] = {{ ...DB.weapons.classes[evilKey], description: evilNum }};
+DRAFT.items[1] = {{ ...DB.items[0], name: evilNum, description: evilNum }};
+renderPending(app);
+res.pendingHtml = app.innerHTML;
+delete DRAFT.items[1];
 
 STATE.rawFile = evilFile;
 DRAFT.raw[evilFile] = 'a = 1';
@@ -701,6 +830,7 @@ process.stdout.write(JSON.stringify(out));
             "hullsHtml",
             "hullFormHtml",
             "weaponsHtml",
+            "pendingHtml",
             "rawHtml",
             "docHtml",
             "cellVol",
@@ -714,7 +844,7 @@ process.stdout.write(JSON.stringify(out));
         # Verify weapon class key with single & double quotes round-trips via data-wkey / data-key without double-escaping
         wep_parsed = _audit_html(res["weaponsHtml"])
         wep_cards = [
-            attrs for tag, attrs in wep_parsed.tags if tag == "fieldset" and attrs.get("data-wkey")
+            attrs for tag, attrs in wep_parsed.tags if tag == "tr" and attrs.get("data-wkey")
         ]
         self.assertTrue(
             any(a["data-wkey"] == evil_key for a in wep_cards),
