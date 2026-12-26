@@ -155,7 +155,7 @@ function BerthApproach.isActive()
     return not approachFsm:is(ApproachState.Idle)
 end
 
---- The ship is at rest and the clamps are closing on it.
+--- Whether the active approach has reached the clamped or fading phase.
 ---@return boolean
 function BerthApproach.isClamped()
     local state = approachFsm:get()
@@ -815,7 +815,7 @@ function BerthApproach.prompt(key)
     local a = BerthApproach.active
     if state == ApproachState.Idle or not a then return nil end
     return { kind = "berthing", key = key, position = a.berth.position, label = "Skip to docked",
-        sub = BerthApproach.isClamped() and "Clamps closing"
+        sub = (state == ApproachState.Clamped or state == ApproachState.Fading) and "Clamps closing"
             or (a.capital and "Coming alongside" or "Coming in") .. "  ·  thrust to break off",
         subColor = MESSAGE_COLOR }
 end
