@@ -89,11 +89,11 @@ function collectAllLuaFiles(path, processFile, processResults)
     local templates = string.split(package.path, ';')
     for i = 1, #templates do
         ---@type string
-        local maybeDir = templates[i]
-        if maybeDir ~= '' then
-            maybeDir = string.gsub(maybeDir, '[^/\\]*%?[^/\\]*$', '')
-            maybeDir = string.gsub(maybeDir, '%?', pathWithSlashes)
-            maybeDir = maybeDir .. pathWithSlashes .. '/'
+        local template = templates[i]
+        if template ~= '' then
+            local baseDir = string.gsub(template, '[^/\\]*%?[^/\\]*$', '')
+            local expandedDir = string.gsub(baseDir, '%?', pathWithSlashes)
+            local maybeDir = expandedDir .. pathWithSlashes .. '/'
             if io.exists(maybeDir) and io.isdir(maybeDir) then
                 dir = maybeDir
                 break
@@ -118,9 +118,10 @@ function collectAllLuaFiles(path, processFile, processResults)
         ---@type string
         local fileName = files[i]
         if fileName:sub(-4) == ".lua" then
-            fileName = fileName:gsub('%..*$', '')
-            if fileName:len() > 0 then
-                results[fileName] = processFile(fileName, path .. '.' .. fileName)
+            ---@type string
+            local moduleName = string.gsub(fileName, '%..*$', '')
+            if moduleName:len() > 0 then
+                results[moduleName] = processFile(moduleName, path .. '.' .. moduleName)
             end
         end
     end
