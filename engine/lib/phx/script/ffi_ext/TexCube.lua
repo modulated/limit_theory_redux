@@ -77,13 +77,6 @@ function onDef_TexCube_t(_t, mt)
     end
 
     ---@param self TexCube
-    ---@param path string
-    ---@param level integer
-    mt.__index.saveLevel = function(self, path, level)
-        libphx.TexCube_SaveLevel(self, Renderer, path, level)
-    end
-
-    ---@param self TexCube
     ---@param face CubeFace
     ---@param level integer
     ---@param tf PixelFormat|TexFormat

@@ -85,7 +85,6 @@ function Shader:blockType(name) end
 ---@field public view fun(self: Tex2D, opts?: TexViewOpts): TexView
 ---@field public save fun(self: Tex2D, path: string)
 ---@field public clear fun(self: Tex2D, r: number, g: number, b: number, a: number)
----@field public deepClone fun(self: Tex2D): Tex2D
 ---@field public genMipmap fun(self: Tex2D)
 ---@field public getDataBytes fun(self: Tex2D, pf: PixelFormat, df: DataFormat): Bytes
 ---@field public setDataBytes fun(self: Tex2D, data: Bytes, pf: PixelFormat, df: DataFormat)
@@ -105,7 +104,6 @@ function Shader:blockType(name) end
 ---@field public view fun(self: TexCube, opts?: TexViewOpts): TexView
 ---@field public clear fun(self: TexCube, r: number, g: number, b: number, a: number)
 ---@field public save fun(self: TexCube, path: string)
----@field public saveLevel fun(self: TexCube, path: string, level: integer)
 ---@field public getDataBytes fun(self: TexCube, face: CubeFace, level: integer, pf: PixelFormat|TexFormat, df: DataFormat): Bytes
 ---@field public genMipmap fun(self: TexCube)
 ---@field public setDataBytes fun(self: TexCube, data: Bytes, face: CubeFace, level: integer, pf: PixelFormat|TexFormat, df: DataFormat)
@@ -115,14 +113,12 @@ function Shader:blockType(name) end
 -- Mesh & Font (ffi_ext/Mesh.lua, ffi_ext/Font.lua)
 
 ---@class (exact) Mesh
----@field public getBound fun(self: Mesh): Box3f
 ---@field public getCenter fun(self: Mesh): Vec3f
 ---@field public computeAO fun(self: Mesh, radius: number)
 ---@field public aoJob fun(self: Mesh, radius: number): MeshBakeJob
 ---@field public computeOcclusion fun(self: Mesh, tex: Tex3D, radius: number)
 ---@field public occlusionJob fun(self: Mesh, tex: Tex3D, radius: number): MeshBakeJob
 ---@field public resourceId fun(self: Mesh): integer
----@field public drawNormals fun(self: Mesh, scale: number)
 ---@field public lockVertexData fun(self: Mesh, fn: (fun(vertices: ffi.cdata*, vertexCount: integer))|ffi.cdata*)
 ---@field public lockIndexData fun(self: Mesh, fn: (fun(indices: ffi.cdata*, indexCount: integer))|ffi.cdata*)
 
@@ -132,11 +128,9 @@ function Shader:blockType(name) end
 
 ---@class (exact) Font: ffi.cdata*
 ---@field public Load fun(name: string, size: integer, density?: number): Font
----@field public LoadWithDensity fun(name: string, size: integer, density: number): Font
 ---@field public getSize fun(self: Font, text: string): Vec4i
 ---@field public getSize2 fun(self: Font, text: string): Vec2i
 ---@field public draw fun(self: Font, text: string, x: number, y: number, color: Color)
----@field public drawOutlined fun(self: Font, text: string, x: number, y: number, color: Color, outlineColor: Color, halo?: Color)
 
 --------------------------------------------------------------------------------
 -- Imm (ffi_ext/Imm.lua)
@@ -161,11 +155,8 @@ function Shader:blockType(name) end
 
 ---@class (exact) ClipRect
 ---@field public Push fun(x: number, y: number, sx: number, sy: number)
----@field public PushCombined fun(x: number, y: number, sx: number, sy: number)
 ---@field public PushDisabled fun()
----@field public PushTransform fun(tx: number, ty: number, sx: number, sy: number)
 ---@field public Pop fun()
----@field public PopTransform fun()
 
 --------------------------------------------------------------------------------
 -- HmGui (ffi_ext/HmGui.lua)
@@ -173,11 +164,6 @@ function Shader:blockType(name) end
 ---@class (exact) HmGui
 ---@field public endGui fun(self: HmGui)
 ---@field public draw fun(self: HmGui)
----@field public beginWindow fun(self: HmGui, name?: string)
----@field public endWindow fun(self: HmGui)
----@field public spacer fun(self: HmGui)
----@field public horizontalDivider fun(self: HmGui, height: number)
----@field public verticalDivider fun(self: HmGui, width: number)
 
 --------------------------------------------------------------------------------
 -- Material (ffi_ext/Material.lua — Rust GPU Material)
@@ -204,13 +190,10 @@ function Shader:blockType(name) end
 ---@field public GetShaderKey fun(index: integer): ffi.cdata*
 ---@field public GetErrorType fun(index: integer): ffi.cdata*
 ---@field public GetMessage fun(index: integer): ffi.cdata*
----@field public GetTimestamp fun(index: integer): number
 ---@field public Clear fun()
----@field public ClearAt fun(index: integer)
 ---@field public ClearForShader fun(shaderKey: string)
 ---@field public Update fun()
 ---@field public GetLatestMessage fun(): ffi.cdata*
----@field public GetLatestShaderKey fun(): ffi.cdata*
 
 --------------------------------------------------------------------------------
 -- ShaderWatcher (ffi_ext/ShaderWatcher.lua)
@@ -255,10 +238,7 @@ function Shader:blockType(name) end
 
 ---@class (exact) Physics
 ---@field public rayCast fun(self: Physics, ray: Ray): RayCastResult
----@field public sphereCast fun(self: Physics, sphere: Sphere): ShapeCastResult
----@field public boxCast fun(self: Physics, pos: Position, rot: Quat, halfExtents: Vec3f): ShapeCastResult
 ---@field public drawWireframes fun(self: Physics, eye: Position)
----@field public drawWireframesInRange fun(self: Physics, eye: Position, maxRange: number)
 
 --------------------------------------------------------------------------------
 -- SoundInstance (ffi_ext/SoundInstance.lua)
@@ -331,10 +311,3 @@ function Shader:blockType(name) end
 ---@field public posy number
 ---@field public posz number
 ---@field public t number
-
----@class (exact) HmGui
----@field public button fun(self: HmGui, label: string): boolean
----@field public checkbox fun(self: HmGui, label: string, value: boolean): boolean
-
----@class (exact) Renderer
----@field public updateCameraUbo fun(self: Renderer, mView: Matrix, mProj: Matrix, ex: number, ey: number, ez: number, sx: number, sy: number, sz: number)
