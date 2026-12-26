@@ -278,6 +278,7 @@ MODULE_LOOKS = {
     'Vow Engine': ('reactor', dict(core=(2.6, 0.25, 0.2), ring=False)),
     'Famine Heart': ('reactor', dict(core=(1.4, 0.05, 0.35), ring=True)),
     'Hollow Crown': ('crown', {}),
+    'Deep Astrolabe': ('astrolabe', {}),
     'Overdue Clock': ('entangler', dict(a=(2.4, 1.6, 0.4), b=(0.5, 0.9, 1.8))),
     'Deathless Bulkhead': ('plates', dict(col=(0.16, 0.16, 0.18), accent=(1.9, 0.75, 0.2), hexes=True, n=2)),
     'Crowsight Array': ('dish', dict(array=True, lamp=(0.9, 0.9, 1.1))),

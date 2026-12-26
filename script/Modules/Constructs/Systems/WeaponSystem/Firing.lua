@@ -10,6 +10,7 @@ return function(WeaponSystemClass, D)
     local WeaponRegistry = D.WeaponRegistry
     local PointLightEffectEntity = D.PointLightEffectEntity
     local PhysicsComponents = D.PhysicsComponents
+    local QuietField = require("Modules.Exploration.QuietField")
     local LoadoutRangePolicy = require("Shared.Helpers.LoadoutRangePolicy")
     local WeaponTrackingBuffers = require("Modules.Constructs.Systems.WeaponTrackingBuffers")
     local ROOT_EPSILON = D.ROOT_EPSILON
@@ -80,6 +81,8 @@ local function updateFromTrackingBuffers(self, state, buf)
     local rangeScale = LoadoutRangePolicy.batteryRangeScale(state)
     local focusOnly, mountRecords = state.mountFocusOnly == true, state.mountTargetRecords
 
+    local quiet = QuietField.holds(state.shipBody)
+
     for i = 1, mountCount do
         local mount = turrets[i]
         local turret = mount.component
@@ -128,6 +131,7 @@ local function updateFromTrackingBuffers(self, state, buf)
         end
         local burstReady = burstRemaining > 0 and turret.burstGap <= 0
         local canFire = not turret.silenced
+            and not quiet
             and (not focusOnly or mountRecords[i] ~= nil)
             and (not magazine or magazine:has(weapon))
             and hasSol

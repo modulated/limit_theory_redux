@@ -297,6 +297,19 @@ def academy(t):
             line(rot([(42.5, 21 + y), (42.5, 32 + y)], a, 42.5, 20 + y), 2.6), dot(x0, y0, 3)]
 
 
+def conclave(t):
+    """A telescope: it looks about, and a star lights as it finds it."""
+    a, k = key(t, (0, 0), (.3, 24), (.62, 0), (1, 0)), hump(t, .55, 1)
+
+    def at(points):
+        return rot(points, a - 32, 23, 25)
+    star, r = [], 4 + 2.4 * k
+    for i in range(8):
+        star += fan(41, 7, r if i % 2 == 0 else r * .42, i * 45, i * 45, 1)[:1]
+    return [fill(at(box(6, 21.5, 12.5, 28.5))), fill(at(box(14.5, 20, 27, 30))), fill(at(box(29, 18, 39, 32))),
+            line([(23, 33), (13, 44)]), line([(23, 33), (33, 44)]), line([(23, 33), (23, 40)], 3), fill(star)]
+
+
 def undock(t):
     """The ship leaves its berth."""
     y, k = -key(t, (0, 0), (.2, -2), (.6, 7), (1, 0)), hump(t, .15, .95)
@@ -309,7 +322,7 @@ def undock(t):
 
 # By the station's tab (`Copy.STATION_TABS`), and the way out
 ICONS = [market, nearby, storage, fence, equity, contracts, bounties, cartographics, hangar, refit, crew, factory,
-         logistics, factions, relief, research, academy, undock]
+         logistics, factions, relief, research, academy, conclave, undock]
 
 # ------------------------------------------------------------------ drawing
 
@@ -363,7 +376,7 @@ def main():
         f.write('\n'.join(lines))
     if args.look:
         shown = [0, 6, 12, 18, 22, 28, 34]
-        look = Image.new('RGBA', (TILE * 14, TILE * 9), (11, 15, 20, 255))
+        look = Image.new('RGBA', (TILE * 14, TILE * ((len(ICONS) + 1) // 2)), (11, 15, 20, 255))
         for row in range(len(ICONS)):
             for i, frame in enumerate(shown):
                 tile = sheet.crop((frame * TILE, row * TILE, (frame + 1) * TILE, (row + 1) * TILE))

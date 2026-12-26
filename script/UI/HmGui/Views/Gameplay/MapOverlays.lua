@@ -69,6 +69,7 @@ local ARCHETYPE_LABEL = {
     garrison = "Garrison",
     outpost  = "Outpost",
     hideout  = "Hideout",
+    observatory = "Observatory",
 }
 
 local KIND_LABEL = {

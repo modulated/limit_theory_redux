@@ -33,6 +33,7 @@ return function(MeridianClass, D)
     local PlayerFleet = D.PlayerFleet
     local AbilitySystem = D.AbilitySystem
     local SignalTracker = require("Modules.Sensors.SignalTracker")
+    local Landmarks = require("Modules.Exploration.Managers.Landmarks")
     local PirateIntel = require("Modules.Sensors.PirateIntel")
     local HullSizeClass = require("Shared.Helpers.HullSizeClass")
     local HudLanes = require("UI.HmGui.Components.Hud.HudLanes")
@@ -165,7 +166,10 @@ function Meridian:fitStat(stat, fallback)
     if hull and hull.bonuses and hull.bonuses[stat] and val then
         val = val * hull.bonuses[stat]
     end
-    if stat == "scanRange" and val then
+    if stat == "signatureRange" and val and Landmarks.hearing > 0 then
+        -- (The Listening Ring listens for the ship)
+        val = val * Landmarks.EARS
+    elseif stat == "scanRange" and val then
         val = val * require("Modules.Progression.ProfessionTracks"):multiplier("explorer")
     elseif stat == "miningRate" and val then
         val = val * require("Modules.Progression.ProfessionTracks"):multiplier("prospector")
@@ -773,7 +777,7 @@ function Meridian:mapNpcs()
         out[#out + 1] = a
     end
     -- (never in `mapAreas`: nothing says where to look for one)
-    for _, l in ipairs(require("Modules.Exploration.Managers.Landmarks"):mapEntries(self)) do
+    for _, l in ipairs(Landmarks:mapEntries(self)) do
         out[#out + 1] = l
     end
     for _, ghost in ipairs(require("Modules.Exploration.Managers.Rifts").falseContacts(self)) do

@@ -179,7 +179,7 @@ function ItemTiers.tierOf(itemOrId)
     if fit then
         if fit.blackMarket or fit.pattern or fit.forbidden then return 5 end
         if fit.line then return fit.rank and fit.rank >= 3 and 5 or 4 end
-        if fit.prize or fit.moduleClass == "C" or fit.sizeClass == "c" then return 4 end
+        if fit.prize or fit.conclave or fit.moduleClass == "C" or fit.sizeClass == "c" then return 4 end
         if fit.moduleClass == "L" or fit.sizeClass == "l" then return 3 end
         local fn = string.lower(tostring(fit.displayName or fit.name or ""))
         if fn:find(", anointed", 1, true) then return 4 end
@@ -404,6 +404,8 @@ function ItemTiers.describe(itemOrId)
         if fit.blackMarket then
             stats[#stats + 1] = { label = "Legality", value = "Illicit / Black Market", tone = "warn" }
             origin = "Pirate Fence Only"
+        elseif fit.conclave then
+            origin = "Conclave Observatories Only"
         elseif fit.forbidden then
             stats[#stats + 1] = { label = "Legality", value = "Forbidden Everywhere", tone = "warn" }
             origin = "Found in Wrecks · Built from a Found Recipe"
