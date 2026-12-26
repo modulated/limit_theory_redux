@@ -28,14 +28,6 @@ local GeneralActions = {
         keyboard = { Control.Single(Button.KeyboardV) },
     }),
 
-    --- Hang where you are over the body whose gravity well you are in:
-    --- its pull cancelled, moving with it (GravityWellSystem).
-    ---@type ActionBinding
-    HoldPosition = ActionBinding({
-        label = "Hold position in a gravity well (hover / station-keep)", group = "Flight",
-        keyboard = { Control.Single(Button.KeyboardBackspace) },
-    }),
-
     --- The jump drive, on the galaxy map: to the selected system, or cancel.
     ---@type ActionBinding
     Jump = ActionBinding({

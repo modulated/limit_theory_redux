@@ -117,15 +117,6 @@ Config.game = {
     -- bigger than the bodies), and it is what the drive, interdiction and
     -- the sensors go by.
     gravityWells = {
-        -- The pull, as a share of the ship's own forward thrust at the
-        -- surface, falling with the square of the distance. Never more than
-        -- the thrust can climb out of; it fades out just above the surface
-        -- (`floor`: none within `floor[1]` radii of it, all of it from
-        -- `floor[2]`), so a ship left alone settles into a low hover
-        -- instead of falling in.
-        pull         = { moon = 0.10, planet = 0.22, star = 0.35 },
-        maxPull      = 0.4,
-        floor        = { 0.12, 0.45 },
         -- The travel drive takes longer to charge deep in a well: up to
         -- this many times longer again at the surface.
         charge       = { moon = 0.8, planet = 1.6, star = 2.5 },

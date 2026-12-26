@@ -90,6 +90,7 @@ GameState.ui = {
     -- The overview (O): which categories it lists and how it sorts them,
     -- remembered with the other settings in user.ini
     overviewFilters                  = Config.ui.general.overviewFilters,
+    overviewStances                  = Config.ui.general.overviewStances,
     overviewSort                     = Config.ui.general.overviewSort,
     overviewSortDescending           = Config.ui.general.overviewSortDescending,
     overviewFilterOrder              = Config.ui.general.overviewFilterOrder,

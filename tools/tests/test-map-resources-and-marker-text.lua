@@ -51,7 +51,7 @@ end)
 
 -- (Every overview filter on)
 HeadlessEnv.setPreload("Modules.Navigation.Systems.SystemOverview", function()
-    return { shows = function() return true end }
+    return { shows = function() return true end, showsShip = function() return true end }
 end)
 
 -- The markers' sizes, and no drawing: only the names that would be
