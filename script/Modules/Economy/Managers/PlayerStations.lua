@@ -108,6 +108,11 @@ function PlayerStations:byKey(key)
     return self.stations[tonumber(key:sub(3))]
 end
 
+---@param a PlayerStation
+---@param b PlayerStation
+---@return boolean
+local function byId(a, b) return a.id < b.id end
+
 --- The outposts in one star system, by id.
 ---@param systemId integer
 ---@return PlayerStation[]
@@ -117,7 +122,7 @@ function PlayerStations:inSystem(systemId)
     for _, station in pairs(self.stations) do
         if station.systemId == systemId then list[#list + 1] = station end
     end
-    table.sort(list, function(a, b) return a.id < b.id end)
+    table.sort(list, byId)
     return list
 end
 
@@ -127,7 +132,7 @@ function PlayerStations:all()
     ---@type PlayerStation[]
     local list = {}
     for _, station in pairs(self.stations) do list[#list + 1] = station end
-    table.sort(list, function(a, b) return a.id < b.id end)
+    table.sort(list, byId)
     return list
 end
 
@@ -177,7 +182,7 @@ function PlayerStations:recipes(key)
     for _, recipe in ipairs(Productions:getAll()) do
         if classes[recipe.class] and #recipe.inputs > 0 and not recipe.found then list[#list + 1] = recipe end
     end
-    table.sort(list, function(a, b) return a.id < b.id end)
+    table.sort(list, byId)
     recipesByKindCache[station.kind] = list
     return list
 end

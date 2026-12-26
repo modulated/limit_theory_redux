@@ -309,6 +309,7 @@ function Meridian:buildNow(fn)
     until coroutine.status(task) == "dead"
     self.loading = false
     self.startingUp = false
+    GC.Collect() -- as at the end of `stepBuild`
     if fsm:is(BuildPhase.Building) then
         self._sceneBuild = nil
         fsm:to(BuildPhase.Idle, "buildNow complete")

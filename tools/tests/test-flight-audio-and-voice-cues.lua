@@ -99,6 +99,8 @@ local flightAudioCalls = {
     lastState = nil,
 }
 local musicState = nil
+---@type { place: string|nil, vol: number }
+local stationAudio = { place = nil, vol = 0 }
 
 local mockAudio = {
     ---@param kind string
@@ -140,6 +142,14 @@ local mockAudio = {
             docked = docked,
         }
     end,
+    ---@param place string
+    ---@param vol number
+    ---@return boolean
+    playStationAudio = function(_, place, vol)
+        stationAudio.place, stationAudio.vol = place, vol
+        return true
+    end,
+    stopStationAudio = function() stationAudio.place = nil end,
     startProceduralMusic = function() return true end,
     stopProceduralMusic = function() end,
     setProceduralMusicVolume = function() end,
@@ -555,18 +565,37 @@ check("hull-class timbre increases monotonically S < M < L < C",
     string.format("S=%s M=%s L=%s C=%s",
         tostring(classTimbres.S), tostring(classTimbres.M), tostring(classTimbres.L), tostring(classTimbres.C)))
 
--- Docked mode zeroes flight signals and activates docked=1
+-- Docked mode zeroes flight signals, and has the station's hum and its own sound
 mockMeridian.docked = setmetatable({ label = "Station" }, FlightAudioMockDockMT)
 SpeedFeelSystem:updateFlightAudio(meridianGame, {
     flight = 0.8, boost = 0.5, charge = 0.0, travel = 0.0, well = 0.2,
 }, 0.9, false)
-check("docked state sets docked=1 and zeroes flight signals",
-    flightAudioCalls.lastState.docked == 1.0 and flightAudioCalls.lastState.flight == 0.0)
+check("docked state sets the hum and zeroes flight signals",
+    flightAudioCalls.lastState.docked > 0 and flightAudioCalls.lastState.flight == 0.0)
+check("a station of no known kind sounds as an outpost", stationAudio.place == "outpost" and stationAudio.vol > 0)
+
+---@param archetype string
+---@param hideout boolean|nil
+---@return string|nil place what is heard docked at such a station
+local function heardAt(archetype, hideout)
+    local entity = setmetatable({ stationArchetype = archetype }, FlightAudioMockEntityMT)
+    ---@return boolean
+    function entity:isValid() return true end
+    mockMeridian.docked = setmetatable({ label = "Station", entity = entity, hideout = hideout }, FlightAudioMockDockMT)
+    SpeedFeelSystem:updateFlightAudio(meridianGame, nil, 0, false)
+    return stationAudio.place
+end
+check("a refinery sounds as one", heardAt("refinery") == "refinery")
+check("a shipyard sounds as one", heardAt("shipyard") == "shipyard")
+check("a hideout sounds as one, whatever it was built as", heardAt("outpost", true) == "hideout")
+SpeedFeelSystem:updateFlightAudio(meridianGame, nil, 0, true)
+check("paused silences the station", stationAudio.vol == 0)
 
 -- Paused, unfocused, and muted silence flight audio
 mockMeridian.docked = nil
 SpeedFeelSystem:updateFlightAudio(meridianGame, { flight = 0.5, boost = 0, charge = 0, travel = 0, well = 0 }, 0, true)
 check("paused silences flight audio", flightAudioCalls.lastVol == 0)
+check("undocked, the station is not heard", stationAudio.place == nil)
 
 mockMeridian.windowFocused = false
 SpeedFeelSystem:updateFlightAudio(meridianGame, { flight = 0.5, boost = 0, charge = 0, travel = 0, well = 0 }, 0, false)

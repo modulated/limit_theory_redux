@@ -69,6 +69,26 @@ local function free(occupied, x1, y1, x2, y2)
     return true
 end
 
+--- The room a text takes, moved by `oy` from its icon's line.
+---@param spot LabelSpot
+---@param ox number
+---@param oy number
+---@return number x1, number y1, number x2, number y2
+local function boxOf(spot, ox, oy)
+    local x, y = spot.px + ox, spot.py + oy * spot.scale - spot.lift
+    return x - PAD_X, y, x + spot.width + PAD_X, y + spot.height
+end
+
+---@param occupied number[][]
+---@param spot LabelSpot
+---@param ox number
+---@param oy number
+---@return boolean
+local function fits(occupied, spot, ox, oy)
+    local x1, y1, x2, y2 = boxOf(spot, ox, oy)
+    return y1 >= 4 and y2 <= spot.screenH - 4 and free(occupied, x1, y1, x2, y2)
+end
+
 ---@param offsets number[]
 ---@return LabelSlots
 function LabelSlots.new(offsets)
@@ -116,27 +136,13 @@ function LabelSlots:place(key, spot, occupied, wanted)
     end
     local ox = st.side == 1 and spot.clearance or -spot.clearance - spot.width
 
-    ---@param slot integer
-    ---@return number x1, number y1, number x2, number y2
-    local function boxOf(slot)
-        local x, y = spot.px + ox, spot.py + self.offsets[slot] * s - spot.lift
-        return x - PAD_X, y, x + spot.width + PAD_X, y + spot.height
-    end
-
-    ---@param slot integer
-    ---@return boolean
-    local function fits(slot)
-        local x1, y1, x2, y2 = boxOf(slot)
-        return y1 >= 4 and y2 <= spot.screenH - 4 and free(occupied, x1, y1, x2, y2)
-    end
-
     if not wanted then
         st.slot, st.wait, st.better = nil, 0, 0
     else
         ---@type integer|nil
         local best = nil
         for i = 1, #self.offsets do
-            if fits(i) then
+            if fits(occupied, spot, ox, self.offsets[i]) then
                 best = i
                 break
             end
@@ -150,7 +156,7 @@ function LabelSlots:place(key, spot, occupied, wanted)
                 st.slot, st.wait, st.better = best, 0, 0
                 if st.alpha <= 0 then st.ox, st.oy = ox, self.offsets[best] * s end
             end
-        elseif best == slot or fits(slot) then
+        elseif best == slot or fits(occupied, spot, ox, self.offsets[slot]) then
             st.wait = 0
             st.better = (best and best < slot) and st.better + dt or 0
             if best and st.better >= RETURN then st.slot, st.better = best, 0 end
@@ -171,7 +177,7 @@ function LabelSlots:place(key, spot, occupied, wanted)
     ---@type number[]|nil
     local box = nil
     if slot then
-        local x1, y1, x2, y2 = boxOf(slot)
+        local x1, y1, x2, y2 = boxOf(spot, ox, self.offsets[slot])
         box = { x1, y1, x2, y2 }
         occupied[#occupied + 1] = box
     end

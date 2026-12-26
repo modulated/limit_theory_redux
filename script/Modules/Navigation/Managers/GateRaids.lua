@@ -45,6 +45,7 @@ local GateRaids = { timer = nil }
 
 local BAD, GOOD = { 1.0, 0.75, 0.35 }, { 0.55, 0.85, 1.0 }
 
+---@return { every: number[], drainTo: number, darkChance: number, darkFor: number[], relight: { units: integer, pay: number } }
 local function cfg() return Config.game.gatefire.raids end
 
 ---@type RNG|nil

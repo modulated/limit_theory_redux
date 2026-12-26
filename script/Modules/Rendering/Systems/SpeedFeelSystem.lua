@@ -113,6 +113,7 @@ function SpeedFeelSystem:disable()
     local audio = self.game and self.game.audio
     if audio and audio.stopFlightAudio then
         audio:stopFlightAudio()
+        audio:stopStationAudio()
     end
     self.flightAudioActive = false
     self:setDust(false)
@@ -120,6 +121,10 @@ function SpeedFeelSystem:disable()
     self.game = nil
     self:resetState()
 end
+
+-- Docked: how loud the station's own sound is, and the hum of it under that
+local STATION_LEVEL = 0.8
+local DOCKED_HUM = 0.4
 
 local HULL_TIMBRE = {
     S = 0.0,
@@ -145,6 +150,15 @@ local function shipHullTimbre(ship)
     return hullClass and HULL_TIMBRE[hullClass] or 0.35
 end
 
+---What kind of station's inside is heard at a dock (its archetype).
+---@param dock StationDock
+---@return string
+local function placeOf(dock)
+    if dock.hideout or dock.playerHideout then return "hideout" end
+    local station = dock.entity
+    return station and station:isValid() and station.stationArchetype or "outpost"
+end
+
 ---@param game Meridian
 ---@param drive { flight: number, boost: number, charge: number, travel: number, well: number }|nil
 ---@param boosting number
@@ -166,8 +180,14 @@ function SpeedFeelSystem:updateFlightAudio(game, drive, boosting, paused)
     if audio.setFlightAudioTimbre then
         audio:setFlightAudioTimbre(shipHullTimbre(game.playerShip))
     end
-    local docked = game.docked ~= nil and 1.0 or 0.0
-    if drive and docked < 0.5 then
+    local dock = game.docked
+    if dock then
+        audio:playStationAudio(placeOf(dock), vol * STATION_LEVEL)
+    else
+        audio:stopStationAudio()
+    end
+    local docked = dock and DOCKED_HUM or 0.0
+    if drive and not dock then
         audio:setFlightAudioState(
             drive.flight or 0,
             math.max(drive.boost or 0, boosting or 0),

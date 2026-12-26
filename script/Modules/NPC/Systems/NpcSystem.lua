@@ -923,8 +923,7 @@ function NpcSystem:dock(npc, dock)
     -- (one in a cradle or a berth stays there, for all to see)
     npc.pilot.glide = nil
     if not npc.pilot.slip then
-        local render = npc.entity:get(RenderComp)
-        if render then render:setVisible(false) end
+        DockGlide.show(npc, false)
         npc.body:setPos(Position(dock.position.x, dock.position.y, dock.position.z))
     end
     local targetable = npc.entity:get(ConstructComponents.Targetable)
@@ -969,8 +968,7 @@ function NpcSystem:undock(npc)
         local p = self:dockingPoint(dock)
         npc.body:setPos(Position(p.x, p.y, p.z))
     end
-    local render = npc.entity:get(RenderComp)
-    if render then render:setVisible(true) end
+    DockGlide.show(npc, true)
     local targetable = npc.entity:get(ConstructComponents.Targetable)
     if targetable then targetable:setEnabled(true) end
     npc.body:setCollidable(true)
@@ -1153,8 +1151,10 @@ end
 ---@param seed GameSeed
 ---@param overrides NpcRoleStats|nil stats on top of the role's (a bounty target's:
 ---  tougher, bigger), and `label`
+---@param fit nil|fun(construction: ArmedShipConstruction): ArmedShipConstruction|nil fits a gunship out
+---  before it is armed, and says what its battery is built from (nil: no guns)
 ---@return NpcRecord|nil record
-function NpcSystem:spawn(role, position, seed, overrides)
+function NpcSystem:spawn(role, position, seed, overrides, fit)
     -- Never in the star's radiation, then clear of bodies and docks
     position = self:clearSpawnPosition(StarHazard.keepOut(self.game, position))
     local stats = Config.game.npc.roles[role]
@@ -1269,12 +1269,15 @@ function NpcSystem:spawn(role, position, seed, overrides)
             entity = construction.ship
             body = construction.shipBody
             entity:add(ConstructComponents.Targetable(faction, sizeClass))
-            battery = game.weaponCombat:addBattery(WeaponBattery(construction, {
+            ---@type ArmedShipConstruction|nil
+            local armed = construction
+            if fit then armed = fit(construction) end
+            battery = armed and game.weaponCombat:addBattery(WeaponBattery(armed, {
                 name = (stats.label or role) .. " " .. self.spawnCount,
                 aiActive = true,
                 team = faction,
                 hostileTeams = Factions.hostileTeams(faction),
-            }))
+            })) or nil
         else
             handle = game.constructManager:createTarget({
                 seed = seed,
@@ -1875,9 +1878,7 @@ function NpcSystem:update(dt)
                 record.wreckTimer = Config.game.npc.wreckTime
                 -- Blown apart: the hull and its guns go with the blast (the
                 -- record stays the wreck time, for what it drops and the log)
-                local wreck = record.entity
-                local render = wreck and wreck:isValid() and wreck:get(RenderComp)
-                if render then render:setVisible(false) end
+                DockGlide.show(record, false)
                 for _, turret in ipairs(record.battery and record.battery.turrets or {}) do
                     local te = turret.entity
                     local tr = te and te:isValid() and te:get(RenderComp)

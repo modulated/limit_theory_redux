@@ -144,18 +144,22 @@ function classOf(v)
     return mt and rawtype(mt) == "table" and rawget(mt, "__type") or nil
 end
 
+-- (a tail call, not a loop: LuaJIT compiles no loop that calls a loop)
+---@param c ClassDef|nil
+---@param cls ClassDef
+---@return boolean
+local function isOrExtends(c, cls)
+    if not c then return false end
+    return c == cls or isOrExtends(rawget(c, "__base"), cls)
+end
+
 --- Whether a value is an instance of `cls` or of a subclass of it.
 ---@generic T, C
 ---@param v T
 ---@param cls C a class made by Class or Subclass
 ---@return boolean
 function isInstance(v, cls)
-    local c = classOf(v)
-    while c do
-        if c == cls then return true end
-        c = rawget(c, "__base")
-    end
-    return false
+    return isOrExtends(classOf(v), cls)
 end
 
 --- Whether a value is a plain table: data, not an object. What walks into

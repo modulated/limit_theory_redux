@@ -6,8 +6,8 @@ use kira::{AudioManager, AudioManagerSettings, Tween};
 use super::convert::{amplitude_to_decibels, linear_tween};
 use super::{
     Heard, ProceduralFlightData, ProceduralFlightHandle, ProceduralMusicData,
-    ProceduralMusicHandle, ProceduralSfxData, SfxTarget, Sound, SoundInstance, VoiceData,
-    WeaponFamily, resolve_sfx_name,
+    ProceduralMusicHandle, ProceduralSfxData, ProceduralStationData, ProceduralStationHandle,
+    SfxTarget, Sound, SoundInstance, StationPlace, VoiceData, WeaponFamily, resolve_sfx_name,
 };
 use crate::math::*;
 
@@ -27,6 +27,8 @@ pub struct Audio {
     audio_origin: Position,
     procedural_music: Option<ProceduralMusicHandle>,
     procedural_flight: Option<ProceduralFlightHandle>,
+    procedural_station: Option<ProceduralStationHandle>,
+    stations_heard: u32,
 }
 
 #[luajit_ffi_gen::luajit_ffi]
@@ -63,6 +65,8 @@ impl Audio {
             audio_origin: Position::ZERO,
             procedural_music: None,
             procedural_flight: None,
+            procedural_station: None,
+            stations_heard: 0,
         }
     }
 
@@ -290,6 +294,42 @@ impl Audio {
         }
     }
 
+    /// Sound the inside of a station docked at, by its archetype: starts it, or
+    /// with the same one playing only sets its volume (0..1.5). Another in
+    /// place of it fades across.
+    pub fn play_station_audio(&mut self, archetype: &str, volume: f32) -> bool {
+        let place = StationPlace::from_name(archetype);
+        if let Some(handle) = &self.procedural_station
+            && handle.place == place
+        {
+            handle.params.set_volume(volume);
+            return true;
+        }
+        self.stop_station_audio();
+        let Some(backend) = &mut self.backend else {
+            return false;
+        };
+        self.stations_heard = self.stations_heard.wrapping_add(1);
+        let (data, handle) = ProceduralStationData::new(place, volume, self.stations_heard);
+        match backend.audio_manager.play(data) {
+            Ok(_) => {
+                self.procedural_station = Some(handle);
+                true
+            }
+            Err(e) => {
+                tracing::warn!("Audio::play_station_audio failed: {e}");
+                false
+            }
+        }
+    }
+
+    /// Fade out the inside of the station (idempotent).
+    pub fn stop_station_audio(&mut self) {
+        if let Some(handle) = self.procedural_station.take() {
+            handle.params.stop();
+        }
+    }
+
     /// Set the continuous flight soundscape volume (0..1.5).
     pub fn set_flight_audio_volume(&mut self, volume: f32) {
         if let Some(handle) = &self.procedural_flight {
@@ -476,6 +516,8 @@ mod tests {
             audio_origin: Position::ZERO,
             procedural_music: None,
             procedural_flight: None,
+            procedural_station: None,
+            stations_heard: 0,
         };
 
         tracing::subscriber::with_default(subscriber, || {
@@ -516,6 +558,8 @@ mod tests {
             audio_origin: Position::ZERO,
             procedural_music: None,
             procedural_flight: None,
+            procedural_station: None,
+            stations_heard: 0,
         };
 
         assert!(!audio.start_flight_audio(0.8));
@@ -523,6 +567,8 @@ mod tests {
         audio.set_flight_audio_state(0.6, 0.8, 0.2, 0.5, 0.3, 0.0);
         audio.set_flight_audio_timbre(0.7);
         audio.play_sfx_spatial("shield_hit", 0.9, 1.1, 0.2, -0.8);
+        assert!(!audio.play_station_audio("refinery", 0.5));
+        audio.stop_station_audio();
         audio.stop_flight_audio();
         assert!(audio.procedural_flight.is_none());
     }

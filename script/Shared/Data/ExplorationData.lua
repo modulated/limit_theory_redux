@@ -258,8 +258,7 @@ end
 
 --- Load and validate `res/data/salvage.toml`.
 ---@return SalvageConfig
-function ExplorationData.salvage()
-    if salvageCache then return salvageCache end
+local function loadSalvage()
     local file = "salvage.toml"
     local raw = Fields.of(Toml.load(file), file)
     local s = raw:optSub("settings")
@@ -356,10 +355,17 @@ function ExplorationData.salvage()
     return salvageCache
 end
 
+--- `res/data/salvage.toml`, loaded once.
+-- (apart from what loads it: LuaJIT compiles no caller of a function that
+-- holds closures, even where it returns before them)
+---@return SalvageConfig
+function ExplorationData.salvage()
+    return salvageCache or loadSalvage()
+end
+
 --- Load and validate `res/data/zones.toml`.
 ---@return ZonesConfig
-function ExplorationData.zones()
-    if zonesCache then return zonesCache end
+local function loadZones()
     local file = "zones.toml"
     local raw = Fields.of(Toml.load(file), file)
     local s = raw:optSub("settings")
@@ -440,6 +446,12 @@ function ExplorationData.zones()
         },
     }
     return zonesCache
+end
+
+--- `res/data/zones.toml`, loaded once (as `salvage`).
+---@return ZonesConfig
+function ExplorationData.zones()
+    return zonesCache or loadZones()
 end
 
 --- Filter a list of entries with `{ minHostility, maxHostility }` for a system's

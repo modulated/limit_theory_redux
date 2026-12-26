@@ -4,6 +4,7 @@ local Physics = require("Modules.Physics.Components")
 local Rendering = require("Modules.Rendering.Components")
 local CameraManager = require("Modules.Cameras.Managers.CameraManager")
 local Pipelines = require("Render.Pipelines")
+local Preload = require("Render.Preload")
 local SceneDepth = require("Render.SceneDepth")
 local ImpactGlare = require("Shared.Helpers.ImpactGlare")
 local Primitive = require("Shared.Gen.Primitive")
@@ -26,6 +27,23 @@ local shields = setmetatable({}, { __mode = "k" })
 ---@type table<Entity, { scale: number, alpha: number }> own-ship glare attenuation (weak: goes with the effect)
 local glareByEntity = setmetatable({}, { __mode = "k" })
 
+local function ensureShield()
+    if shieldMesh then return end
+    shieldMesh = Primitive.IcoSphere(3, 1.0)
+    shieldShader = Cache.Shader("effect/shieldhit_vert", "effect/shieldhit_draw")
+    ShieldBlock = shieldShader:blockType("DrawBlock")
+end
+
+local function ensureFlash()
+    if impactMesh then return end
+    impactMesh = Primitive.Billboard(-1, -1, 1, 1)
+    impactShader = Cache.Shader("billboard/quad_draw", "effect/pulsehead_draw")
+    DrawBlock = impactShader:blockType("DrawBlock")
+end
+
+Preload.Add(ensureShield)
+Preload.Add(ensureFlash)
+
 --- The struck shield's ripple: a sphere round the ship, hexagons lit round
 --- the hit (effect/shieldhit_draw).
 ---@param pass RenderPass
@@ -39,11 +57,7 @@ local function renderShield(pass, shield, color, fade, eye)
     local rbCmp = ship:get(Physics.RigidBody)
     local body = rbCmp and rbCmp:getRigidBody()
     if not body then return end
-    if not shieldMesh then
-        shieldMesh = Primitive.IcoSphere(3, 1.0)
-        shieldShader = Cache.Shader("effect/shieldhit_vert", "effect/shieldhit_draw")
-        ShieldBlock = shieldShader:blockType("DrawBlock")
-    end
+    ensureShield()
     local pos = body:getPos()
     local rot = body:getRot()
     local rt, up, fwd = rot:getRight(), rot:getUp(), rot:getForward()
@@ -99,11 +113,7 @@ local function render(entity, blendMode)
         return
     end
 
-    if not impactMesh then
-        impactMesh = Primitive.Billboard(-1, -1, 1, 1)
-        impactShader = Cache.Shader("billboard/quad_draw", "effect/pulsehead_draw")
-        DrawBlock = impactShader:blockType("DrawBlock")
-    end
+    ensureFlash()
 
     local transform = entity:get(Physics.Transform)
     local pos = transform and transform:getPos()

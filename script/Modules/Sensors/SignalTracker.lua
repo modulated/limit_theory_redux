@@ -124,6 +124,7 @@ local SignalTracker = {
 ---@field now number sim time
 ---@field bounty boolean|nil
 
+---@return ConfigGameSensors
 local function cfg() return Config.game.sensors end
 
 --- Whether what a track follows is no more: an anomaly that collapsed, a

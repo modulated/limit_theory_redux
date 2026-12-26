@@ -110,6 +110,7 @@ end
 
 --- Hot-reload all cached shaders from disk.
 --- Returns the number of shaders successfully reloaded.
+---@return integer reloaded, integer failed
 function Cache.ReloadShaders()
     local count = 0
     local failed = 0

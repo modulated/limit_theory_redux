@@ -245,15 +245,11 @@ impl ShapeCache {
         }
         let converted_vertices = Self::convert_vertices(1.0, vertices);
         let converted_indices = Self::convert_indices(indices);
-        let (sender, receiver) = mpsc::channel();
-        rayon::spawn(move || {
-            // The receiver may be gone (the cache dropped it): nothing to do.
-            let _ = sender.send(Self::convex_decomposition_or_fallback(
-                &converted_vertices,
-                &converted_indices,
-            ));
-        });
-        self.convex_decomposition_pending = Some(receiver);
+        self.convex_decomposition_pending = Some(super::shape_store::request(
+            converted_vertices,
+            converted_indices,
+            Self::convex_decomposition_or_fallback,
+        ));
     }
 
     /// Whether the mesh's convex decomposition is known, so a body made from

@@ -124,6 +124,7 @@ end
 ---@return boolean
 function DeltaTimer:has(key) return self._timers[key] ~= nil end
 
+---@return string
 function DeltaTimer:__tostring()
     local lines = { "DeltaTimer {" }
     for k, e in pairs(self._timers) do

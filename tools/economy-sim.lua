@@ -581,6 +581,7 @@ do
         local a = arg[i]
         local opt = OPTION_BY_FLAG[a]
         if not opt then fail("unknown option " .. a .. " (try --help)") end
+        ---@return string
         local function nextArg()
             i = i + 1
             if not arg[i] then fail(a .. " wants a value") end

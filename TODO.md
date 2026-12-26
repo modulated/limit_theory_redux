@@ -26,21 +26,15 @@ In order: each step builds on the one before.
          different set each game. Places are their own reward: strange sights, places that do
          something, natural spectacle; no markers, no reward screen, no data to sell. The owner
          edits the list of places and lines first.
-   - [ ] **Station sounds:** a quiet bed of sound to go with the view inside each station type (a
-         trade hub's crowd, a shipyard's welding, a refinery's pour, an outpost's wind on the hull,
-         a hideout's drip and murmur).
-   - [ ] **Crew a spare hull:** give a parked ship to a pilot for a lower fee and wage than a hired
-         one. Its hold, mining gear and guns decide how well it does; it is lost if destroyed.
    - [ ] *Later:* boarding ships; passengers.
 
 ## 2. Performance
 
-- [ ] **JIT churn in play:** LuaJIT gives up on about 1,400 traces a second and spends some 40 ms a
-      second (4%) trying, in short loops that iterate `pairs`/`next` or run too few times
-      (`MarketTides.lua:103`, `ControlsHelp.lua:76`, `RenderCoreSystem.lua:1490`,
-      `ActionBinding.lua:212`). `LTHEORY_JITV=<file>` lists them.
-- [ ] **Lua garbage in play:** about 105 KB a frame at 300 fps, over half of it in `Meridian:onStateSim`:
-      `Position` copies, `NpcSystem:mapEntries` and `SensorModel`'s result tables each frame.
+- [ ] **Lua garbage in play:** about 60 KB a frame at 400 fps. The largest left: drawing the UI (18 KB)
+      and the sensors (3 KB: a `Position` per signature each frame, which contacts keep a reference to).
+- [ ] **The player's ship wrecked:** one frame of about 50 ms, `HullWreck.build` making the wreck.
+- [ ] **Collision shapes on macOS:** the Windows and Linux releases carry them finished
+      (`doc/releasing.md`); a Mac still makes its own in the first game.
 - [ ] **Stack overflow seen once** (main thread, 24 s into a new game, 2026-12-26) in 1 of 17
       runs, with LuaJIT's sampling profiler (`jit.profile`, 1 ms) on. Not reproduced since; none in
       the 9 runs without the profiler.
@@ -71,8 +65,7 @@ In order: each step builds on the one before.
       (`engine/lib/phx/src/engine/event_bus/bus.rs`), replace `FrameTimer` `HashMap` with fixed
       array, and avoid dummy `PhysicsWorld` alloc in `RapierWrapper::replace`
       (`engine/lib/phx/src/physics/wrappers.rs`).
-- [ ] **LuaJIT hot paths:** hoist per-frame `require(...)` calls and migrate `WeaponCombatSystem`
-      / `CameraSystem` off `Registry:iterEntities` coroutines to `view`;
+- [ ] **LuaJIT hot paths:** hoist per-frame `require(...)` calls;
       cache view models/timers in `StationTabs` instead of rebuilding/sorting
       every frame; preallocate scratch tables in `EnginePlumeSystem`, `AsteroidFieldSystem`,
       `NpcSystem`, and `RenderCoreSystem`; cache `ffi.typeof` in

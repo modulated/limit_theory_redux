@@ -30,6 +30,7 @@ local RenderComp        = require("Modules.Rendering.Components").Render
 ---@field step fun(ctx: NpcSystem, npc: NpcRecord, dt: number): boolean
 ---@field makeRoom fun(slip: DockSlip)
 ---@field drop fun(npc: NpcRecord)
+---@field show fun(npc: NpcRecord, shown: boolean)
 local DockGlide = {}
 
 --- How near the player has to be to the station, and the ship to it, in
@@ -48,11 +49,17 @@ local function apart(a, b)
     return math.sqrt(x * x + y * y + z * z)
 end
 
+--- Show or hide a ship, with whatever is on its mounts.
 ---@param npc NpcRecord
 ---@param shown boolean
-local function show(npc, shown)
-    local render = npc.entity:isValid() and npc.entity:get(RenderComp)
+function DockGlide.show(npc, shown)
+    if not npc.entity:isValid() then return end
+    local render = npc.entity:get(RenderComp)
     if render then render:setVisible(shown) end
+    for _, turret in ipairs(npc.entity.turretHandles or {}) do
+        local mounted = turret.entity and turret.entity:isValid() and turret.entity:get(RenderComp)
+        if mounted then mounted:setVisible(shown) end
+    end
 end
 
 --- Whether the player could see a ship dock here.
@@ -81,7 +88,7 @@ function DockGlide.makeRoom(slip)
     slip.holder = nil
     if not holder or holder.pilot.slip ~= slip then return end
     holder.pilot.slip = nil
-    if holder.pilot.docked then show(holder, false) end
+    if holder.pilot.docked then DockGlide.show(holder, false) end
 end
 
 --- Give up the way in or out: the ship flies on by itself from where it is.

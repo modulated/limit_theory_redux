@@ -483,6 +483,47 @@ end
 
 local function noopIterator() end
 
+-- The iterators most code uses keep their place in a table handed to the
+-- loop instead of in a closure: LuaJIT doesn't compile what makes closures,
+-- which left every loop over the registry and its callers interpreted.
+-- Backwards, so a component may be removed while it is visited.
+
+---@class (exact) RegistryWalk
+---@field dense Component[] what is walked
+---@field i integer the place last visited
+---@field other table<EntityId, Component>|nil the second component's, by entity
+---@field swapped boolean|nil `dense` holds the second component asked for
+
+---@param walk RegistryWalk
+---@return Entity|nil, Component|nil
+local function nextOfOne(walk)
+    local dense = walk.dense
+    local i, len = walk.i - 1, #dense
+    if i > len then i = len end
+    walk.i = i
+    if i < 1 then return nil end
+    local comp = dense[i]
+    return Entity(comp:getEntityId()), comp
+end
+
+---@param walk RegistryWalk
+---@return Entity|nil, Component|nil, Component|nil
+local function nextOfTwo(walk)
+    local dense, other = walk.dense, walk.other
+    ---@cast other -nil
+    local i, len = walk.i - 1, #dense
+    if i > len then i = len end
+    walk.i = i
+    if i < 1 then return nil end
+    local comp = dense[i]
+    local id = comp:getEntityId()
+    local match = other[id]
+    -- (not a loop: one in here would keep the caller's from being compiled)
+    if not match then return nextOfTwo(walk) end
+    if walk.swapped then return Entity(id), match, comp end
+    return Entity(id), comp, match
+end
+
 local unpackTable = table.unpack or unpack
 
 ---@generic T1, T2, T3, T4, T5
@@ -493,6 +534,7 @@ local unpackTable = table.unpack or unpack
 ---@param t5? T5
 ---@param ... ComponentType
 ---@return fun(): Entity, T1, T2, T3, T4, T5
+---@return RegistryWalk|nil walk what the loop hands the iterator
 function Registry:iterEntities(t1, t2, t3, t4, t5, ...)
     if t1 == nil then
         return noopIterator
@@ -515,43 +557,27 @@ function Registry:iterEntities(t1, t2, t3, t4, t5, ...)
             return noopIterator
         end
 
+        -- Walk the shorter one; the state says which came first in the call
         if len1 <= len2 then
-            local sp2 = s2.sparse
-            local i = len1 + 1
-            local function step()
-                i = i - 1
-                local len = #d1
-                if i > len then i = len end
-                if i < 1 then return nil end
-                local c1 = d1[i]
-                local id = c1:getEntityId()
-                local c2 = sp2[id]
-                if c2 then
-                    return Entity(id), c1, c2
-                end
-                return step()
-            end
-            return step
-        else
-            local sp1 = s1.sparse
-            local i = len2 + 1
-            local function step()
-                i = i - 1
-                local len = #d2
-                if i > len then i = len end
-                if i < 1 then return nil end
-                local c2 = d2[i]
-                local id = c2:getEntityId()
-                local c1 = sp1[id]
-                if c1 then
-                    return Entity(id), c1, c2
-                end
-                return step()
-            end
-            return step
+            return nextOfTwo, { dense = d1, other = s2.sparse, i = len1 + 1 }
         end
+        return nextOfTwo, { dense = d2, other = s1.sparse, i = len2 + 1, swapped = true }
     end
 
+    return self:iterMany(t1, t2, t3, t4, t5, ...)
+end
+
+--- `iterEntities` of three components or more.
+---@generic T1, T2, T3, T4, T5
+---@param t1 T1
+---@param t2 T2
+---@param t3 T3
+---@param t4? T4
+---@param t5? T5
+---@param ... ComponentType
+---@return fun(): Entity, T1, T2, T3, T4, T5
+function Registry:iterMany(t1, t2, t3, t4, t5, ...)
+    local storages = self.components
     if t4 == nil then
         ---@type ComponentStorage|nil, ComponentStorage|nil, ComponentStorage|nil
         local s1, s2, s3 = storages[t1], storages[t2], storages[t3]
@@ -744,26 +770,14 @@ end
 ---@generic T
 ---@param componentType T
 ---@return fun(): Entity, T
+---@return RegistryWalk|nil walk what the loop hands the iterator
 function Registry:view(componentType)
     local storage = self.components[componentType]
     if not storage or not storage.dense or #storage.dense == 0 then
         return noopIterator
     end
 
-    local dense = storage.dense
-    local i = #dense + 1
-
-    return function()
-        i = i - 1
-        local len = #dense
-        if i > len then
-            i = len
-        end
-        if i >= 1 then
-            local comp = dense[i]
-            return Entity(comp:getEntityId()), comp
-        end
-    end
+    return nextOfOne, { dense = storage.dense, i = #storage.dense + 1 }
 end
 
 -- Alias
@@ -773,9 +787,9 @@ Registry.iterComponentsByType = Registry.view
 ---@param componentType T
 ---@param callback fun(entity: Entity, component: T)
 function Registry:each(componentType, callback)
-    ---@type fun(): Entity|nil, Component|nil
-    local iter = self:view(componentType)
-    for entity, comp in iter do
+    ---@type (fun(): Entity|nil, Component|nil), RegistryWalk|nil
+    local step, walk = self:view(componentType)
+    for entity, comp in step, walk do
         callback(entity, comp)
     end
 end

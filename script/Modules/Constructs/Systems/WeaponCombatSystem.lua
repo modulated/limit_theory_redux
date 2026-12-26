@@ -36,6 +36,7 @@ local WeaponTrackingSystem = require("Modules.Constructs.Systems.WeaponTrackingS
 local WeaponSystem = require("Modules.Constructs.Systems.WeaponSystem")
 local ProjectileSystem = require("Modules.Constructs.Systems.ProjectileSystem")
 local BeamSystem = require("Modules.Constructs.Systems.BeamSystem")
+local WeaponBattery = require("Modules.Constructs.Systems.WeaponBattery")
 local ExplosionEffectEntity = require("Modules.Constructs.Entities.ExplosionEffectEntity")
 local Pulse = require("Modules.Constructs.Effects.Pulse")
 local Sfx = require("Shared.Audio.Sfx")
@@ -283,12 +284,7 @@ function WeaponCombatSystem:syncRider(rider)
     if not (rider.root and rider.root:isValid() and rider.shipBodyComponent and rider.shipBody) then
         return false
     end
-    local parentRotation = rider.shipBody:getRot()
-    for _, turret in ipairs(rider.turrets) do
-        turret.body:setPos(rider.shipBodyComponent:toWorldScaled(
-            turret.bodyLocalPosition or turret.localPosition))
-        turret.body:setRot(parentRotation * turret.localRotation)
-    end
+    WeaponBattery.placeTurrets(rider.shipBody, rider.turrets, #rider.turrets)
     return true
 end
 
@@ -344,6 +340,9 @@ function WeaponCombatSystem:collectProjectiles()
     return list
 end
 
+-- Where the contact being looked at is (refreshTargets)
+local contactPos = Position()
+
 ---The live contacts this frame, as stable candidate records, indexed in ContactIndex.
 ---@param dt number
 ---@return WeaponContact[]
@@ -373,7 +372,7 @@ function WeaponCombatSystem:refreshTargets(dt)
         if targetable:isEnabled() and body and not (health and health:isDestroyed()) then
             local entityId = entity.id
             local record = targets[entityId]
-            local position = body:getPos()
+            local position = body:getPos(contactPos)
             if not record or record.body ~= body then
                 local team = targetable:getTeam()
                 local sizeClass = targetable:getSizeClass()

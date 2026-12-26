@@ -473,6 +473,7 @@ function SystemSurveyLog:salvageSitesIn(systemId)
     return out
 end
 
+---@return table<string, number>
 local function cartoCfg()
     local c = Config and Config.game and Config.game.contracts
     return (c and c.survey and c.survey.cartographics) or {

@@ -55,6 +55,7 @@ end
 function HeadlessEnv.createRNG(seed)
     local state = (seed or 1) * 2654435761 % 0x7FFFFFFF
     if state == 0 then state = 1 end
+    ---@return integer
     local function nextValue()
         state = (state * 48271) % 0x7FFFFFFF
         return state

@@ -832,27 +832,8 @@ mod tests {
         let dir = std::env::var("SFX_WAV_DIR").unwrap_or_else(|_| "sfx-wav".into());
         std::fs::create_dir_all(&dir).expect("a directory for the files");
         let write = |name: &str, (l, r): (Vec<f32>, Vec<f32>)| {
-            let mut bytes = Vec::with_capacity(44 + l.len() * 4);
-            let data_len = (l.len() * 4) as u32;
-            bytes.extend_from_slice(b"RIFF");
-            bytes.extend_from_slice(&(36 + data_len).to_le_bytes());
-            bytes.extend_from_slice(b"WAVEfmt ");
-            bytes.extend_from_slice(&16u32.to_le_bytes());
-            bytes.extend_from_slice(&1u16.to_le_bytes());
-            bytes.extend_from_slice(&2u16.to_le_bytes());
-            bytes.extend_from_slice(&(RATE as u32).to_le_bytes());
-            bytes.extend_from_slice(&(RATE as u32 * 4).to_le_bytes());
-            bytes.extend_from_slice(&4u16.to_le_bytes());
-            bytes.extend_from_slice(&16u16.to_le_bytes());
-            bytes.extend_from_slice(b"data");
-            bytes.extend_from_slice(&data_len.to_le_bytes());
-            for (a, b) in l.iter().zip(&r) {
-                for s in [a, b] {
-                    let v = (s.clamp(-1.0, 1.0) * 32767.0) as i16;
-                    bytes.extend_from_slice(&v.to_le_bytes());
-                }
-            }
-            std::fs::write(format!("{dir}/{name}.wav"), bytes).expect("written");
+            let path = std::path::PathBuf::from(format!("{dir}/{name}.wav"));
+            super::super::dsp::write_wav(&path, RATE as u32, l.into_iter().zip(r));
         };
         for name in [
             "cannon", "flak", "rail", "laser", "beam", "plasma", "missile",

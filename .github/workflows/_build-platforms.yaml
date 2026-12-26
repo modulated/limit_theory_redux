@@ -61,10 +61,14 @@ jobs:
         run: |
           set -euo pipefail
           ./tools/ci/stage_release.sh dist
-          # A copy, so nothing the run writes is shipped
+          # A copy, so nothing the run writes is shipped, but for the collision
+          # shapes of the hulls: a player's first game then needn't make them
           cp -R dist "${RUNNER_TEMP}/trial"
-          cd /
-          "${RUNNER_TEMP}/trial/meridian" --headless --frames 60
+          export MERIDIAN_SHAPES_DIR="${PWD}/dist/res/shapes"
+          (cd / && "${RUNNER_TEMP}/trial/meridian" --headless --frames 60)
+          shapes=(dist/res/shapes/*.shape)
+          [[ -f "${shapes[0]}" ]] || { echo "The run stored no collision shapes" >&2; exit 1; }
+          echo "Collision shapes shipped: ${#shapes[@]}"
       - name: Upload distributable
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -172,10 +176,14 @@ jobs:
         run: |
           set -euo pipefail
           ./tools/ci/stage_release.sh dist
-          # A copy, so nothing the run writes is shipped
+          # A copy, so nothing the run writes is shipped, but for the collision
+          # shapes of the hulls: a player's first game then needn't make them
           cp -R dist "${RUNNER_TEMP}/trial"
-          cd /
-          "${RUNNER_TEMP}/trial/meridian" --headless --frames 60
+          export MERIDIAN_SHAPES_DIR="${PWD}/dist/res/shapes"
+          (cd / && "${RUNNER_TEMP}/trial/meridian" --headless --frames 60)
+          shapes=(dist/res/shapes/*.shape)
+          [[ -f "${shapes[0]}" ]] || { echo "The run stored no collision shapes" >&2; exit 1; }
+          echo "Collision shapes shipped: ${#shapes[@]}"
       - name: Upload distributable
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
