@@ -33,8 +33,8 @@
      `cancel-in-progress: false`;
    - `_bump-version.yaml` keeps the `bump` job runnable on non-main refs and
      checks `GITHUB_REF` against `refs/heads/main` in its first step.
-8. `.github/workflows/lua-check.yaml` lists every local Lua ratchet `.py` and
-   `.json` pair imported by `tools/ci/lua_check.py` under both
+8. `.github/workflows/lua-check.yaml` lists every local Lua checker `.py`
+   module imported by `tools/ci/lua_check.py` under both
    `on.pull_request.paths` and `on.push.paths`.
 
 Exit status 1 with a list of problems, 0 when clean.
@@ -1048,14 +1048,12 @@ def _check_lua_check_ratchet_paths(
             continue
         paths_line, listed = event_paths[event]
         for mod in ratchets:
-            exts = (".py", ".json") if (repo_root / "tools" / "ci" / f"{mod}.json").is_file() else (".py",)
-            for ext in exts:
-                expected = f"tools/ci/{mod}{ext}"
-                if expected not in listed:
-                    out.append(
-                        f"{path}:{paths_line}: on.{event}.paths is missing Lua "
-                        f"ratchet file '{expected}' (imported by tools/ci/lua_check.py)"
-                    )
+            expected = f"tools/ci/{mod}.py"
+            if expected not in listed:
+                out.append(
+                    f"{path}:{paths_line}: on.{event}.paths is missing Lua "
+                    f"ratchet file '{expected}' (imported by tools/ci/lua_check.py)"
+                )
     return out
 
 
