@@ -38,7 +38,7 @@ function Widgets.itemTexture(item)
         state.atlasExists = Cache.Texture ~= nil and Resource ~= nil and Resource.Exists(ResourceType.Tex2D, "item/atlas")
     end
     if not state.atlasExists then return nil, nil end
-    return Cache.Texture("item/atlas", false), uv
+    return Cache.Texture("item/atlas", true), uv
 end
 
 local RESOURCE_GROUPS = {
