@@ -24,12 +24,25 @@ patrols and gunfire report it); in earshot it is a signal to scan down
 (doc/script/sensors.md). A pulse finds it faster, but it hears the pulse and
 goes quiet.
 
-**Missing:** the targets fight like any pirate (a tier adds hull and escorts,
-no tactics).
+From Rogue up a target has a trick of its own, two from Marauder, three for a
+Dreadnought, and a nemesis of any rank one more (`BountyTricks`,
+`Config.game.bounties.tricks`). The board does not say which: the player finds
+out in the fight. It cloaks and leaves false signals (a pulse, or a scan of the
+right one, finds it); it calls for more ships (kill it first, or jam it: a
+Hushbox, a Banshee's wail or a Silence Engine); it waits among asteroids, drops
+mines and runs for cover; its escorts hold its shield up (kill them first, or
+draw it away); it charges its guns for one huge volley (boost aside: it is weak
+after); it has set gun turrets where the player finds it; it sends out drones
+that eat the shield (flak clears them, and they die with it); nearly dead, it
+comes to blow itself up beside the player (keep away, or finish it from range);
+its shield throws energy fire back for a while (hold fire, or use rails, flak
+and missiles); or it jams a slot of the action bar for a few seconds. About a
+third of hunts also turn out to be something else, which the board does not say
+(`Config.game.bounties.events`): it offers a bribe (hail it to accept, and it
+owes you one or comes back tougher), it is busy with a freighter, another clan
+or a fresh rift, or the posting was bait, and pays more for it.
 
 **Ideas:**
-- Signature abilities by tier: a cloak, decoys, calling for help, a
-  reinforcement wave at half hull (Monster Hunter: each hunt its own fight).
 - A wanted poster: a line of story; a bonus for bringing one in disabled
   (Elite's and Cowboy Bebop's bounties).
 

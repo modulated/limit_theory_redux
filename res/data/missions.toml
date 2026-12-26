@@ -21,6 +21,133 @@ minHostility = 2
 interval     = { min = 240, max = 480 }
 distance     = 4.5
 
+# What a target does besides shoot (Modules/NPC/BountyTricks.lua). Distances in
+# km, times in seconds, hulls and damage as shares. `perTier`: how many tricks a
+# target of each tier has; a nemesis has one more.
+[bounties.tricks]
+reach   = 400
+fight   = 140
+perTier = [0, 0, 1, 1, 2, 2, 3]   # and a nemesis one more
+
+# Cloaks and leaves false copies on the sensors
+[bounties.tricks.vanish]
+hull       = 0.65
+lasts      = 18
+every      = 35
+times      = 2
+copies     = 4
+drift      = 5     # km a second
+away       = 120
+pulseReach = 800
+
+# Calls for more ships, unless it is stopped in time
+[bounties.tricks.help]
+hull     = 0.5
+takes    = 14
+ships    = 2
+distance = 30    # inside the leash of an escort (its detectRange), or they break off
+
+# Drops mines, and runs for the nearest asteroids or gravity well
+[bounties.tricks.traps]
+hull       = 0.85
+every      = 6
+count      = 6
+reach      = 80
+arms       = 2
+wakes      = 25
+speed      = 2.5   # km a second
+blast      = 2.5
+damage     = 0.12  # of a ship's full shield and hull
+lasts      = 60
+size       = 0.12
+coverHull  = 0.6
+coverReach = 400
+
+# Its escorts hold its shield up while one of them is this near
+[bounties.tricks.link]
+reach = 25
+
+# Holds its fire to charge, then everything at once; weak after
+[bounties.tricks.overload]
+first  = 8
+charge = 5
+fires  = 4
+power  = 3.0
+weak   = 8
+soft   = 1.6     # how much more damage it takes
+every  = 22
+glow   = 14
+
+# Guns round the place where the player finds it
+[bounties.tricks.turrets]
+role    = "pirateGun"
+arrives = 150
+ring    = 16
+reach   = 60
+perTier = [2, 2, 2, 2, 3, 3, 4]
+tougher = 0.5    # hull, for each tier up
+
+# Small drones that eat the player's shield
+[bounties.tricks.swarm]
+role  = "pirateDrone"
+hull  = 0.9
+count = 8
+times = 2
+every = 40
+bites = 3
+drain = 0.012    # of a full shield a second, each
+
+# Nearly dead, it comes to blow itself up beside the player
+[bounties.tricks.last]
+hull   = 0.2
+takes  = 12
+speed  = 10
+touch  = 3
+blast  = 12
+damage = 0.45    # within half of that; less farther off
+size   = 1.6
+glow   = 16
+
+# Throws energy fire back for a while
+[bounties.tricks.mirror]
+first = 7
+every = 22
+warns = 1.5
+lasts = 6
+share = 0.4
+glow  = 10
+
+# Jams a slot of the action bar
+[bounties.tricks.jam]
+first = 10
+every = 26
+lasts = 5
+
+# What a hunt may turn out to be; the board never says
+[bounties.events]
+chance = 0.35
+
+[bounties.events.bribe]
+hull      = 0.4
+stands    = 15
+share     = 0.7    # of the reward
+owes      = 0.5    # chance it repays the favour; else it comes back tougher
+repayHull = 0.5    # the player's hull, when it comes to help
+helps     = 90
+
+[bounties.events.caught]
+reach         = 300
+distance      = 30
+rivals        = 2
+freighterHull = 3.0
+thanks        = 0.25 # of the reward
+standing      = 0.04
+
+[bounties.events.setup]
+reach  = 80
+ships  = 2
+reward = 1.6
+
 [bounties.tiersByHostility]
 "0" = [1, 2]
 "1" = [1, 2]

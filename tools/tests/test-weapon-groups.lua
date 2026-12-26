@@ -198,6 +198,13 @@ check(game.asked == "guild" and next(battery.mountFocus) == nil, "the guns wait 
 game.hostilityAccepted.guild = true
 game:updateWeaponGroups()
 check(battery.mountFocus.m1 == c and game.confirmation == nil, "and fire once it is accepted")
+local SlotJam = require("Modules.Constructs.Managers.SlotJam")
+SlotJam.start(ActionBar.groupRef(1), (game.simTime or 0) + 5)
+game:updateWeaponGroups()
+check(next(battery.mountFocus) == nil and game:groupOrder(1) ~= nil, "jammed, a group holds fire and keeps its target")
+SlotJam.clear()
+game:updateWeaponGroups()
+check(battery.mountFocus.m1 == c, "and fires again after")
 game:stackGroups(1, 2)
 game:updateWeaponGroups()
 check(game:groupOrder(1) == nil and next(battery.mountFocus) == nil, "a group stacked on one that is off goes off")

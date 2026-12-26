@@ -1,5 +1,6 @@
 local Toml = require("Shared.Data.Toml")
 local Fields = require("Shared.Data.Fields")
+local Units = require("Shared.Units")
 
 --- Loads gameplay balance tables from `res/data/npcs.toml` and
 --- `res/data/missions.toml` for `Config.game` (hostility tiers, NPC roles,
@@ -134,6 +135,83 @@ local function parseNpcRole(f)
         idleMin = f:optNum("idleMin"),
         idleMax = f:optNum("idleMax"),
         dockTime = f:optNum("dockTime"),
+    }
+end
+
+--- (bounties.tricks: distances in kilometres in the file)
+---@param f Fields
+---@return BountyTricksConfig
+local function parseBountyTricks(f)
+    local vanish, help, traps = f:sub("vanish"), f:sub("help"), f:sub("traps")
+    local overload, turrets, swarm = f:sub("overload"), f:sub("turrets"), f:sub("swarm")
+    local last, mirror, jam = f:sub("last"), f:sub("mirror"), f:sub("jam")
+    return {
+        reach = Units.km(f:num("reach", 0)), fight = Units.km(f:num("fight", 0)),
+        perTier = f:intList("perTier"),
+        vanish = {
+            hull = vanish:num("hull", 0), lasts = vanish:num("lasts", 0), every = vanish:num("every", 0),
+            times = vanish:int("times", 0), copies = vanish:int("copies", 0), drift = Units.km(vanish:num("drift", 0)),
+            away = Units.km(vanish:num("away", 0)), pulseReach = Units.km(vanish:num("pulseReach", 0)),
+        },
+        help = {
+            hull = help:num("hull", 0), takes = help:num("takes", 0), ships = help:int("ships", 0),
+            distance = Units.km(help:num("distance", 0)),
+        },
+        traps = {
+            hull = traps:num("hull", 0), every = traps:num("every", 0), count = traps:int("count", 0),
+            reach = Units.km(traps:num("reach", 0)), arms = traps:num("arms", 0), wakes = Units.km(traps:num("wakes", 0)),
+            speed = Units.km(traps:num("speed", 0)), blast = Units.km(traps:num("blast", 0)),
+            damage = traps:num("damage", 0), lasts = traps:num("lasts", 0), size = Units.km(traps:num("size", 0)),
+            coverHull = traps:num("coverHull", 0), coverReach = Units.km(traps:num("coverReach", 0)),
+        },
+        link = { reach = Units.km(f:sub("link"):num("reach", 0)) },
+        overload = {
+            first = overload:num("first", 0), charge = overload:num("charge", 0), fires = overload:num("fires", 0),
+            power = overload:num("power", 0), weak = overload:num("weak", 0), soft = overload:num("soft", 0),
+            every = overload:num("every", 0), glow = overload:num("glow", 0),
+        },
+        turrets = {
+            role = turrets:str("role"), arrives = Units.km(turrets:num("arrives", 0)), ring = Units.km(turrets:num("ring", 0)),
+            reach = Units.km(turrets:num("reach", 0)), perTier = turrets:intList("perTier"), tougher = turrets:num("tougher", 0),
+        },
+        swarm = {
+            role = swarm:str("role"), hull = swarm:num("hull", 0), count = swarm:int("count", 0), times = swarm:int("times", 0),
+            every = swarm:num("every", 0), bites = Units.km(swarm:num("bites", 0)), drain = swarm:num("drain", 0),
+        },
+        last = {
+            hull = last:num("hull", 0), takes = last:num("takes", 0), speed = Units.km(last:num("speed", 0)),
+            touch = Units.km(last:num("touch", 0)), blast = Units.km(last:num("blast", 0)),
+            damage = last:num("damage", 0), size = Units.km(last:num("size", 0)), glow = last:num("glow", 0),
+        },
+        mirror = {
+            first = mirror:num("first", 0), every = mirror:num("every", 0), warns = mirror:num("warns", 0),
+            lasts = mirror:num("lasts", 0), share = mirror:num("share", 0), glow = mirror:num("glow", 0),
+        },
+        jam = {
+            first = jam:num("first", 0), every = jam:num("every", 0), lasts = jam:num("lasts", 0),
+        },
+    }
+end
+
+--- (bounties.events: the same)
+---@param f Fields
+---@return BountyEventsConfig
+local function parseBountyEvents(f)
+    local bribe, caught, setup = f:sub("bribe"), f:sub("caught"), f:sub("setup")
+    return {
+        chance = f:num("chance", 0),
+        bribe = {
+            hull = bribe:num("hull", 0), stands = bribe:num("stands", 0), share = bribe:num("share", 0),
+            owes = bribe:num("owes", 0), repayHull = bribe:num("repayHull", 0), helps = bribe:num("helps", 0),
+        },
+        caught = {
+            reach = Units.km(caught:num("reach", 0)), distance = Units.km(caught:num("distance", 0)),
+            rivals = caught:int("rivals", 0), freighterHull = caught:num("freighterHull", 0),
+            thanks = caught:num("thanks", 0), standing = caught:num("standing", 0),
+        },
+        setup = {
+            reach = Units.km(setup:num("reach", 0)), ships = setup:int("ships", 0), reward = setup:num("reward", 0),
+        },
     }
 end
 
@@ -341,6 +419,8 @@ function BalanceData.missions()
             },
             distance = bRevenge:num("distance", 0),
         },
+        tricks = parseBountyTricks(b:sub("tricks")),
+        events = parseBountyEvents(b:sub("events")),
         tiersByHostility = intKeyMap(tiersByHostilityStr),
         tiers = bTiers,
     }

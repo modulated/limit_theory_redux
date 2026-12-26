@@ -729,6 +729,10 @@ end
 ---@param t SignalTrack
 function SignalTracker:identify(game, t)
     if not stageFsmOf(t):to(SignalTracker.Stage.Identified, t.key) then return end
+    if t.kind == "ship" and require("Modules.NPC.BountyTricks").scanned(game, t) then
+        self.status = "False signal"
+        return
+    end
     t.identified = true
     t.progress = 1
     require("Modules.Progression.Academy"):note("signal")
@@ -936,6 +940,7 @@ function SignalTracker:pulse(game)
             narrowed = narrowed + 1
         end
     end
+    require("Modules.NPC.BountyTricks").pulsed(game)
     -- Who heard it
     local heard = 0
     for _, record in ipairs(game.npcs and game.npcs.records or {}) do

@@ -141,6 +141,7 @@ end
 ---@field tethered? boolean tied to the player by a Conjoined Fate
 ---@field wake? boolean a Warpscent Tracker is on its wake
 ---@field disguise? boolean out of a rift, and pretending to be something else (RiftHunters)
+---@field minor? boolean a drone sent at the player: no bounty, wreck or grudge (BountyTricks)
 ---@field noWarp? boolean it never warps, however far it is going (Drifter)
 ---@field mind? fun(record: NpcRecord, ctx: NpcSystem): NpcAction what decides for it, in place of Think (Encounters)
 ---@field dreaded? boolean it has faced a Dread Standard already
@@ -980,6 +981,7 @@ end
 --- Whether a pilot can still see a ship it is after: the player's ship
 --- vanishes when it docks, and when cloaked is seen only close by (half
 --- again its cloaked detection range, so a chase isn't dropped at once).
+--- A guard also sees what the ship it guards sees.
 ---@param npc NpcRecord
 ---@param entity Entity
 ---@return boolean
@@ -994,7 +996,10 @@ function NpcSystem:canSee(npc, entity)
     if not pos then return false end
     local stats = npc.pilot.stats
     local reach = (stats.detectRange or 6) * (stats.sensor or 1) * silenced * self.playerDetection * 1.5
-    return self:distance(npc, pos) <= reach
+    if self:distance(npc, pos) <= reach then return true end
+    local charge = npc.isGuard and npc.charge
+    if not charge or charge == npc or silenced < 1 or not self:isGuarding(charge) then return false end
+    return not charge.isGuard and self:canSee(charge, entity)
 end
 
 --- The NPC record of a ship, or nil (not an NPC, or gone).
@@ -1814,7 +1819,8 @@ local function steer(flight, record, dt)
     if goal then
         local speedMult = FlightModifierHelper.abilitySpeedMultiplier(record.entity)
         flight:steer(record.entity.id, record.body, true, goal.x, goal.y, goal.z, goal.range,
-            stats.maxSpeed * goal.speedFactor * speedMult, stats.accel,
+            -- (told to go faster than it can, it pushes that much harder too)
+            stats.maxSpeed * goal.speedFactor * speedMult, stats.accel * math.max(1, goal.speedFactor),
             stats.turnRate * FlightModifierHelper.gaze(record.entity), v.x, v.y, v.z, dt)
     else
         flight:steer(record.entity.id, record.body, false, 0, 0, 0, 0, 0, stats.accel, stats.turnRate,

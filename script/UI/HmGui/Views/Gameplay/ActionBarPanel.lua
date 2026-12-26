@@ -265,6 +265,36 @@ local function drawSlot(index, info, highlight, slotSize, width, scale)
     })
 end
 
+--- A slot something is jamming: closed, crossed off by a word, with the
+--- seconds left of it.
+---@param index integer
+---@param iconTex Tex2D|nil
+---@param left number seconds
+---@param slotSize number
+---@param width number
+---@param scale number
+---@return boolean
+local function drawJammed(index, iconTex, left, slotSize, width, scale)
+    return HudSlot.draw({
+        size = slotSize,
+        width = width,
+        scale = scale,
+        frameColor = C.hostile,
+        frameFill = 1,
+        frameThickness = 2.6,
+        icon = iconTex,
+        iconColor = E.alpha(C.dim, 0.45),
+        key = WeaponsPanel.slotKey(index),
+        keyTextColor = C.dim,
+        keyBorderColor = C.hostile,
+        readout = string.format("%.0fs", math.ceil(left)),
+        readoutColor = C.hostile,
+        readoutBold = true,
+        line = "Jammed",
+        lineColor = C.hostile,
+    })
+end
+
 function ActionBarPanel.render()
     local game = Meridian
     if not (game and game.playerShip and game.isTravelGame and game:isTravelGame())
@@ -331,7 +361,12 @@ function ActionBarPanel.render()
         local info = nil
         ---@type boolean
         local on
-        if status then
+        local jam = game:slotJam(i)
+        if jam then
+            info = not status and game:actionSlot(i) or nil
+            on = drawJammed(i, status and WeaponsPanel.icon(status.lead.classKey)
+                or info and HotbarMark.texture(info.icon, info.kind) or nil, jam, slotSize, column, s)
+        elseif status then
             on = WeaponsPanel.drawGroup(status, i, slotSize, column, s, target, press ~= nil)
         else
             info = game:actionSlot(i)

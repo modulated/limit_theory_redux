@@ -1090,7 +1090,7 @@ function Meridian:onCombatKill(event)
     -- (what only pretended to be a ship: nobody is wronged by its end)
     local fallen = self.npcs and self.npcs:recordOf(event.target)
     if fallen and fallen.disguise then require("Modules.NPC.RiftHunters").unmask(fallen) end
-    if not self.npcs then return end
+    if not self.npcs or (fallen and fallen.minor) then return end
     -- Who shot whom down, NPC or not: a pirate that kills a hauler takes
     -- its cargo home (onNpcDestroyed)
     local victim = self.npcs:recordOf(event.target)
@@ -1167,6 +1167,7 @@ end
 --- A bounty target down: its voucher, to cash at a station.
 ---@param contract BountyContract
 function Meridian:announceVoucher(contract)
+    require("Modules.NPC.BountyTricks").claimed(self, contract)
     FeedbackCue.emit("bounty_voucher")
     ShipVoice.play("bounty_eliminated", { skipCue = true })
     self:logMessage(string.format("%s '%s' destroyed. Return to any lawful station to redeem your reward.",
@@ -1675,6 +1676,7 @@ function Meridian:onStateSim(data)
     require("Modules.NPC.StrayRaids").update(self, dt)
     require("Modules.NPC.RiftEntities").update(self, dt)
     require("Modules.NPC.RiftHunters").update(self, dt)
+    require("Modules.NPC.BountyTricks").update(self, dt)
     require("Modules.NPC.LostDrones").update(self)
     require("Modules.CelestialObjects.Managers.SkyEvents"):update(self, dt)
     require("Modules.NPC.Outcasts").update(self, dt)

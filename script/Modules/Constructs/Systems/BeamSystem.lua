@@ -413,7 +413,7 @@ function BeamSystem:update(state, dt)
             if hullDamage > 0 then
                 targetHealth:setCurrentHealth(targetHealth:getCurrentHealth() - hullDamage)
             end
-            ModuleTraits.struck(target, sourceShip, thrown)
+            ModuleTraits.struck(target, sourceShip, thrown, profile and profile.key)
             ModuleTraits.gaze(target, sourceShip, damageDuration)
             -- Who hit what, and whether this tick was the killing blow (CombatLog)
             if state.reportDamage then

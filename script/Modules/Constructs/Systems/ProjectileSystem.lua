@@ -1112,7 +1112,7 @@ local function strikeContact(self, field, at, record, entity)
         if hullDamage > 0 then
             self:applyDamage(record, impactHealth, hullDamage)
         end
-        if wasAlive then ModuleTraits.struck(entity, srcShip, thrown) end
+        if wasAlive then ModuleTraits.struck(entity, srcShip, thrown, profile and profile.key) end
         require("Modules.NPC.RiftEntities").struck(entity, srcShip, record.weaponId, hitPosition)
         local battery = assert(record.battery, "a shot in flight has its battery")
         if wasAlive and battery.reportDamage then

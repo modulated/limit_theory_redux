@@ -15,6 +15,7 @@ return function(MeridianClass, D)
     local SystemOverview = D.SystemOverview
     local ActionBar = D.ActionBar
     local WeaponGroups = require("Modules.Constructs.Managers.WeaponGroups")
+    local SlotJam = require("Modules.Constructs.Managers.SlotJam")
 
 ------------------------------------------------------------------------------
 -- The player's guns fire when told to, a group at a time. Select a target and
@@ -435,13 +436,17 @@ function Meridian:updateWeaponGroups()
     for i = #extra, 1, -1 do extra[i] = nil end
     for k in pairs(focus) do focus[k] = nil end
     local groups = self:gunGroups()
+    ---@param group integer
+    ---@return boolean
+    local function jammed(group) return SlotJam.left(ActionBar.groupRef(group), self.simTime or 0) ~= nil end
     for _, mountId in ipairs(battery.mountIds or {}) do
-        local order = orders[groups[mountId] or 1]
-        if order and not order.waiting then focus[mountId] = order.entity end
+        local group = groups[mountId] or 1
+        local order = orders[group]
+        if order and not order.waiting and not jammed(group) then focus[mountId] = order.entity end
     end
     for group = 1, WeaponGroups.MAX do
         local order = orders[group]
-        if order and not order.waiting then
+        if order and not order.waiting and not jammed(group) then
             extra[#extra + 1] = order.entity
             -- (a station is only reached this way: WeaponCombatSystem)
             if order.entity.stationArchetype then battery.attackEntity = order.entity end

@@ -364,6 +364,40 @@ turnRate = 0.4
 detectRange = 10
 offenseTier = 6
 
+# What a bounty target sets round itself, or sends out (Modules/NPC/BountyTricks)
+[npc.roles.pirateGun]
+faction = "pirate"
+label = "Gun Turret"
+gunship = true
+hull = 4
+archetype = "ironGun"
+scale = 0.022
+sizeClass = "medium"
+maxHealth = 450
+maxShield = 0
+shieldRegen = 0
+armor = 4
+maxSpeed = 0
+accel = 0
+turnRate = 0.6
+detectRange = 6
+offenseTier = 2
+
+[npc.roles.pirateDrone]
+faction = "pirate"
+label = "Drone"
+gunship = false
+archetype = "stinger"
+scale = 0.007
+sizeClass = "small"
+maxHealth = 40
+maxShield = 0
+shieldRegen = 0
+maxSpeed = 1.1
+accel = 0.7
+turnRate = 2.6
+detectRange = 6
+
 [npc.roles.pirateMerchant]
 faction = "pirate"
 label = "Pirate Merchant"

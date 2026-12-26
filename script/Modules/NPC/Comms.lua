@@ -26,6 +26,7 @@ local Loaded = require("Shared.Helpers.Loaded")
 ---@field bountyDossier fun(game: Meridian|nil, offer: { callsign: string, tier: integer, systemId: integer|nil, area: string|nil, nemesis: BountyNemesis|nil }): BountyDossier
 ---@field emitDistress fun(game: Meridian, victim: NpcRecord, _attacker?: Entity|nil): boolean
 ---@field emitResponderDispatch fun(game: Meridian, responder: NpcRecord, victim: NpcRecord): boolean
+---@field emitBountyLine fun(game: Meridian, record: NpcRecord, contract: BountyContract, line: BountyLine, opts?: { reward: string }|nil): boolean
 ---@field emitBountyTaunt fun(game: Meridian, record: NpcRecord, contract: BountyContract, event: "engage"|"flee", gate?: JumpGatePlacement|nil): boolean
 ---@field emitHunterTaunt fun(game: Meridian|nil, hunter: NpcRecord, realmFaction: string): boolean
 ---@field emitSalvageLog fun(game: Meridian, site: SalvageSite, kind: "discover"|"cache", extraSeed?: CommsSeed): boolean
@@ -107,9 +108,10 @@ end
 ---@return integer
 function Comms.hash(seed)
     local s = tostring(seed or 0)
-    local h = 2166136261
+    local h = 2166136261 % 2147483647
     for i = 1, #s do
-        h = (h * 16777619 + string.byte(s, i)) % 2147483647
+        -- (small enough for the product to stay exact: past 2^53 the low digits go)
+        h = (h * 1000003 + string.byte(s, i)) % 2147483647
     end
     return h
 end
@@ -625,6 +627,32 @@ function Comms.emitResponderDispatch(game, responder, victim)
         faction = responder.faction,
         senderKey = senderKey,
         senderCooldown = 12.0,
+        channelCooldown = 0.0,
+    })
+end
+
+---@alias BountyLine "vanish"|"help"|"traps"|"link"|"overload"|"turrets"|"swarm"|"last"|"mirror"|"jam"|"setup"|"bribe"|"bribe_taken"|"bribe_refused"
+
+--- Something a bounty target says as it pulls a trick (Modules/NPC/BountyTricks).
+---@param game Meridian
+---@param record NpcRecord
+---@param contract BountyContract
+---@param line BountyLine
+---@param opts { reward: string }|nil
+---@return boolean emitted
+function Comms.emitBountyLine(game, record, contract, line, opts)
+    local tokens = Comms.context(game, {
+        callsign = contract.callsign,
+        faction = record.faction,
+        clanFaction = contract.clanFaction or record.faction,
+        clanName = contract.clanName,
+        position = record.body and record.body:getPos() or nil,
+        reward = opts and opts.reward,
+    })
+    local tpl = Comms.pick(CommsData.bucket("bounty", line), contract.callsign .. ":" .. line, "{callsign}: ...")
+    return Comms.emit(game, "comms", Comms.format(tpl, tokens), {
+        faction = record.faction,
+        senderKey = "bounty:" .. contract.callsign .. ":" .. line,
         channelCooldown = 0.0,
     })
 end

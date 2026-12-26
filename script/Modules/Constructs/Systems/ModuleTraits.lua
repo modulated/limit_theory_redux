@@ -23,6 +23,7 @@ local Units = require("Shared.Units")
 ---@field VEIL_SHARE number
 ---@field VEIL_DARK number
 ---@field THORN_REACH number
+---@field ENERGY table<string, boolean>
 ---@field LEARN_OVER number
 ---@field WARHORN_REACH number
 ---@field WARHORN_TIME number
@@ -30,7 +31,7 @@ local Units = require("Shared.Units")
 ---@field GAZE_TIME number
 ---@field GAZE_LINGER number
 ---@field incoming fun(target: Entity, damage: number, classKey: string|nil): number
----@field struck fun(target: Entity, source: Entity|nil, damage: number)
+---@field struck fun(target: Entity, source: Entity|nil, damage: number, classKey: string|nil)
 ---@field gaze fun(target: Entity, source: Entity|nil, held: number)
 ---@field thrustScale fun(ship: Entity, depth: number): number
 ---@field onKill fun(ship: Entity, game: Meridian)
@@ -49,6 +50,8 @@ ModuleTraits.VEIL_SHARE = 0.15
 ModuleTraits.VEIL_DARK = 120
 --- Thornward: how close an attacker has to be to be hurt.
 ModuleTraits.THORN_REACH = Units.km(25)
+--- A mirror shield: the weapon classes it throws back.
+ModuleTraits.ENERGY = { laser = true, pulse_rifle = true, laser_bolt = true, capital_beam = true }
 --- Ashen Mantle: how much damage, in full shield-and-hulls of the ship, teaches it everything.
 ModuleTraits.LEARN_OVER = 0.75
 --- Warhorn: how far it carries, and for how long.
@@ -134,6 +137,7 @@ function ModuleTraits.incoming(target, damage, classKey)
 
     -- Hollow Crown: the flagship's shield stands in once the escort's is down
     local flight = target:get(ConstructComponents.ShipFlightControl)
+    if flight and flight.mirror and classKey and ModuleTraits.ENERGY[classKey] then return 0 end
     local patron = flight and flight.shieldPatron
     if patron and patron:isValid() then
         local own = target:get(ConstructComponents.Defense)
@@ -148,13 +152,18 @@ function ModuleTraits.incoming(target, damage, classKey)
     return damage
 end
 
---- Thornward: part of a hit comes back at an attacker who is close.
+--- Thornward: part of a hit comes back at an attacker who is close. A mirror
+--- shield returns energy fire, from any distance.
 ---@param target Entity
 ---@param source Entity|nil
 ---@param damage number what was thrown at the target
-function ModuleTraits.struck(target, source, damage)
+---@param classKey string|nil the weapon class that hit
+function ModuleTraits.struck(target, source, damage, classKey)
     local loadout = loadoutOf(target)
     local share = loadout and loadout:getStat("thorns", 0) or 0
+    local flight = target.get and target:get(ConstructComponents.ShipFlightControl)
+    local mirror = flight and flight.mirror and classKey and ModuleTraits.ENERGY[classKey] and flight.mirror
+    if mirror then share = mirror end
     if share <= 0 or damage <= 0 or not source or source == target or not source:isValid() then return end
     local health = source:get(CoreComponents.Health)
     if not health or health:isDestroyed() then return end
@@ -163,7 +172,7 @@ function ModuleTraits.struck(target, source, damage)
     local a, b = at and at:getPos(), from and from:getPos()
     if not a or not b then return end
     local dx, dy, dz = b.x - a.x, b.y - a.y, b.z - a.z
-    if dx * dx + dy * dy + dz * dz > ModuleTraits.THORN_REACH ^ 2 then return end
+    if not mirror and dx * dx + dy * dy + dz * dz > ModuleTraits.THORN_REACH ^ 2 then return end
     local back = damage * share
     local hull = back
     local defense = source:get(ConstructComponents.Defense)
@@ -171,7 +180,7 @@ function ModuleTraits.struck(target, source, damage)
     if hull > 0 then health:setCurrentHealth(math.max(0, health:getCurrentHealth() - hull)) end
     local targetable = target:get(ConstructComponents.Targetable)
     CombatLog:report(target, targetable and targetable:getTeam() or nil, source, back, hull, health:isDestroyed(),
-        nil, "Thornward")
+        nil, mirror and "Mirror shield" or "Thornward")
 end
 
 --- A Gorgon's beams: the longer they hold a ship, the less it can fly or turn.

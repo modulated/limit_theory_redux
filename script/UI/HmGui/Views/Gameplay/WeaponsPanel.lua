@@ -85,7 +85,7 @@ end
 --- for tinting; `gun` for one with no class.
 ---@param classKey string|nil
 ---@return Tex2D
-local function icon(classKey)
+function WeaponsPanel.icon(classKey)
     return Cache.Texture("ui/weapon_" .. (classKey or "gun"), true)
 end
 
@@ -189,7 +189,7 @@ function WeaponsPanel.drawGroup(status, slot, size, width, scale, lit, quiet)
         frameSpread = spread + KICK * glow,
         frameThickness = (lead.firing or glow > 0.1 or lock > 0.1) and 2.8 or 2.2,
         frameTrough = gauge,
-        icon = icon(lead.classKey),
+        icon = WeaponsPanel.icon(lead.classKey),
         iconColor = E.alpha(lead.firing and C.hostile or (off and C.text or shotCol), a),
         iconSize = iconD,
         key = WeaponsPanel.slotKey(slot),

@@ -341,6 +341,111 @@ nemesis_flee = [
     "{callsign}: {clan} needs me alive, not heroic — breaking for the {gate} gate!",
 ]
 
+vanish = [
+    "{callsign}: Shoot at whichever one you like, hunter.",
+    "{callsign}: Go on. Which one am I?",
+    "{callsign}: You had me. Now you have five of me.",
+    "{callsign}: Your sensors believe anything, don't they?",
+    "{callsign}: Take your time. I'm the one near {area}.",
+]
+
+help = [
+    "{callsign}: {clan}, all ships near {area}: I need guns here, now!",
+    "{callsign}: Anyone from {clan} listening? Come and earn your share!",
+    "{callsign}: This is {callsign}. One hunter, already hurt. Come and finish them.",
+    "{callsign}: {clan}, I'm hit! Get over here!",
+    "{callsign}: Any friendly guns in {system}? I'll split the salvage!",
+]
+
+traps = [
+    "{callsign}: Follow me as close as you like.",
+    "{callsign}: Mind your step back there.",
+    "{callsign}: I left you something.",
+    "{callsign}: There's a reason nobody chases me twice.",
+    "{callsign}: Careful, hunter. The dark has teeth out here.",
+]
+link = [
+    "{callsign}: You'll go through every one of my people first.",
+    "{callsign}: My shield has friends. Does yours?",
+    "{callsign}: Keep shooting. They can do this all day.",
+    "{callsign}: Close up on me. Hold the shield.",
+    "{callsign}: You came alone, hunter. That was the mistake.",
+]
+overload = [
+    "{callsign}: Everything to the guns.",
+    "{callsign}: Hold still, hunter. This one's for you.",
+    "{callsign}: Burn the coils out if you have to. Charge them.",
+    "{callsign}: I only need to hit you once.",
+    "{callsign}: Do you see that glow? Take a good look.",
+]
+turrets = [
+    "{callsign}: You didn't think I'd wait out here without company?",
+    "{callsign}: Mind the guns. They don't like strangers.",
+    "{callsign}: I picked this spot, hunter. Look around you.",
+    "{callsign}: Come in. The guns are warm.",
+    "{callsign}: I sleep better with a few barrels round me.",
+]
+swarm = [
+    "{callsign}: Let them out. All of them.",
+    "{callsign}: How's your shield, hunter? Hungry little things.",
+    "{callsign}: Go on, swat them. I'll wait.",
+    "{callsign}: They're small. There are a lot of them.",
+    "{callsign}: Bays open. Strip that ship.",
+]
+last = [
+    "{callsign}: If I go, hunter, you're coming with me.",
+    "{callsign}: Pull the rods. All of them.",
+    "{callsign}: You wanted me close? Here I come.",
+    "{callsign}: Nobody collects on this ship.",
+    "{callsign}: Core's gone. Point us at them.",
+]
+mirror = [
+    "{callsign}: Go ahead. Shoot.",
+    "{callsign}: Let's see how you like your own guns.",
+    "{callsign}: Shield's turned. Send it back to them.",
+    "{callsign}: Everything you throw at me is yours to keep.",
+    "{callsign}: Careful, hunter. That one stings both ways.",
+]
+jam = [
+    "{callsign}: Try pressing that again.",
+    "{callsign}: Your ship's not listening to you, is it?",
+    "{callsign}: One switch at a time, hunter.",
+    "{callsign}: Funny. Your guns just went quiet.",
+    "{callsign}: I'm in their systems. Pick something and kill it.",
+]
+
+setup = [
+    "{callsign}: Who do you think posted that bounty?",
+    "{callsign}: You came alone. They said you would.",
+    "{callsign}: The board pays well for me. {clan} pays better for you.",
+    "{callsign}: Right on time. Everyone, this is the hunter I told you about.",
+    "{callsign}: That's close enough. Now, all together!",
+]
+
+bribe = [
+    "{callsign}: Wait. {reward}, yours now, and you never found me.",
+    "{callsign}: Hold your fire! {reward} says you lost my trail near {area}.",
+    "{callsign}: You want money? I have money. {reward}. Let me go.",
+    "{callsign}: {reward} to look the other way. Nobody has to know.",
+    "{callsign}: My ship's finished. Take {reward} and call it a day.",
+]
+
+bribe_taken = [
+    "{callsign}: Smart. I'll remember this.",
+    "{callsign}: Done. We were never here.",
+    "{callsign}: It's sent. Don't follow me.",
+    "{callsign}: You're not like the others, hunter.",
+    "{callsign}: Pleasure doing business in {system}.",
+]
+
+bribe_refused = [
+    "{callsign}: Have it your way.",
+    "{callsign}: Then you'll have to work for it!",
+    "{callsign}: Should have taken the money, hunter.",
+    "{callsign}: That was your last good offer.",
+    "{callsign}: Fine. Guns it is.",
+]
+
 nemesis_dossier = [
     "Intercepted taunt: \"Tell the board to raise the price — I'm not done with this hunter.\"",
     "Last transmission logged by {realm} listening post: \"Still alive, still flying {clan} colors.\"",

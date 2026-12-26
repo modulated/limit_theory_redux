@@ -643,6 +643,7 @@ function Meridian:mapNpcs()
     if not here then return entries end
     local cfg = Config.game.sensors
     local LockRange = require("Shared.Helpers.LockRange")
+    local BountyTricks = require("Modules.NPC.BountyTricks")
     local Deception = require("Modules.Constructs.Systems.Deception")
     local scan = self:fitStat("scanRange", 1) * Deception.sensorScale(self)
     local reach = self:fitStat("signatureRange", 1)
@@ -666,10 +667,13 @@ function Meridian:mapNpcs()
         local detectAt = cfg.detectRange * scan * reach * (0.25 + loud)
         local key = SignalTracker.shipKey(npc.entity)
         local reveal = Config.game.debug and Config.game.debug.revealShips
-        if reveal or npc.faction == Factions.Player or d <= identifyAt or Deception.revealed(self, record)
+        -- (a bounty target that has cloaked is one signal among its false copies)
+        local hidden = contract ~= nil and BountyTricks.hidden(record)
+        if hidden then detectAt = math.max(detectAt, d) end
+        if not hidden and (reveal or npc.faction == Factions.Player or d <= identifyAt or Deception.revealed(self, record)
             or (d <= detectAt and SignalTracker:isIdentified(key))
             -- (what is targeted stays known for as long as its lock holds)
-            or (self:isTarget(npc.entity) and d <= LockRange.of(scan, reach, loud)) then
+            or (self:isTarget(npc.entity) and d <= LockRange.of(scan, reach, loud))) then
             if contract then
                 contract.shownOffset = nil
                 contract.sighting = { kind = "identified" }
@@ -703,6 +707,11 @@ function Meridian:mapNpcs()
                 label = label, loudness = loud, now = now, bounty = contract ~= nil,
             })
             if contract then contract.shownOffset = offset end
+            local seen = hidden and record and BountyTricks.lastSeen(record)
+            if contract and seen then
+                contract.shownOffset = { x = seen.x - p.x, y = seen.y - p.y, z = seen.z - p.z }
+                contract.sighting = { kind = "lead", age = 0, source = "where it cloaked" }
+            end
             out[#out + 1] = {
                 entity = npc.entity, signature = true, sizeClass = npc.sizeClass, loudness = loud,
                 label = label,
@@ -737,6 +746,21 @@ function Meridian:mapNpcs()
                 bounty = true,
             }
         end
+    end
+    -- (each copy as the sensors have the real one)
+    for _, copy in ipairs(BountyTricks.copies()) do
+        local p = copy.body:getPos()
+        local d = math.sqrt((p.x - here.x) ^ 2 + (p.y - here.y) ^ 2 + (p.z - here.z) ^ 2)
+        local offset, track = SignalTracker:observe({
+            key = copy.key, kind = "ship", entity = copy.entity, pos = p, here = here,
+            noise = math.min(d * cfg.noiseShare, cfg.maxNoise) / accuracy, identifyAt = cfg.range * scan,
+            seed = tonumber(copy.entity.id % 1000003) or 0, label = copy.label, loudness = 0.5, now = now, bounty = true,
+        })
+        out[#out + 1] = {
+            entity = copy.entity, signature = true, sizeClass = copy.sizeClass, loudness = 0.5, label = copy.label,
+            color = { 1.0, 0.82, 0.3 }, offset = offset, uncertainty = track.shownSigma or track.sigma,
+            trackKey = copy.key, bounty = true,
+        }
     end
     for _, s in ipairs(SalvageSites:mapEntries(self)) do
         out[#out + 1] = s
