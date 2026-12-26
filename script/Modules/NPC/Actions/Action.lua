@@ -23,6 +23,7 @@
 ---@field target? NpcTarget what it is about: a ship or a place
 ---@field started? boolean
 ---@field dock? StationDock the station it is about to dock at
+---@field redirectTo? fun(self: NpcAction, dock: StationDock, position: NpcPoint|Position)
 local Action = Class("NpcAction")
 
 ---@return string

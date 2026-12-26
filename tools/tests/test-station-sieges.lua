@@ -406,5 +406,289 @@ arrive()
 check(math.abs(hullOf(docks[2]) - 0.5) < 0.05, "and what was damaged comes back damaged")
 StationSieges.reset()
 
+print("7. Contracts, escorts, boards, and relief cleanup")
+local ContractBoard = require("Modules.Economy.Managers.ContractBoard")
+local ConvoyAction = require("Modules.NPC.Actions.Convoy")
+local ConvoyLifecycle = require("Modules.NPC.ConvoyLifecycle")
+local Relief = require("Modules.Economy.Managers.Relief")
+local Renown = require("Modules.NPC.Renown")
+local FactionRanks = require("Modules.NPC.FactionRanks")
+
+---@class (exact) TestContractExtra
+---@field itemId integer|nil
+---@field units integer|nil
+---@field destKey string|nil
+---@field destLabel string|nil
+---@field destSystem integer|nil
+---@field collateral number|nil
+---@field ready boolean|nil
+---@field expiresAt number|nil
+---@field convoy string|nil
+---@field escortTo ContractEscortTarget|nil
+---@field record NpcRecord|nil
+
+---@param kind ContractKind
+---@param issuer StationDock
+---@param extra TestContractExtra|nil
+---@return Contract
+local function makeActiveContract(kind, issuer, extra)
+    ---@type string
+    local title = string.format("%s test", kind)
+    ---@type Contract
+    local k = {
+        id = ContractBoard.nextId,
+        kind = kind,
+        title = title,
+        reward = 1000,
+        issuerKey = issuer.key,
+        issuerLabel = issuer.label,
+        issuerSystem = 1,
+        issuerFaction = issuer.faction,
+    }
+    if extra then
+        k.itemId = extra.itemId
+        k.units = extra.units
+        k.destKey = extra.destKey
+        k.destLabel = extra.destLabel
+        k.destSystem = extra.destSystem
+        k.collateral = extra.collateral
+        k.ready = extra.ready
+        k.expiresAt = extra.expiresAt
+        k.convoy = extra.convoy
+        k.escortTo = extra.escortTo
+        k.record = extra.record
+    end
+    if not k.ready and k.expiresAt == nil then
+        k.expiresAt = (game.simTime or 0) + 600
+    end
+    ContractBoard.nextId = ContractBoard.nextId + 1
+    ContractBoard.contracts[#ContractBoard.contracts + 1] = k
+    return k
+end
+
+-- 7a. Destroyed pirate hideout with no other hideout voids pirate contracts & refunds collateral
+StationSieges.reset()
+ContractBoard:reset()
+Relief:reset()
+Reputation:reset()
+Renown:reset()
+FactionRanks:reset()
+said = {}
+arrive()
+hub, den = docks[1], docks[3]
+local pirateProcure = makeActiveContract("procure", den, { itemId = ore.id, units = 5 })
+local pirateSmuggle = makeActiveContract("smuggle", den, {
+    itemId = ore.id, units = 4, destKey = hub.key, destLabel = hub.label, destSystem = 1, collateral = 1200,
+})
+local pirateReady = makeActiveContract("raid", den, { ready = true, expiresAt = nil })
+PlayerWallet.balance = 5000
+local lawfulStandingBefore = Reputation:get(owner)
+local renownBefore = Renown.points
+local rankMeritBefore = FactionRanks:meritOf(owner)
+StationSieges.fall(game, den, "siege")
+check(#ContractBoard.contracts == 0, "destroyed sole hideout voids all its pirate contracts instead of moving them to lawful stations")
+check(ContractBoard.lifecycleState(pirateProcure) == ContractBoard.State.Void
+    and ContractBoard.lifecycleState(pirateSmuggle) == ContractBoard.State.Void
+    and ContractBoard.lifecycleState(pirateReady) == ContractBoard.State.Void,
+    "active and ready pirate contracts transition to Void")
+check(PlayerWallet.balance == 6200, "voided smuggle contract refunds player collateral")
+check(Reputation:get(owner) == lawfulStandingBefore and Renown.points == renownBefore
+    and FactionRanks:meritOf(owner) == rankMeritBefore,
+    "destroyed hideout grants no lawful standing, Renown, or FactionRanks via contracts")
+check(told("voided"), "settlement log reports voided contracts")
+
+-- 7b. Destroyed pirate hideout with another open hideout transfers without collapsing
+StationSieges.reset()
+ContractBoard:reset()
+said = {}
+arrive()
+hub, den = docks[1], docks[3]
+local den2 = build(4, "hideout")
+docks[#docks + 1] = den2
+spots[#spots + 1] = den2.position
+local denProcure = makeActiveContract("procure", den, { itemId = ore.id, units = 5 })
+local denSmuggle = makeActiveContract("smuggle", den, {
+    itemId = ore.id, units = 4, destKey = hub.key, destLabel = hub.label, destSystem = 1, collateral = 1000,
+})
+StationSieges.fall(game, den, "player")
+check(denProcure.issuerKey == den2.key and denProcure.issuerFaction == den2.faction,
+    "pirate procurement transfers to another open hideout")
+check(denSmuggle.issuerKey == den2.key and denSmuggle.destKey == hub.key and denSmuggle.issuerKey ~= denSmuggle.destKey,
+    "pirate smuggle transfers issuer to open hideout without collapsing into destKey")
+check(told("transferred to " .. den2.label), "settlement log reports transferred contracts")
+
+-- 7c. Destroyed lawful station with only a player outpost voids contracts (outpost still takes ships/homeStation)
+StationSieges.reset()
+ContractBoard:reset()
+PlayerFleet:reset()
+ShipInsurance:reset()
+said = {}
+for i = #docks, 1, -1 do docks[i] = nil end
+for i = #spots, 1, -1 do spots[i] = nil end
+local soloLawful = build(1, "tradeHub")
+local outpostEntity = env.makeMockShip({ name = "My Outpost", health = 100, shield = 0, sizeClass = "capital",
+    pos = { x = 150, y = 0, z = 0 } })
+outpostEntity:add(EconomyComponents.Stock())
+---@type StationDock
+local playerOutpost = {
+    entity = outpostEntity, label = "My Outpost", key = "p:1", position = Position(150, 0, 0), radius = 1,
+    faction = Factions.Player,
+    outpost = {
+        id = 1, kind = "depot", name = "My Outpost", systemId = 1, anchorId = "o:1:1",
+        position = { x = 150, y = 0, z = 0 }, income = { taxes = 0, sales = 0, purchases = 0 },
+    },
+}
+docks[1], docks[2] = soloLawful, playerOutpost
+spots[1], spots[2] = soloLawful.position, playerOutpost.position
+StationSieges.enter(game)
+local outpostCourier = makeActiveContract("courier", soloLawful, {
+    itemId = ore.id, units = 3, destKey = "2:1", destLabel = "Far Hub", destSystem = 2, collateral = 800,
+})
+local outpostReady = makeActiveContract("procure", soloLawful, { itemId = ore.id, units = 2, ready = true, expiresAt = nil })
+local soloInsured = assert(PlayerFleet:commission(assert(Hulls:get(1)), soloLawful.key))
+PlayerWallet.balance = 100000
+assert(ShipInsurance:buy(soloInsured, "hull"))
+local walletBeforeOutpostFall = PlayerWallet.balance
+rawset(mock, "homeStation", { key = soloLawful.key, systemId = 1, name = soloLawful.label })
+StationSieges.fall(game, soloLawful, "siege")
+check(#ContractBoard.contracts == 0
+    and ContractBoard.lifecycleState(outpostCourier) == ContractBoard.State.Void
+    and ContractBoard.lifecycleState(outpostReady) == ContractBoard.State.Void,
+    "contracts never transfer to a player outpost and void cleanly")
+check(PlayerWallet.balance == walletBeforeOutpostFall + 800, "voided courier refunds collateral")
+check(game.homeStation ~= nil and game.homeStation.key == playerOutpost.key
+    and #PlayerFleet:parkedAt(playerOutpost.key) == 1,
+    "general refuge() still routes insured ships and homeStation to player outpost")
+
+-- 7d. Board clearing, offer pruning, offerValid, carrying collapse, escort reroute, and Relief cleanup
+StationSieges.reset()
+ContractBoard:reset()
+Relief:reset()
+said = {}
+arrive()
+hub, refinery = docks[1], docks[2]
+ContractBoard.boards[refinery.key] = { offers = { { kind = "procure", title = "stale", reward = 100, issuerKey = refinery.key, issuerLabel = refinery.label, issuerSystem = 1 } } }
+ContractBoard.boards[refinery.key .. ":survey"] = { offers = { { kind = "survey", title = "stale survey", reward = 100, issuerKey = refinery.key, issuerLabel = refinery.label, issuerSystem = 1 } } }
+ContractBoard.boards[hub.key] = {
+    offers = {
+        { kind = "courier", title = "to fallen", reward = 100, issuerKey = hub.key, issuerLabel = hub.label, issuerSystem = 1, destKey = refinery.key },
+        { kind = "escort", title = "escort to fallen", reward = 100, issuerKey = hub.key, issuerLabel = hub.label, issuerSystem = 1,
+          escortTo = { kind = "station", key = refinery.key, label = refinery.label, position = refinery.position } },
+        { kind = "courier", title = "to safe", reward = 100, issuerKey = hub.key, issuerLabel = hub.label, issuerSystem = 1, destKey = "2:9" },
+    },
+}
+local lawfulProcure = makeActiveContract("procure", refinery, { itemId = ore.id, units = 5 })
+local collapseCourier = makeActiveContract("courier", hub, {
+    itemId = ore.id, units = 5, destKey = refinery.key, destLabel = refinery.label, destSystem = 1, collateral = 900,
+})
+local convoyRecord = spawn(nil, "trader", Position(25, 0, 0), 9)
+local convoyAct = ConvoyAction({ position = refinery.position, dock = refinery })
+convoyRecord.convoy = {
+    contract = nil, total = 100, marks = { 0.5 }, nextMark = 1, totalWaves = 1,
+    lifecycle = ConvoyLifecycle.create(ConvoyLifecycle.State.Escorting), speed = 5, ambushers = {},
+}
+convoyRecord.pilot:pushAction(convoyAct)
+local rerouteEscort = makeActiveContract("escort", hub, {
+    convoy = "Bright Heron",
+    escortTo = { kind = "station", key = refinery.key, label = refinery.label, position = refinery.position },
+    record = convoyRecord,
+})
+convoyRecord.convoy.contract = rerouteEscort
+
+Relief.appeals = {
+    {
+        id = 1, kind = "rebuild", systemId = 1, key = refinery.key, label = refinery.label,
+        itemId = ore.id, need = 20, got = 0, funded = 0,
+        convoys = { { units = 20, arriveAt = 500, loss = 0.1, cost = 2500 } },
+        rivals = 0, severity = 1, owner = owner, postedAt = 10, expiresAt = 1000,
+    },
+    {
+        id = 2, kind = "shortage", systemId = 1, key = refinery.key, label = refinery.label,
+        itemId = ore.id, need = 10, got = 0, funded = 0, convoys = {},
+        rivals = 0, severity = 1, owner = owner, postedAt = 10, expiresAt = 1000,
+    },
+    {
+        id = 3, kind = "blockade", systemId = 1, key = nil, label = "SiegeHome",
+        itemId = nil, need = 5, got = 0, funded = 0, convoys = {},
+        rivals = 0, severity = 1, owner = owner, postedAt = 10, expiresAt = 1000,
+    },
+}
+PlayerWallet.balance = 10000
+StationSieges.fall(game, refinery, "siege")
+check(ContractBoard.boards[refinery.key] == nil and ContractBoard.boards[refinery.key .. ":survey"] == nil,
+    "fallen station boards and survey boards are cleared")
+check(#ContractBoard.boards[hub.key].offers == 1 and ContractBoard.boards[hub.key].offers[1].destKey == "2:9",
+    "offers on other boards referencing fallen station are pruned")
+check(not ContractBoard:offerValid(game, hub, {
+    kind = "courier", title = "check", reward = 100, postedAt = game.simTime,
+    issuerKey = hub.key, issuerLabel = hub.label, issuerSystem = 1, destKey = refinery.key,
+}), "offerValid rejects lost destination keys")
+check(lawfulProcure.issuerKey == hub.key, "lawful contract transfers to open lawful NPC refuge")
+check(ContractBoard.lifecycleState(collapseCourier) == ContractBoard.State.Void,
+    "carrying contract that would collapse issuerKey == destKey voids cleanly")
+check(rerouteEscort.escortTo ~= nil and rerouteEscort.escortTo.key == hub.key
+    and convoyAct.to.dock == hub and convoyAct.to.position == hub.position,
+    "active escort reroutes both escortTo and Convoy action target to lawful NPC refuge")
+check(#Relief.appeals == 1 and Relief.appeals[1].kind == "blockade",
+    "rebuild and shortage Relief appeals for fallen station close while blockade appeal stays")
+check(PlayerWallet.balance == 10000 + 900 + 2500,
+    "both voided courier collateral and unarrived Relief convoy cost are refunded")
+check(told("rerouted to " .. hub.label) and told("relief appeal"),
+    "settlement log reports rerouted escorts and cancelled relief appeals")
+
+-- 7e. Active escort with no NPC refuge abandons convoy & voids contract; Convoy:onUpdate guards lost dock
+StationSieges.reset()
+ContractBoard:reset()
+said = {}
+for i = #docks, 1, -1 do docks[i] = nil end
+for i = #spots, 1, -1 do spots[i] = nil end
+local soloTarget = build(2, "refinery")
+docks[1], docks[2] = soloTarget, playerOutpost
+spots[1], spots[2] = soloTarget.position, playerOutpost.position
+StationSieges.enter(game)
+local doomedConvoy = spawn(nil, "trader", Position(99, 0, 0), 11)
+local doomedAct = ConvoyAction({ position = soloTarget.position, dock = soloTarget })
+doomedConvoy.convoy = {
+    contract = nil, total = 50, marks = { 0.5 }, nextMark = 1, totalWaves = 1,
+    lifecycle = ConvoyLifecycle.create(ConvoyLifecycle.State.Escorting), speed = 5, ambushers = {},
+}
+doomedConvoy.pilot:pushAction(doomedAct)
+local doomedEscort = makeActiveContract("escort", soloTarget, {
+    convoy = "Quiet Mule",
+    escortTo = { kind = "station", key = soloTarget.key, label = soloTarget.label, position = soloTarget.position },
+    record = doomedConvoy,
+})
+doomedConvoy.convoy.contract = doomedEscort
+StationSieges.fall(game, soloTarget, "siege")
+check(ContractBoard.lifecycleState(doomedEscort) == ContractBoard.State.Void and #ContractBoard.contracts == 0,
+    "escort with no NPC refuge voids contract")
+check(ConvoyLifecycle.isAbandoned(doomedConvoy.convoy) and doomedEscort.record == nil,
+    "escort with no NPC refuge transitions convoy to Abandoned and releases it")
+
+-- Direct guard check on Convoy:onUpdate against a lost dock
+local guardConvoy = spawn(nil, "trader", soloTarget.position, 12)
+local guardAct = ConvoyAction({ position = soloTarget.position, dock = soloTarget })
+guardConvoy.convoy = {
+    contract = nil, total = 10, marks = { 0.5 }, nextMark = 1, totalWaves = 1,
+    lifecycle = ConvoyLifecycle.create(ConvoyLifecycle.State.Escorting), speed = 5, ambushers = {},
+}
+guardConvoy.pilot:pushAction(guardAct)
+local dockedAtWreck = false
+---@class (exact) StationSiegeMockNpcSystem : NpcSystem
+---@field __index? StationSiegeMockNpcSystem
+local StationSiegeMockNpcSystemMT = {}
+StationSiegeMockNpcSystemMT.__index = StationSiegeMockNpcSystemMT
+
+local fakeCtx = setmetatable({
+    canDock = function() return true end,
+    dock = function() dockedAtWreck = true end,
+}, StationSiegeMockNpcSystemMT)
+guardAct:onUpdate(guardConvoy, fakeCtx, 1.0)
+check(not dockedAtWreck and ConvoyLifecycle.isAbandoned(guardConvoy.convoy) and guardConvoy.pilot:isIdle(),
+    "Convoy:onUpdate abandons and finishes instead of docking at a lost station")
+StationSieges.reset()
+ContractBoard:reset()
+Relief:reset()
+
 print(string.format("test-station-sieges: %d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)
