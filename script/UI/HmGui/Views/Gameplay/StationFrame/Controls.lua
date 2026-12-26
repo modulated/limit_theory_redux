@@ -252,7 +252,7 @@ function Controls.button(label, opts)
         or (opts.width and math.min(14, math.max(0, math.floor(opts.width / 8))) or 14)
     if opts.pad ~= nil and opts.width then pad = math.min(pad, math.max(0, math.floor((opts.width - 1) / 2))) end
     Gui:setPadding(px(pad), 0)
-    local hover = enabled and Gui:isMouseOver(FocusType.Mouse) and not ScrollBar.anyHovered()
+    local hover = EdgeStyle.hover(enabled)
     -- Pressed: it lights up, and pulses brighter as it is clicked
     local glow = enabled and Motion.press("sf.button|" .. label, hover and not opts.hold) or 0
     ---@type Color
@@ -363,7 +363,7 @@ function Controls.segmented(options, current, opts)
         Gui:beginStackContainer()
         Gui:setFixedHeight(px(opts.height or 26))
         Gui:setPadding(px(opts.pad or 10), 0)
-        local hover = not on and Gui:isMouseOver(FocusType.Mouse)
+        local hover = EdgeStyle.hover(not on)
         Gui:setBackgroundColor(on and C.SELECT or (hover and C.HOVER or C.NONE))
         plainTxt(o.label, F.BODY_SEMI, opts.size or 12, on and C.ACCENT or (hover and C.TEXT or C.DIM))
         Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
@@ -395,7 +395,7 @@ function Controls.filters(list, current, width)
         Gui:beginStackContainer()
         if width then Gui:setFixedWidth(px(width)) end
         Gui:setFixedHeight(px(28))
-        local hover = Gui:isMouseOver(FocusType.Mouse)
+        local hover = EdgeStyle.hover(not on)
         plainTxt(f.label, F.BODY_SEMI, 13, (on or hover) and C.TEXT or C.DIM)
         Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
         if on then

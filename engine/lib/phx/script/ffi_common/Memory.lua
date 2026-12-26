@@ -25,6 +25,7 @@ do -- Global Symbol Table
         Realloc = libphx.Memory_Realloc,
     }
 
+    ---@type FfiMetatable<Memory>
     local mt = {}
 
     if onDef_Memory then onDef_Memory(Memory, mt) end

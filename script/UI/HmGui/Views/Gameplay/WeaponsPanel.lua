@@ -20,10 +20,10 @@ local C = E.color
 -- What each state looks like: the colour of the brackets and the icon, whether
 -- they blink, and the word for it (`quiet`: only in the tooltip)
 local STATE = {
-    ["firing"]       = { word = "Firing", color = C.hostile },
+    ["firing"]       = { word = "Firing", targetJoin = " at ", color = C.hostile },
     ["reloading"]    = { word = "Reloading", color = C.info, dim = 0.55 },
     ["ready"]        = { word = "Ready", color = C.teal },
-    ["aiming"]       = { word = "Aiming", color = C.gold },
+    ["aiming"]       = { word = "Aiming", targetJoin = " at ", color = C.gold },
     ["no sight"]     = { word = "Blocked", color = C.hostile, blink = true },
     ["out of range"] = { word = "Too far", color = C.hostile, blink = true },
     ["no ammo"]      = { word = "Empty", color = C.hostile, dim = 0.7 },
@@ -204,8 +204,8 @@ function WeaponsPanel.drawGroup(status, slot, size, width, scale, lit, quiet)
         tooltip = not quiet and {
             key = "weapon:" .. tostring(status.group),
             title = WeaponsPanel.contents(status.guns),
-            meta = st.word .. (order and " at " .. order.name or "")
-                .. (status.ammo and string.format("  ·  %d left", status.ammo) or ""),
+            meta = st.word .. (order and ((st.targetJoin or " · ") .. order.name) or "")
+                .. (status.ammo and string.format(" · %d left", status.ammo) or ""),
             metaColor = off and C.dim or shotCol,
             hints = {
                 string.format("Click or %s: %s", WeaponsPanel.slotKey(slot),

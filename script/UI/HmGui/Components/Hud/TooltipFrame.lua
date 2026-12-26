@@ -91,6 +91,40 @@ function TooltipFrame.lineHeight(font)
     return font:getLineHeight()
 end
 
+--- Break `text` into lines no wider than `maxW` (at whitespace boundaries; a
+--- single word wider than `maxW` is truncated), optionally capping at
+--- `maxLines` lines with an ellipsis on the final line when truncated.
+---@param text string|nil
+---@param font Font
+---@param maxW number
+---@param maxLines? integer
+---@return string[]
+function TooltipFrame.wrapText(text, font, maxW, maxLines)
+    ---@type string[]
+    local lines = {}
+    local cur = { line = "" }
+    for word in tostring(text or ""):gmatch("%S+") do
+        local candidate = cur.line == "" and word or (cur.line .. " " .. word)
+        if TooltipFrame.textWidth(font, candidate) <= maxW then
+            cur.line = candidate
+        else
+            if cur.line ~= "" then lines[#lines + 1] = cur.line end
+            cur.line = E.truncate(word, font, maxW)
+        end
+    end
+    if cur.line ~= "" then lines[#lines + 1] = cur.line end
+    if maxLines and #lines > maxLines then
+        ---@type string[]
+        local kept = {}
+        for i = 1, maxLines do kept[i] = lines[i] end
+        -- The next line's first word didn't fit after this one, so this
+        -- always cuts, and ends in the ellipsis
+        kept[maxLines] = E.truncate(kept[maxLines] .. " " .. lines[maxLines + 1], font, maxW)
+        lines = kept
+    end
+    return lines
+end
+
 --- Compute viewport-clamped top-left coordinates (window px) for a
 --- cursor-anchored tooltip of scaled size `scaledW` x `scaledH`.
 ---@param cursorX number

@@ -6,6 +6,7 @@ do -- Global Symbol Table
     CollisionGroup = {
     }
 
+    ---@type FfiMetatable<CollisionGroup>
     local mt = {}
 
     if onDef_CollisionGroup then onDef_CollisionGroup(CollisionGroup, mt) end

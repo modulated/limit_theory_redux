@@ -54,7 +54,8 @@ local HARVEST_TRANSITIONS = {
 ---@field mountId? string
 ---@field progress? number
 ---@field gained? number
----@field permitted? boolean it was the player's to cut when the laser started (MiningClaims)
+---@field permitted? boolean the rock was not poached when the laser started (MiningClaims)
+---@field hadPermit? boolean the player held an active mining permit when the laser started (MiningClaims)
 ---@field rock? MineableRockInfo
 ---@field deploy? number
 ---@field releaseLeft? number

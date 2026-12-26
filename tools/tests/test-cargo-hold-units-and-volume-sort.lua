@@ -339,6 +339,13 @@ local stubEdgeStyle = {
     fitWidth = function(w) return w end,
     menuItem = function() return false, false end,
     tab = function() return false, false end,
+    ---@param enabled boolean|nil
+    ---@return boolean
+    hover = function(enabled)
+        if enabled == false then return false end
+        return Gui:isMouseOver(FocusType.Mouse)
+    end,
+    wantInteractCursor = noop,
 }
 
 HeadlessEnv.setPreload("UI.HmGui.Styles.EdgeStyle", function() return stubEdgeStyle end)
