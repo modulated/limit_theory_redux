@@ -107,6 +107,7 @@ local CLEARANCE_TRANSITIONS = {
 ---@field departing { ship: Entity, from: Position, out: Vec3f, reach: number, speed: number, elapsed: number }|nil a ship on its way clear of the station it left
 ---@field mouths table<string, StationPort> where the player docked at each station, by its key
 ---@field isActive fun(): boolean
+---@field isClamped fun(): boolean
 ---@field plan fun(from: Position|BerthPoint, forward: Vec3f|BerthPoint, speed: number, berth: CapitalBerthRecord, length: number, pace?: number): BerthPath
 ---@field mouth fun(dock: StationDock, port: StationPort, ship: Entity, through?: boolean): CapitalBerthRecord
 ---@field fly fun(rb: RigidBody, path: BerthPath, elapsed: number, lining: boolean, dt: number): boolean, boolean, number
@@ -152,6 +153,13 @@ end)
 ---@return boolean
 function BerthApproach.isActive()
     return not approachFsm:is(ApproachState.Idle)
+end
+
+--- Whether the active approach has reached the clamped or fading phase.
+---@return boolean
+function BerthApproach.isClamped()
+    local state = approachFsm:get()
+    return state == ApproachState.Clamped or state == ApproachState.Fading
 end
 
 --- Centralize approach exit cleanup when returning to `idle`.
