@@ -458,8 +458,9 @@ Config.game = {
 
     -- Stations destroyed (Modules/NPC/StationSieges.lua).
     stationSieges = {
-        hull     = { tradeHub = 90000, shipyard = 80000, refinery = 70000, miningOutpost = 55000, hideout = 60000 },
+        hull     = { tradeHub = 90000, shipyard = 80000, refinery = 70000, garrison = 140000, miningOutpost = 55000, hideout = 60000 },
         shield   = 0.3,   -- shields, as a share of the hull
+        shields  = { garrison = 0.5 }, -- ...and of these
         recharge = 420,   -- seconds to fill them
         armor    = 6,
         floor    = 0.05,  -- of its hull: below this it is falling, or crippled
@@ -482,6 +483,35 @@ Config.game = {
         -- (`damage`: left to itself, about eight minutes to destroy one)
         besiegers = { every = { 7200, 16000 }, warning = 180, stay = 900, ships = 4, perLevel = 0.5, heavies = 2,
                       distance = Units.km(60), standoff = Units.km(14), damage = 0.3, pay = 4000 },
+    },
+
+    -- Where realms keep their warships (Modules/NPC/GarrisonSites.lua, Garrisons.lua):
+    -- one in each home system, and in the `borders` systems with the most foes
+    -- next door. A share of them, `culverins`, are built round a great gun.
+    garrisons = {
+        borders   = 2,
+        culverins = 0.3,
+        distance  = 4.0,  -- [radii] from its planet, in its own
+        -- The guns: on the batteries, on a culverin's (both by name, Enums.Weapon.Type), and the quick ones
+        guns      = { heavy = "Oathbreaker", siege = "CapitalBeam", quick = "FlakCannon" },
+        charge    = 1.25, -- what its capacitor gives, as a share of what the guns use firing without a pause
+        -- Its ships launch when a foe comes within `alarm` of it, one every
+        -- `every` seconds: `ships` of them, and `perHull` more by the time its
+        -- hull is gone, never over `most`. They go for whoever it is, and come
+        -- home when it has been quiet for `calm` seconds
+        alarm     = Units.km(160),
+        every     = 6,
+        ships     = 2,
+        perHull   = 8,
+        most      = 8,
+        calm      = 40,
+        clear     = Units.km(5),  -- they keep this much further from it than ships that pass by
+        standoff  = Units.km(10), -- ...and this much more while they wait for a foe to come closer
+        run       = Units.km(15), -- sliding out of a berth: how far, and the seconds it takes
+        seconds   = 5,
+        home      = Units.km(10), -- how near the place it lines up at is near enough to back in,
+        backing   = 12,           -- and the seconds that takes
+        rebuild   = 1800, -- seconds until a lost ship is replaced, each
     },
 
     -- The two that hunt (Modules/NPC/RiftHunters.lua). `meets`: how close a
@@ -1042,7 +1072,7 @@ Config.game = {
         stockHours = 12,
         rateHours  = 6,
         population = {
-            byArchetype = { tradeHub = 4000, shipyard = 2500, refinery = 1500, outpost = 800, hideout = 600 },
+            byArchetype = { tradeHub = 4000, shipyard = 2500, refinery = 1500, garrison = 2000, outpost = 800, hideout = 600 },
             basket = {
                 { "Water", 6 }, { "Oxygen", 3 }, { "Biomass", 2 }, { "Energy Cell", 10 },
                 { "Polymer Composite", 0.5 },
@@ -1088,7 +1118,7 @@ Config.game = {
             keep = 0.5,
             surplusBoost = 0.5,
             overflowBoost = 70.0,
-            byArchetype = { tradeHub = 1.0, shipyard = 0.65, refinery = 0.45, outpost = 0.15, hideout = 0.10 },
+            byArchetype = { tradeHub = 1.0, shipyard = 0.65, refinery = 0.45, garrison = 0.5, outpost = 0.15, hideout = 0.10 },
             basket = {
                 { "Xenon Gas", 65 },
                 { "Veilsoot", 65 },
@@ -1752,6 +1782,7 @@ Config.game = {
             tradeHub = { linesMin = 5, linesMax = 6, flexBays = 1, crew = 7, rentableLines = 5, budgetMult = 1.2 },
             shipyard = { linesMin = 3, linesMax = 4, hullworks = 2, flexBays = 1, crew = 7, rentableLines = 6, budgetMult = 2.5 },
             refinery = { linesMin = 4, linesMax = 5, factories = 1, flexBays = 0, crew = 6, rentableLines = 4, budgetMult = 1.1 },
+            garrison = { linesMin = 2, linesMax = 3, flexBays = 0, crew = 5, rentableLines = 2, budgetMult = 1.2 },
             hideout  = { linesMin = 2, linesMax = 2, refineries = 1, hullworks = 1, flexBays = 1, crew = 5, rentableLines = 3, budgetMult = 1.2 },
             outpost  = { linesMin = 2, linesMax = 3, flexBays = 0, crew = 3, rentableLines = 3, budgetMult = 1.0 },
         },

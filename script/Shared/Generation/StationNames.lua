@@ -8,9 +8,10 @@ local ProductionDefinition = require("Shared.Types.ProductionDefinition")
 --- the player enters a system receive the same name, with no duplicates within
 --- a star system.
 ---@class (exact) StationNames
+---@field GARRISON integer the place of a system's garrison, past any of the stations it has at its planets
 ---@field forStation fun(system: GalaxySystem|nil, index: integer, opts?: { station?: Entity|VirtualStation, role?: string, fallbackSeed?: GameSeed, used?: table<string, boolean> }|nil): string
 ---@field forHideout fun(system: GalaxySystem|nil, keyOrIndex?: string|integer|nil): string
-local StationNames = {}
+local StationNames = { GARRISON = 9 }
 
 local TRADE_CORPS = {
     "Concord", "Meridian", "Vanguard", "Aegis", "Helios", "Solstice",
@@ -135,6 +136,8 @@ end
 function StationNames.forStation(system, index, opts)
     opts = opts or {}
     index = math.max(1, tonumber(index) or 1)
+    -- There is only the one, and everybody calls it that
+    if index == StationNames.GARRISON then return (system and system.name or "The") .. " Garrison" end
 
     -- Avoid colliding with earlier station names in the same system
     local used = opts.used

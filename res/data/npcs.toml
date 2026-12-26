@@ -801,6 +801,45 @@ detectRange = 60
 sensor = 1
 offenseTier = 3
 
+# The ships of a garrison (Modules/NPC/Garrisons.lua)
+[npc.roles.garrisonWarship]
+faction = "security"
+label = "Garrison Warship"
+gunship = true
+hull = 5
+archetype = "titan"
+scale = 0.042
+sizeClass = "large"
+maxHealth = 6000
+maxShield = 4200
+shieldRegen = 40
+armor = 10
+maxSpeed = 0.34
+accel = 0.12
+turnRate = 0.6
+detectRange = 24
+sensor = 1.25
+offenseTier = 4
+
+[npc.roles.garrisonEscort]
+faction = "security"
+label = "Garrison Escort"
+gunship = true
+hull = 3
+archetype = "compact"
+scale = 0.028
+sizeClass = "medium"
+maxHealth = 1200
+maxShield = 800
+shieldRegen = 14
+armor = 5
+maxSpeed = 0.55
+accel = 0.24
+turnRate = 1.1
+detectRange = 24
+sensor = 1.25
+offenseTier = 3
+
 # The rarest things out there (Modules/NPC/Encounters)
 [npc.roles.ironGun]
 faction = "outcast"

@@ -164,6 +164,7 @@ end
 ---   * `tradeHub`: powerplant + 5..6 balanced refinery/factory lines + Flex Assembly Bay (+ optional hullworks)
 ---   * `shipyard`: powerplant + 3..4 factory lines + 2 hullworks + Flex Assembly Bay
 ---   * `refinery`: powerplant + 4..5 refinery lines (favoring local ores) + 1 factory line
+---   * `garrison`: powerplant + 2..3 factory lines (arms and parts)
 ---   * `hideout`:  powerplant + 2 factory + 1 refinery + 1 hullworks + Flex Assembly Bay
 ---   * `outpost` / default: powerplant + 2..3 balanced lines
 ---@param station StationEntity
@@ -266,6 +267,11 @@ function ProductionSystem:assign(station, rng, allowHullworks, oreIds, archetype
         end
         for _ = 1, (profile.hullworks or 2) do
             addUnique(pick(Class.Hullworks) or pick(Class.Factory))
+        end
+    elseif archetype == "garrison" then
+        -- What a fleet uses up: arms and parts
+        for _ = 1, count do
+            addUnique(pick(Class.Factory))
         end
     elseif archetype == "hideout" then
         -- Pirate dread-fortress: arms/parts factories + scrap/ore smelter + outlaw hullworks

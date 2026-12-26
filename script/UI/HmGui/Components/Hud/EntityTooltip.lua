@@ -50,7 +50,7 @@ local function rgb(c)
 end
 
 local LEVEL_NAMES = { [0] = "Peaceful", "Secure", "Guarded", "Contested", "Lawless", "Interdicted" }
-local ARCHETYPES = { tradeHub = "Trade hub", refinery = "Refinery", shipyard = "Shipyard", outpost = "Outpost" }
+local ARCHETYPES = { tradeHub = "Trade hub", refinery = "Refinery", shipyard = "Shipyard", garrison = "Garrison", outpost = "Outpost" }
 
 ---@param systemId integer|nil
 ---@return string

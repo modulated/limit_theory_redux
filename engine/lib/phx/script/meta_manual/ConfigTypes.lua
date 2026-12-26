@@ -175,6 +175,7 @@ function _ConfigCredits:formatted() end
 ---@field projects ConfigGameDemandConstructionProjectsEntry[]
 
 ---@class (exact) ConfigGameDemandExoticOpsByArchetype
+---@field garrison number
 ---@field hideout number
 ---@field outpost number
 ---@field refinery number
@@ -189,6 +190,7 @@ function _ConfigCredits:formatted() end
 ---@field surplusBoost number
 
 ---@class (exact) ConfigGameDemandPopulationByArchetype
+---@field garrison integer
 ---@field hideout integer
 ---@field outpost integer
 ---@field refinery integer
@@ -737,9 +739,30 @@ function _ConfigCredits:formatted() end
 ---@field unmaker { from: integer, every: number[], retry: number, distance: number[], stay: number, reach: number, builds: number, clears: number, shields: number, power: number, hull: number, bites: number }
 ---@field attendant { from: integer, every: number[], retry: number, rift: string, near: number, stands: number, reach: number, closes: integer, falters: number, strikes: number, strike: number }
 
+---@class (exact) ConfigGameGarrisons
+---@field borders integer
+---@field culverins number
+---@field distance number
+---@field guns { heavy: string, siege: string, quick: string }
+---@field charge number
+---@field alarm number
+---@field every number
+---@field ships integer
+---@field perHull number
+---@field most integer
+---@field standoff number
+---@field calm number
+---@field clear number
+---@field run number
+---@field seconds number
+---@field home number
+---@field backing number
+---@field rebuild number
+
 ---@class (exact) ConfigGameStationSieges
 ---@field hull table<string, number> by archetype
 ---@field shield number
+---@field shields table<string, number> by archetype, where it isn't `shield`
 ---@field recharge number
 ---@field armor number
 ---@field floor number
@@ -1671,6 +1694,7 @@ function _ConfigCredits:formatted() end
 ---@field encounters ConfigGameEncounters
 ---@field stationSceneSize integer
 ---@field stationSieges ConfigGameStationSieges
+---@field garrisons ConfigGameGarrisons
 ---@field moons ConfigGameMoons
 ---@field npc NpcConfig
 ---@field orbitCamera ConfigGameOrbitCamera

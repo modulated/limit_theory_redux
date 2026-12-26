@@ -20,6 +20,8 @@ local RenderComp        = require("Modules.Rendering.Components").Render
 ---@field from Position|nil the way out: where it starts,
 ---@field out Vec3f|nil which way it goes,
 ---@field run number|nil and how far
+---@field to Position|nil or where it backs into (Garrisons),
+---@field turn Quat|nil and how it lies there
 ---@field seconds number
 ---@field elapsed number
 ---@field lining boolean
@@ -201,6 +203,13 @@ function DockGlide.step(_ctx, npc, dt)
         end
         local _, lining = BerthApproach.fly(rb, glide.path, glide.elapsed, glide.lining, dt)
         glide.lining = lining
+    elseif glide.to then
+        local from, to, turn = assert(glide.from), assert(glide.to), assert(glide.turn)
+        local u = math.min(1, glide.elapsed / glide.seconds)
+        local by = u * u * (3 - 2 * u)
+        rb:setPos(Position(from.x + (to.x - from.x) * by, from.y + (to.y - from.y) * by, from.z + (to.z - from.z) * by))
+        rb:setRot(u >= 1 and turn or rb:getRot():slerp(turn, 1 - math.exp(-1.2 * dt)))
+        if u >= 1 then pilot.glide = nil end
     else
         local from, out = assert(glide.from), assert(glide.out)
         local u = math.min(1, glide.elapsed / glide.seconds)

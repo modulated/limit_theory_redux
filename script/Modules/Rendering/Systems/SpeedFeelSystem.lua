@@ -156,7 +156,9 @@ end
 local function placeOf(dock)
     if dock.hideout or dock.playerHideout then return "hideout" end
     local station = dock.entity
-    return station and station:isValid() and station.stationArchetype or "outpost"
+    local archetype = station and station:isValid() and station.stationArchetype or "outpost"
+    -- (warships in dock sound like a yard)
+    return archetype == "garrison" and "shipyard" or archetype
 end
 
 ---@param game Meridian

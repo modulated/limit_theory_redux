@@ -106,6 +106,9 @@ local STATIONS = {
     { archetype = "tradeHub", family = "skyline" }, { archetype = "tradeHub", family = "vigil" },
     { archetype = "tradeHub", family = "lantern" }, { archetype = "refinery" }, { archetype = "shipyard" },
     { archetype = "outpost" }, { archetype = "hideout" },
+    { archetype = "garrison", family = "ravelin", guns = 15, batteries = 9, berths = 24 },
+    { archetype = "garrison", family = "columbarium", guns = 14, batteries = 8, berths = 30 },
+    { archetype = "garrison", family = "culverin", guns = 14, batteries = 8, berths = 12 },
 }
 for _, config in ipairs(STATIONS) do
     local name = config.family or config.archetype
@@ -124,7 +127,14 @@ for _, config in ipairs(STATIONS) do
         check(core.triangles > 50 and core.triangles < 4000, label .. core.triangles .. " triangles in its core")
         check(core.reach > 8 and core.reach < 12.5, label .. string.format("its core reaches %.1f", core.reach))
         check(reach < core.reach * 1.35, label .. string.format("nothing on it reaches far past that (%.1f)", reach))
-        check(#model.hardpoints == 8, label .. "has eight guns' places")
+        check(#model.hardpoints == (config.guns or 8), label .. string.format("has places for %d guns", #model.hardpoints))
+        local batteries = 0
+        for _, gun in ipairs(model.hardpoints) do
+            if gun.house and gun.forward and gun.mountRole == (name == "culverin" and "capital-heavy" or "heavy") then batteries = batteries + 1 end
+        end
+        check(batteries == (config.batteries or 0), label .. string.format("%d of them batteries", batteries))
+        local berths = model.berths or {}
+        check(#berths >= (config.berths or 0) and (config.berths ~= nil or #berths == 0), label .. string.format("berths %d ships", #berths))
         local seated = true
         for _, gun in ipairs(model.hardpoints) do
             local p = gun.localPosition

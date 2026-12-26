@@ -98,7 +98,7 @@ Config.weapons.deathBlast = {
         booms = { { 0.45, "medium" }, { 1.10, "medium" }, { 1.70, "large" }, { 2.10, "medium" }, { 2.92, "large" },
             { 3.30, "capital" }, { 3.46, "capital" } }, length = 7.8,
     },
-    -- A refinery or shipyard: light through the plates, then all of it at once
+    -- A refinery, shipyard or garrison: light through the plates, then all of it at once
     critical = {
         scale = 0.72, main = 0.0, lasts = 5.4, opens = 2.10, throws = 2.10, style = "sectorsY",
         throw = 1.0, ease = 0.50, spin = 1.2, flames = { tail = 1.2, tint = { 1, 1, 1 } },
@@ -121,5 +121,5 @@ Config.weapons.deathBlastOf = {
         Scarab = "annihilation", Behemoth = "annihilation", Phoenix = "annihilation", Bakunawa = "annihilation",
         Jormungandr = "annihilation", Nidhogg = "annihilation",
     },
-    station = { refinery = "critical", shipyard = "critical" },
+    station = { refinery = "critical", shipyard = "critical", garrison = "critical" },
 }

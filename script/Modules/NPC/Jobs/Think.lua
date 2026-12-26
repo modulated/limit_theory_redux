@@ -563,6 +563,8 @@ function Think.chooseJob(npc, ctx)
     local stats = npc.pilot.stats
     local siege = require("Modules.NPC.StationSieges").job(npc)
     if siege then return siege end
+    local sortie = require("Modules.NPC.Garrisons").job(npc, ctx)
+    if sortie then return sortie end
     local scouting = require("Modules.NPC.Hunts").job(npc, ctx)
     if scouting then return scouting end
     if stats.job == "lunar" then

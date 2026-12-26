@@ -66,6 +66,7 @@ local ARCHETYPE_LABEL = {
     tradeHub = "Trade Hub",
     refinery = "Refinery",
     shipyard = "Shipyard",
+    garrison = "Garrison",
     outpost  = "Outpost",
     hideout  = "Hideout",
 }

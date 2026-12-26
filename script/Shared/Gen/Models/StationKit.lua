@@ -68,6 +68,17 @@ local abs, floor, max, min, sqrt = math.abs, math.floor, math.max, math.min, mat
 ---@class (exact) StationKitGun
 ---@field place number[]
 ---@field normal number[]
+---@field role string|nil an Enums.Weapon.MountRole (point defence if left out)
+---@field forward number[]|nil where it looks at rest
+---@field house number|nil a battery: the size of its gun house (GarrisonModels.gunHouse)
+---@field barrels integer|nil how many barrels that has
+
+--- Where a ship of the garrison lies when it is not out.
+---@class (exact) StationKitBerth
+---@field place number[] the middle of the ship
+---@field out number[] where its bow points, which is the way it leaves
+---@field up number[]
+---@field class "capital"|"warship"|"escort"
 
 ---@class (exact) StationKit
 ---@field __index StationKit
@@ -93,6 +104,7 @@ local abs, floor, max, min, sqrt = math.abs, math.floor, math.max, math.min, mat
 ---@field parts StationKitPart[]
 ---@field guns StationKitGun[] where the guns stand
 ---@field ports StationKitPort[] where ships dock
+---@field berths StationKitBerth[] where the ships of a garrison lie
 ---@field window number[]
 ---@field pitch number[]
 ---@field accentShare number
@@ -123,7 +135,7 @@ function StationKit.new(options)
         warm = MeshBuilder.new(glowMesh, 0), dim = MeshBuilder.new(glowMesh, 1),
         cool = MeshBuilder.new(glowMesh, 2), accent = MeshBuilder.new(glowMesh, 3),
         beacon = MeshBuilder.newBeacon(), core = MeshBuilder.new(),
-        parts = {}, guns = {}, ports = {},
+        parts = {}, guns = {}, ports = {}, berths = {},
         window = options.window or { 0.040, 0.022 },
         pitch = options.pitch or { 0.115, 0.15 },
         accentShare = options.accent or 0.04,
@@ -829,6 +841,62 @@ function StationKit:gun(at, base, normal)
     }
 end
 
+--- The footing of a battery: the drum its gun house turns in. The house is a
+--- turret of its own (GarrisonModels.gunHouse), put there by the game.
+---@param at StationPoint the deck it stands on
+---@param up number[]
+---@param forward number[] where it looks at rest
+---@param size number half the width of the drum
+---@param barrels integer
+---@param role string an Enums.Weapon.MountRole
+function StationKit:battery(at, up, forward, size, barrels, role)
+    local y = unit(up)
+    local x = unit(cross(y, forward))
+    self:within(at, { x, y, cross(x, y) }, function()
+        self:solid(self.hull, StationKit.ring(16), { { -0.5 * size, 1.05 * size }, { 0.02 * size, 1.05 * size }, { 0.10 * size, 0.96 * size } })
+        self:solid(self.trim, StationKit.ring(16), { { 0.08 * size, 0.90 * size }, { 0.24 * size, 0.90 * size }, { 0.24 * size, 0.78 * size } })
+        for i = 0, 7 do
+            local a = i / 8 * 2 * pi
+            self:lamp(cos(a) * 0.99 * size, 0.09 * size, sin(a) * 0.99 * size, 0.018 * size)
+        end
+        self:body(StationKit.ring(8), { { -0.5 * size, size }, { 0.24 * size, size } })
+        self.guns[#self.guns + 1] = {
+            place = self:point(0, 0.52 * size, 0), normal = unit(self:direction({ 0, 1, 0 })),
+            forward = unit(self:direction({ 0, 0, 1 })), role = role, house = size, barrels = barrels,
+        }
+    end)
+end
+
+--- The footing of a small quick gun.
+---@param at StationPoint
+---@param up number[]
+---@param forward number[]
+---@param size number
+function StationKit:quickGun(at, up, forward, size)
+    local y = unit(up)
+    local x = unit(cross(y, forward))
+    self:within(at, { x, y, cross(x, y) }, function()
+        self:solid(self.hull, StationKit.slab(0.3), { { -0.3 * size, 0.5 * size }, { 0.05 * size, 0.5 * size }, { 0.12 * size, 0.4 * size } })
+        self:solid(self.trim, StationKit.ring(10), { { 0.1 * size, 0.3 * size }, { 0.2 * size, 0.27 * size } })
+        self:lamp(0.36 * size, 0.14 * size, 0.36 * size, 0.03 * size)
+        self.guns[#self.guns + 1] = {
+            place = self:point(0, 0.34 * size, 0), normal = unit(self:direction({ 0, 1, 0 })),
+            forward = unit(self:direction({ 0, 0, 1 })),
+        }
+    end)
+end
+
+--- Where a ship of the garrison lies.
+---@param at StationPoint the middle of the ship
+---@param out number[] where its bow points
+---@param up number[]
+---@param class "capital"|"warship"|"escort"
+function StationKit:berth(at, out, up, class)
+    self.berths[#self.berths + 1] = {
+        place = self:point(at[1], at[2], at[3]), out = unit(self:direction(out)), up = unit(self:direction(up)), class = class,
+    }
+end
+
 -------------------------------------------------------------------------------
 --- Ports
 
@@ -1020,6 +1088,13 @@ end
 ---@field half number
 ---@field depth number
 
+--- Where a ship of the garrison lies (StationKitBerth), as the model has it.
+---@class (exact) StationModelBerth
+---@field place Vec3f
+---@field out Vec3f
+---@field up Vec3f
+---@field class "capital"|"warship"|"escort"
+
 --- The station's meshes, its turning parts, the mesh of its `core`, where its
 --- guns stand and where ships dock, all `scale` times the size they were built at.
 ---@param look StationLook
@@ -1030,6 +1105,7 @@ end
 ---@return Mesh core
 ---@return StationTurretHardpoint[] hardpoints
 ---@return StationModelPort[] ports
+---@return StationModelBerth[] berths
 function StationKit:finish(look, scale, material)
     ---@param kit StationKit
     local function resize(kit)
@@ -1058,8 +1134,12 @@ function StationKit:finish(look, scale, material)
         local p, n = gun.place, gun.normal
         hardpoints[i] = {
             mountId = "station_gun_" .. i,
-            localPosition = Position(p[1] * scale, p[2] * scale, p[3] * scale),
-            surfaceNormal = Vec3f(n[1], n[2], n[3]), mountSizeClass = "M", mountRole = "point_defense", seated = true,
+            -- (a mount's place is given right, up and forward, which is -z: WeaponBattery.placeTurrets)
+            localPosition = Position(p[1] * scale, p[2] * scale, -p[3] * scale),
+            surfaceNormal = Vec3f(n[1], n[2], n[3]), mountSizeClass = gun.house and "C" or "M",
+            mountRole = gun.role or "point_defense", seated = true,
+            forward = gun.forward and Vec3f(gun.forward[1], gun.forward[2], gun.forward[3]) or nil,
+            house = gun.house and gun.house * scale or nil, barrels = gun.barrels,
         }
     end
     ---@type StationModelPort[]
@@ -1072,7 +1152,16 @@ function StationKit:finish(look, scale, material)
             half = port.half * scale, depth = port.depth * scale,
         }
     end
-    return assemble(self), parts, self.core:getMesh(), hardpoints, ports
+    ---@type StationModelBerth[]
+    local berths = {}
+    for i, berth in ipairs(self.berths) do
+        local p, o, u = berth.place, berth.out, berth.up
+        berths[i] = {
+            place = Vec3f(p[1] * scale, p[2] * scale, p[3] * scale), out = Vec3f(o[1], o[2], o[3]), up = Vec3f(u[1], u[2], u[3]),
+            class = berth.class,
+        }
+    end
+    return assemble(self), parts, self.core:getMesh(), hardpoints, ports, berths
 end
 
 return StationKit
