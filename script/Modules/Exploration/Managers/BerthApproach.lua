@@ -155,10 +155,11 @@ function BerthApproach.isActive()
     return not approachFsm:is(ApproachState.Idle)
 end
 
---- Whether the player ship is clamped in its berth or fading into docked.
+--- Whether the active approach has reached the clamped or fading phase.
 ---@return boolean
 function BerthApproach.isClamped()
-    return approachFsm:is(ApproachState.Clamped) or approachFsm:is(ApproachState.Fading)
+    local state = approachFsm:get()
+    return state == ApproachState.Clamped or state == ApproachState.Fading
 end
 
 --- Centralize approach exit cleanup when returning to `idle`.
