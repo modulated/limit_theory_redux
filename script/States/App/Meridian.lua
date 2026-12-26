@@ -819,6 +819,7 @@ function Meridian:endGame()
 end
 
 
+---@return boolean
 function Meridian:isTravelGame()
     return self.scenario ~= nil and self.scenario.stations ~= false and self.scenario.combat ~= false
 end
