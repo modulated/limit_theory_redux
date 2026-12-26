@@ -362,6 +362,8 @@ package.loaded["Shared.Gen.Models.MeshBuilder"] = {
     shipTrim = function() return mockMat end,
     emissiveMaterial = function() return mockMat end,
     stationWindowMaterial = function() return mockMat end,
+    lampHaloMaterial = function() return mockMat end,
+    addHalo = function() end,
     beaconMaterial = function() return mockMat end,
     ---@param entries { mesh: Mesh, material: MaterialInstance }[]
     ---@return { mesh: Mesh, material: MaterialInstance }[]

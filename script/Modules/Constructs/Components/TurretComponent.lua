@@ -53,6 +53,7 @@ local function initTurretComponent(self, mountId, localPosition, config)
     self.pitchMax = config and config.pitchMax or math.rad(82)
     self.traverseRate = config and config.traverseRate or math.rad(210)
     self.cooldown = 0
+    self.heat = 0
     self.ready = false
 end
 
@@ -90,6 +91,7 @@ end
 ---@field aimPosition Position|nil
 ---@field inRange boolean|nil
 ---@field hasLineOfSight boolean|nil
+---@field heat number how hot its barrels are from firing, 0 to 1 (their glow; it changes nothing else)
 ---@field shotGlow number|nil how recently it fired: 1 at the shot, fading out (the HUD's flash)
 local TurretComponent = Subclass("TurretComponent", Component, initTurretComponent)
 

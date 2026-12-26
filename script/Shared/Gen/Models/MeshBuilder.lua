@@ -154,6 +154,9 @@
 ---@field _curUvYMirror number|nil
 ---@field track MeshPartTrack|nil the part being added (`trackParts`)
 ---@field parts MeshPart[]|nil the parts added since `trackParts`
+---@field lampKind integer|nil for a station's lights: 0 windows, 1 lamps, 2 the light at the back of a bay
+---@field heat Mesh|nil for a gun: what of it glows when hot (WeaponModels)
+---@field lampCount integer|nil how many of them so far
 ---@field new fun(mesh?: Mesh|nil, uvY?: number|nil): MeshBuilder
 ---@field newBeacon fun(mesh?: Mesh|nil): MeshBuilder
 ---@field metalMaterial fun(paintColor?: number[]|nil, paintAttrib?: number[]|nil, texSet?: string|nil, shipReflectance?: number|nil, materialType?: MaterialType|nil): MaterialInstance
@@ -161,6 +164,8 @@
 ---@field shipTrim fun(texSet?: string|nil, materialType?: MaterialType|nil, dims?: { length: number, beam: number, height?: number }|nil): MaterialInstance
 ---@field emissiveMaterial fun(r: number, g: number, b: number, intensity?: number|nil, materialType?: MaterialType|nil): MaterialInstance
 ---@field stationWindowMaterial fun(color0: number[], color1: number[], color2: number[], color3: number[]): MaterialInstance
+---@field lampHaloMaterial fun(color0: number[], color1: number[], color2: number[], color3: number[], spread: number): MaterialInstance
+---@field addHalo fun(mesh: Mesh, at: number[], size: number, slot: integer)
 ---@field beaconMaterial fun(r: number, g: number, b: number): MaterialInstance
 ---@field assemble fun(entries: { mesh: Mesh|MeshBuilder, material: MaterialInstance, lod?: boolean }[], opts?: MeshBuilderAssembleOpts|nil): MeshWithMaterial[]
 local MeshBuilder = {}
@@ -357,6 +362,7 @@ function MeshBuilder:addTri(p0, p1, p2, ao, uvY)
     local nx, ny, nz = normalize3(cross3(ex1, ey1, ez1, ex2, ey2, ez2))
     local u = faceAO(ao, ny)
     local vCoord = uvY or self._curUvY or 0.5
+    if self.lampKind then u, vCoord = 32 * self.lampKind + 0.5, 2 * vCoord + 0.5 end
     local track = self.track
     if track then track:extend(p0); track:extend(p1); track:extend(p2) end
     local i0 = mesh:getVertexCount()
@@ -383,6 +389,17 @@ function MeshBuilder:addQuad(p0, p1, p2, p3, ao, v)
     local track = self.track
     if track then track:extend(p0); track:extend(p1); track:extend(p2); track:extend(p3) end
     local i0 = mesh:getVertexCount()
+    if self.lampKind then -- its own place on each quad, and which it is (stationwindow.glsl)
+        self.lampCount = ((self.lampCount or 0) + 7) % 16
+        local a, b = 2 * (self.lampKind * 16 + self.lampCount), 2 * (curV or 0)
+        mesh:addVertex(p0[1], p0[2], p0[3], nx, ny, nz, a, b)
+        mesh:addVertex(p1[1], p1[2], p1[3], nx, ny, nz, a + 1, b)
+        mesh:addVertex(p2[1], p2[2], p2[3], nx, ny, nz, a + 1, b + 1)
+        mesh:addVertex(p3[1], p3[2], p3[3], nx, ny, nz, a, b + 1)
+        mesh:addTri(i0, i0 + 1, i0 + 2)
+        mesh:addTri(i0, i0 + 2, i0 + 3)
+        return
+    end
     mesh:addVertex(p0[1], p0[2], p0[3], nx, ny, nz, u, v and v[1] or curV or 0.0)
     mesh:addVertex(p1[1], p1[2], p1[3], nx, ny, nz, u, v and v[2] or curV or 0.25)
     mesh:addVertex(p2[1], p2[2], p2[3], nx, ny, nz, u, v and v[3] or curV or 0.75)
@@ -1470,6 +1487,46 @@ function MeshBuilder.stationWindowMaterial(color0, color1, color2, color3)
         mat:commit()
     end
     return mat
+end
+
+--- The glow round lamps in the same four colours (`Materials.LampHalo`).
+--- `spread` is how many times its built size the station is drawn at.
+---@param color0 number[]
+---@param color1 number[]
+---@param color2 number[]
+---@param color3 number[]
+---@param spread number
+---@return MaterialInstance
+function MeshBuilder.lampHaloMaterial(color0, color1, color2, color3, spread)
+    local mat = require("Shared.Registries.Materials").LampHalo:instance()
+    if mat and mat.params then
+        local p = mat:params()
+        p.color0 = Vec3f(color0[1], color0[2], color0[3])
+        p.color1 = Vec3f(color1[1], color1[2], color1[3])
+        p.color2 = Vec3f(color2[1], color2[2], color2[3])
+        p.color3 = Vec3f(color3[1], color3[2], color3[3])
+        p.spread = spread
+        mat:commit()
+    end
+    return mat
+end
+
+-- A halo's colour slot goes in its normal, which it has no other use for
+local HALO_NORMALS = { [0] = { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } }
+
+--- A glow round a lamp, `size` from its middle to its edge.
+---@param mesh Mesh
+---@param at number[]
+---@param size number
+---@param slot integer the lamp's palette slot
+function MeshBuilder.addHalo(mesh, at, size, slot)
+    local n, i = HALO_NORMALS[slot], mesh:getVertexCount()
+    mesh:addVertex(at[1], at[2], at[3], n[1], n[2], n[3], -size, -size)
+    mesh:addVertex(at[1], at[2], at[3], n[1], n[2], n[3], size, -size)
+    mesh:addVertex(at[1], at[2], at[3], n[1], n[2], n[3], size, size)
+    mesh:addVertex(at[1], at[2], at[3], n[1], n[2], n[3], -size, size)
+    mesh:addTri(i, i + 1, i + 2)
+    mesh:addTri(i, i + 2, i + 3)
 end
 
 --- Create a blinking navigation beacon material (`Materials.Beacon`).

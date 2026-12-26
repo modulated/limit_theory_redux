@@ -83,6 +83,7 @@ local abs, floor, max, min, sqrt = math.abs, math.floor, math.max, math.min, mat
 ---@field trim MeshBuilder
 ---@field paint MeshBuilder
 ---@field glow MeshBuilder
+---@field halo Mesh the glow round the lamps
 ---@field warm MeshBuilder
 ---@field dim MeshBuilder
 ---@field cool MeshBuilder
@@ -101,6 +102,8 @@ local abs, floor, max, min, sqrt = math.abs, math.floor, math.max, math.min, mat
 ---@field Y number[]
 ---@field Z number[]
 local StationKit = {}
+-- What a light is, for its shader (MeshBuilder.lampKind)
+local WINDOW, LAMP, BAY_LIGHT = 0, 1, 2
 StationKit.__index = StationKit
 
 --- Frames for `within`: which way the new x, y and z point
@@ -113,7 +116,8 @@ function StationKit.new(options)
     options = options or {}
     local glow = MeshBuilder.new()
     local glowMesh = glow:getMesh()
-    return setmetatable({
+    local kit = setmetatable({
+        halo = Mesh.Create(),
         hull = MeshBuilder.new(), trim = MeshBuilder.new(), paint = MeshBuilder.new(),
         glow = glow,
         warm = MeshBuilder.new(glowMesh, 0), dim = MeshBuilder.new(glowMesh, 1),
@@ -126,6 +130,8 @@ function StationKit.new(options)
         coolShare = options.cool or 0.14,
         origin = { 0, 0, 0 }, X = { 1, 0, 0 }, Y = { 0, 1, 0 }, Z = { 0, 0, 1 },
     }, StationKit)
+    for _, light in ipairs({ kit.warm, kit.dim, kit.cool, kit.accent }) do light.lampKind = LAMP end
+    return kit
 end
 
 --- A number from 0 to 1 that is always the same for the same `n`.
@@ -380,6 +386,17 @@ function StationKit:block(mesh, face, u, v, w, h, out, taper)
     mesh:addQuad(d, a, e, i, 0.62)
 end
 
+--- A lamp: a lit box, and the glow round it.
+---@param mesh MeshBuilder one of `warm`, `dim`, `cool` and `accent`
+---@param at number[] the middle of it (`point`)
+---@param half number[]
+function StationKit:light(mesh, at, half)
+    mesh:addBox(at, half)
+    -- as wide as the lamp's middling side asks: neither its length nor its thickness
+    local middling = half[1] + half[2] + half[3] - max(half[1], half[2], half[3]) - min(half[1], half[2], half[3])
+    MeshBuilder.addHalo(self.halo, at, middling * 6.5, floor(mesh._curUvY or 0))
+end
+
 --- A lit pane on a face.
 ---@param mesh MeshBuilder
 ---@param face StationFace
@@ -452,7 +469,9 @@ function StationKit:windows(face, seed, lit, exclude)
                     elseif kind < self.accentShare + self.coolShare then
                         mesh = self.cool
                     end
+                    mesh.lampKind = WINDOW
                     self:pane(mesh, face, u, v, w, h)
+                    mesh.lampKind = LAMP
                 end
             end
         end
@@ -533,11 +552,15 @@ function StationKit:hangar(face, u, v, w, h)
     end
     local lamps = max(2, floor(w / 0.16))
     for i = 1, lamps do
-        self:pane(self.warm, face, u + ((i - 0.5) / lamps - 0.5) * w / face.w, v + h * 0.40 / face.h, 0.07, 0.025, 0.16)
+        local lampU, lampV = u + ((i - 0.5) / lamps - 0.5) * w / face.w, v + h * 0.40 / face.h
+        self:pane(self.warm, face, lampU, lampV, 0.07, 0.025, 0.16)
+        MeshBuilder.addHalo(self.halo, at(lampU, lampV, 0.18), 0.16, 0)
     end
+    self.dim.lampKind = BAY_LIGHT
     for i = 1, 3 do
         self:pane(self.dim, face, u + ((i - 0.5) / 3 - 0.5) * w / face.w, v - h * 0.12 / face.h, w * 0.20, h * 0.34, 0.09)
     end
+    self.dim.lampKind = LAMP
 end
 
 -------------------------------------------------------------------------------
@@ -762,7 +785,7 @@ function StationKit:floodlights(from, to, count, half)
     for i = 0, count - 1 do
         local x = from + (to - from) * i / max(1, count - 1)
         self:strut(self.trim, { x, half, half }, { x, half + 0.16, half + 0.08 }, 0.03, 4)
-        self.warm:addBox(self:point(x, half + 0.17, half + 0.09), { 0.045, 0.012, 0.045 })
+        self:light(self.warm, self:point(x, half + 0.17, half + 0.09), { 0.045, 0.012, 0.045 })
         self:lamp(x, -half - 0.03, half, 0.03)
     end
 end
@@ -857,7 +880,7 @@ end
 function StationKit:lampRow(mesh, a, b, count, size)
     for i = 0, count - 1 do
         local p = between(a, b, i / (count - 1))
-        mesh:addBox(self:point(p[1], p[2], p[3]), { size, size, size })
+        self:light(mesh, self:point(p[1], p[2], p[3]), { size, size, size })
     end
 end
 
@@ -884,7 +907,9 @@ function StationKit:bay(at, out, size, seed)
             self:lamp(u * 0.21 * size, d + 0.59 * size, -h - t, 0.012 * size)
         end
         -- The air curtain at the back: ships that belong here go on through it
+        self.dim.lampKind = BAY_LIGHT
         self:portBox(self.dim, { 0, back, 0 }, { w * 0.98, 0.006, h * 0.98 }, 0.02)
+        self.dim.lampKind = LAMP
         for i = -1, 1 do self:portBox(self.trim, { i * w * 0.5, back + 0.008, 0 }, { 0.012 * size, 0.006, h * 0.98 }) end
         for i = 1, 4 do
             local y = (0.2 + i * 0.17) * size
@@ -924,7 +949,7 @@ function StationKit:cradle(at, out, size, seed)
                 self:strut(self.hull, b, c, 0.026 * size, 8)
                 self:strut(self.hull, c, d, 0.020 * size, 8)
                 self:portBox(self.paint, p(s, 1.25, 0.107 * u), p(0.055, 0.05, 0.018), 0.2)
-                self.accent:addBox(self:point(s * size, 1.25 * size, 0.086 * u * size), { 0.045 * size, 0.035 * size, 0.004 * size })
+                self:light(self.accent, self:point(s * size, 1.25 * size, 0.086 * u * size), { 0.045 * size, 0.035 * size, 0.004 * size })
                 self:lamp(d[1], d[2], d[3], 0.012 * size)
             end
         end
@@ -938,8 +963,9 @@ end
 
 ---@param look StationLook
 ---@param material MaterialInstance|nil the plating's own, in place of the look's
+---@param scale number
 ---@return fun(kit: StationKit): MeshWithMaterial[]
-local function assembler(look, material)
+local function assembler(look, material, scale)
     -- (the paint is a coat all over: it is laid on parts, not in patterns)
     ---@param color number[]
     ---@param halfBeam number
@@ -960,11 +986,8 @@ local function assembler(look, material)
     local trim = MeshBuilder.shipTrim(look.trimTex or "03", Materials.DriveMetal)
     local paint = plating(look.paint, 0.01, 5)
     local windows = MeshBuilder.stationWindowMaterial(
-        scaled(warm, 0.95),
-        scaled(warm, 0.36),
-        scaled(cool, 0.8),
-        scaled(look.accent, 0.8)
-    )
+        warm, scaled(warm, 0.55), scaled(cool, 0.9), look.accent)
+    local halo = MeshBuilder.lampHaloMaterial(warm, scaled(warm, 0.55), scaled(cool, 0.9), look.accent, scale)
     local beacon = MeshBuilder.beaconMaterial(look.beacon[1], look.beacon[2], look.beacon[3])
     ---@param kit StationKit
     ---@return MeshWithMaterial[]
@@ -975,6 +998,7 @@ local function assembler(look, material)
             { mesh = kit.paint, material = paint },
             { mesh = kit.glow, material = windows, lod = false },
             { mesh = kit.beacon, material = beacon },
+            { mesh = kit.halo, material = halo, lod = false },
         })
     end
 end
@@ -1013,8 +1037,9 @@ function StationKit:finish(look, scale, material)
             builder:getMesh():scaleUniform(scale)
             BuildShapes.breathe()
         end
+        kit.halo:scaleUniform(scale)
     end
-    local assemble = assembler(look, material)
+    local assemble = assembler(look, material, scale)
     resize(self)
     ---@type StationModelPart[]
     local parts = {}

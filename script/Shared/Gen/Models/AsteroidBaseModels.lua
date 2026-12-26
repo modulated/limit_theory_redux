@@ -127,7 +127,7 @@ local function buildCaveInterior(k, cave, lit)
             for i = 0, 9 do
                 local z = l * 0.8 * (i / 4.5 - 1)
                 k:strut(k.trim, { side * w * 0.9, 0.26, z }, { side * w * 0.9, 0.42, z }, 0.03, 4)
-                k.accent:addBox(k:point(side * w * 0.55, 0.29, z), { 0.03, 0.012, 0.09 })
+                k:light(k.accent, k:point(side * w * 0.55, 0.29, z), { 0.03, 0.012, 0.09 })
             end
         end
         k:cargo({ -w * 0.80, 0.46, l * 0.34 }, { 3, 2, 3 }, 5)
@@ -136,7 +136,7 @@ local function buildCaveInterior(k, cave, lit)
     for i = -1, 1 do
         local z = cz + i * l * 0.36
         k:girder({ cx - w * 0.9, ceilY, z }, { cx + w * 0.9, ceilY, z }, 0.36, 12, 0.025)
-        for n = -2, 2 do k.warm:addBox({ cx + n * w * 0.34, ceilY - 0.21, z }, { 0.09, 0.015, 0.04 }) end
+        for n = -2, 2 do k:light(k.warm, { cx + n * w * 0.34, ceilY - 0.21, z }, { 0.09, 0.015, 0.04 }) end
     end
     -- Ribs down the tunnel, a pair of lamps on each
     local r = cave.tunnelR * 1.04
@@ -147,8 +147,8 @@ local function buildCaveInterior(k, cave, lit)
             k:solid(k.trim, StationKit.ring(16), { { -0.10, r }, { 0.10, r }, { 0.10, r * 0.90 }, { -0.10, r * 0.90 } }, "closed")
         end)
         for _, side in ipairs({ -1, 1 }) do
-            k.warm:addBox({ x + side * r * 0.84, cy + r * 0.24, z }, { 0.03, 0.07, 0.03 })
-            k.accent:addBox({ x + side * r * 0.62, cy - r * 0.62, z }, { 0.03, 0.02, 0.10 })
+            k:light(k.warm, { x + side * r * 0.84, cy + r * 0.24, z }, { 0.03, 0.07, 0.03 })
+            k:light(k.accent, { x + side * r * 0.62, cy - r * 0.62, z }, { 0.03, 0.02, 0.10 })
         end
     end
 end
@@ -209,7 +209,7 @@ local function buildMiningOutpostKit(k, cave)
     end
     k:girder({ -r * 1.15, r * 1.5, mz }, { r * 1.15, r * 1.5, mz }, 0.5, 13, 0.03)
     k:girder({ -r * 1.15, -r * 1.2, mz }, { r * 1.15, -r * 1.2, mz }, 0.42, 13, 0.028)
-    for i = -3, 3 do k.warm:addBox({ i * r * 0.28, r * 1.5 - 0.28, mz }, { 0.10, 0.015, 0.05 }) end
+    for i = -3, 3 do k:light(k.warm, { i * r * 0.28, r * 1.5 - 0.28, mz }, { 0.10, 0.015, 0.05 }) end
     k:module({ 0, r * 1.5 + 0.7, mz + 0.3 }, { 0.9, 0.5, 0.7 }, 1, 0.7)
     k:mast(0.4, r * 1.5 + 1.2, mz + 0.3, 1.6, 0.03)
 
@@ -236,7 +236,7 @@ local function buildMiningOutpostKit(k, cave)
             k:dress({ collar[1] }, 40, 0.3, 4, 0.2)
             for i = 0, 11 do
                 local a = i / 12 * 2 * math.pi
-                k.warm:addBox(k:point(math.cos(a) * 1.75, 0.27, math.sin(a) * 1.75), { 0.05, 0.02, 0.05 })
+                k:light(k.warm, k:point(math.cos(a) * 1.75, 0.27, math.sin(a) * 1.75), { 0.05, 0.02, 0.05 })
             end
         end)
     end
