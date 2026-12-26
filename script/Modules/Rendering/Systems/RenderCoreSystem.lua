@@ -1119,11 +1119,13 @@ local paramsTypes = {}
 --- One post-processing filter pass: the current level of `buffer0` through
 --- `filter/<fragName>` into the same level of `buffer1`, then the two swap.
 --- `fill(p)` writes the filter's group-2 `Params` block (nil for a filter
---- without one). `extra` is a second sampled view (slot 1).
+--- without one). `extra` is a second sampled view (slot 1), sampled with
+--- `extraSampler` (default `Samplers.LinearClamp`).
 ---@param fragName string
 ---@param fill fun(p: ShaderParams)|nil `p`: the shader's Params block (fields reflected from the shader)
 ---@param extra TexView|nil
-function RenderCoreSystem:applyFilter(fragName, fill, extra)
+---@param extraSampler Samplers|nil
+function RenderCoreSystem:applyFilter(fragName, fill, extra, extraSampler)
     local shader = Cache.Shader('fullscreen_ndc', 'filter/' .. fragName)
     local level = self.level or 0
     local target = self.buffers[Enums.BufferName.buffer1]
@@ -1132,7 +1134,7 @@ function RenderCoreSystem:applyFilter(fragName, fill, extra)
     pass:setPipeline(Pipelines.get(shader, FullscreenState))
     local src = self.buffers[Enums.BufferName.buffer0]:mipView(level)
     if extra then
-        pass:setInputs(src, Samplers.LinearClamp, extra, Samplers.LinearClamp)
+        pass:setInputs(src, Samplers.LinearClamp, extra, extraSampler or Samplers.LinearClamp)
     else
         pass:setInputs(src, Samplers.LinearClamp)
     end
@@ -1408,8 +1410,10 @@ end
 function RenderCoreSystem:bloom(radius)
     if not self.postSettings.bloom.enable then return end
 
-    local blurRadius = math.max(1, math.floor(radius + 0.5))
-    local width = radius * 0.2
+    local ds = math.max(1, self.settings.downSampleRate or 4)
+    local dsRadius = radius / ds
+    local blurRadius = math.max(1, math.floor(dsRadius + 0.5))
+    local width = dsRadius * 0.2
     local A = self.buffers[Enums.BufferName.dsBuffer0]
     local B = self.buffers[Enums.BufferName.dsBuffer1]
     local accum = self.bloomAccum
@@ -1542,7 +1546,8 @@ function RenderCoreSystem:radialBlur()
     local cx, cy = rb.center[1], rb.center[2]
     if base <= 0 then cx, cy = fx.blurCenterX, 1 - fx.blurCenterY end
 
-    -- Slot 1 is the linear depth the filter weighs its taps with
+    -- Slot 1 is the linear depth the filter weighs its taps with (point-sampled
+    -- so foreground ship and sky depths do not blend into silhouette halos)
     self:applyFilter('radialblur', function(p)
         p.strength = strength
         p.center.x, p.center.y = cx, cy
@@ -1550,7 +1555,7 @@ function RenderCoreSystem:radialBlur()
         p.clearCenter.x, p.clearCenter.y = fx.blurClearX, 1 - fx.blurClearY
         p.clearRadius = fx.blurClearRadius
         p.aspect = self.resX / self.resY
-    end, self.buffers[Enums.BufferName.zBufferL]:mipView(0))
+    end, self.buffers[Enums.BufferName.zBufferL]:mipView(0), Samplers.Point)
 end
 
 --- The travel drive overlay (filter/traveldrive.glsl): a pulsing ring in
@@ -1569,7 +1574,7 @@ function RenderCoreSystem:travelDrive()
         p.ringRadius = fx.ringRadius
         p.flash = fx.travelFlash
         p.ringDistance = fx.ringDistance
-    end, self.buffers[Enums.BufferName.zBufferL]:mipView(0))
+    end, self.buffers[Enums.BufferName.zBufferL]:mipView(0), Samplers.Point)
 end
 
 --- Auto-exposure measurement (render API v2, S8). Resolves the readback that
