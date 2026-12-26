@@ -771,6 +771,8 @@ function _ConfigCredits:formatted() end
 ---@field sweeps number
 ---@field width number
 ---@field damage number
+---@field kindles number
+---@field fuel { item: string, units: integer, keeps: integer }
 
 ---@class (exact) ConfigGameStationSieges
 ---@field hull table<string, number> by archetype
@@ -787,7 +789,7 @@ function _ConfigCredits:formatted() end
 ---@field standing { attack: number, destroy: number, friends: number, hideout: number, saved: number }
 ---@field salvage number
 ---@field wreck { kinds: integer, share: number, most: integer }
----@field besiegers { every: number[], warning: number, stay: number, ships: integer, perLevel: number, heavies: integer, distance: number, standoff: number, damage: number, pay: integer }
+---@field besiegers { every: number[], warning: number, stay: number, ships: integer, perLevel: number, heavies: integer, distance: number, standoff: number, damage: number, pay: integer, fortress: { ships: integer, heavies: integer, capitals: integer, ward: number } }
 
 ---@class (exact) ConfigGameRiftHunters
 ---@field meets number

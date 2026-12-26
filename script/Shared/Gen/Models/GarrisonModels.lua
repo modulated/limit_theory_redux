@@ -16,7 +16,7 @@ local StationKit = require("Shared.Gen.Models.StationKit")
 --- guests on more than one side, so nobody has to go all the way round.
 local GarrisonModels = {}
 
-local sin, cos, pi, floor = math.sin, math.cos, math.pi, math.floor
+local sin, cos, pi, floor, abs = math.sin, math.cos, math.pi, math.floor, math.abs
 local chance, ring, slab = StationKit.chance, StationKit.ring, StationKit.slab
 local DOWN = StationKit.DOWN
 local UP, UNDER = { 0, 1, 0 }, { 0, -1, 0 }
@@ -218,6 +218,9 @@ local function niches(k, c, w, s)
     end
 end
 
+-- How far its batteries lean out, to one up
+local LEAN = 0.8
+
 ---@param k StationKit
 ---@param s number
 local function buildColumbarium(k, s)
@@ -248,8 +251,11 @@ local function buildColumbarium(k, s)
             k:solid(k.hull, ring(12), { { -0.2, 0.95 }, { 0.5, 0.84 }, { 1.0, 0.84 } })
             k:body(ring(8), { { -0.2, 0.9 }, { 1.0, 0.84 } })
         end)
-        k:battery(onWall(a, WALL + 0.95, 6.5), UP, out, 1.0, 3, HEAVY)
-        if i % 2 == 1 then k:battery(onWall(a, WALL + 0.95, -5.66), UNDER, out, 0.85, 2, HEAVY) end
+        -- (leaning out, to see down past the armour; the end ones stand up
+        -- straight, and look in through the mouth as well)
+        local lean = abs(u) < 0.3 and LEAN or 0
+        k:battery(onWall(a, WALL + 1.05, 6.5), { out[1] * lean, 1, out[3] * lean }, out, 1.0, 3, HEAVY)
+        if i % 2 == 1 then k:battery(onWall(a, WALL + 1.05, -5.66), { out[1] * lean, -1, out[3] * lean }, out, 0.85, 2, HEAVY) end
     end
     for _, u in ipairs({ -0.3, -0.1, 0.1, 0.3 }) do
         local a = u * SPAN
@@ -379,10 +385,11 @@ local function quay(k, side, s)
             k:lamp(x + 0.7, -0.6, side * 7.35, 0.035)
         end
     end
-    k:battery({ -6.3, 0.25, side * 4.7 }, UP, { 0.3, 0, side }, 0.86, 3, SIEGE)
+    -- (the great gun is what it has for capitals, and one beam battery to a side)
+    k:battery({ -6.3, 0.25, side * 4.7 }, UP, { 0.3, 0, side }, 0.86, 3, HEAVY)
     k:battery({ 5.2, 0.2, side * 4.7 }, UP, { 0.8, 0, side }, 0.86, 3, SIEGE)
-    k:battery({ -6.3, -1.35, side * 4.7 }, UNDER, out, 0.7, 2, SIEGE)
-    k:battery({ 5.2, -1.3, side * 4.7 }, UNDER, { 0.8, 0, side }, 0.7, 2, SIEGE)
+    k:battery({ -6.3, -1.35, side * 4.7 }, UNDER, out, 0.7, 2, HEAVY)
+    k:battery({ 5.2, -1.3, side * 4.7 }, UNDER, { 0.8, 0, side }, 0.7, 2, HEAVY)
     for _, x in ipairs({ -3.0, 0, 2.6 }) do k:quickGun({ x, -0.1, side * 4.7 }, UP, out, 0.7) end
 end
 
