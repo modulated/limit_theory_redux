@@ -15,6 +15,7 @@ local Format = require("UI.HmGui.Views.Gameplay.StationFrame.Format")
 local Controls = require("UI.HmGui.Views.Gameplay.StationFrame.Controls")
 local Widgets = require("UI.HmGui.Views.Gameplay.StationFrame.Widgets")
 local Lists = require("UI.HmGui.Views.Gameplay.StationFrame.Lists")
+local LogBar = require("UI.HmGui.Views.Gameplay.StationFrame.LogBar")
 
 local C, F, EC = State.C, State.F, State.EC
 local state = State.state
@@ -164,6 +165,7 @@ end
 
 local HEADER_H, TABS_H = 96, 44
 local PAD = 64
+local BODY_TOP, BODY_BOTTOM = 28, 20
 
 --- A thin vertical rule, `h` design pixels tall
 ---@param h number
@@ -174,34 +176,10 @@ local function vrule(h)
     Gui:endContainer()
 end
 
+--- The right of the header (in a container `HEADER_H` tall): the wallet, the
+--- hold, the ship and the way out. The same on the front page and over a tab.
 ---@param args UIStationHeaderArgs
-local function header(args)
-    Gui:beginStackContainer()
-    Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top)
-    Gui:setFixedHeight(px(HEADER_H))
-    Gui:setPadding(px(PAD), 0)
-
-    -- Left: docked where, and whose it is
-    Gui:beginHorizontalContainer()
-    Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
-    Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
-    Gui:setSpacing(px(28))
-    Gui:beginVerticalContainer()
-    Gui:setSpacing(px(4))
-    kicker("Docked", C.ACCENT)
-    txt(args.title or "Station", F.BODY_SEMI, 24, C.TEXT)
-    Gui:endContainer()
-    for _, f in ipairs(args.facts or {}) do
-        vrule(40)
-        Gui:beginVerticalContainer()
-        Gui:setSpacing(px(4))
-        kicker(f.label)
-        txt(f.value, F.BODY, 14, f.color or C.SUB)
-        Gui:endContainer()
-    end
-    Gui:endContainer()
-
-    -- Right: the wallet, the hold, the way out
+local function headerRight(args)
     Gui:beginHorizontalContainer()
     Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
     Gui:setChildrenAlignment(AlignHorizontal.Right, AlignVertical.Center)
@@ -251,7 +229,46 @@ local function header(args)
         args.onUndock()
     end
     Gui:endContainer()
+end
 
+--- The header's right side alone, across the top of the front page.
+---@param args UIStationHeaderArgs
+function Chrome.headerRight(args)
+    Gui:beginStackContainer()
+    Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top)
+    Gui:setFixedHeight(px(HEADER_H))
+    headerRight(args)
+    Gui:endContainer()
+end
+
+---@param args UIStationHeaderArgs
+local function header(args)
+    Gui:beginStackContainer()
+    Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top)
+    Gui:setFixedHeight(px(HEADER_H))
+    Gui:setPadding(px(PAD), 0)
+
+    -- Left: docked where, and whose it is
+    Gui:beginHorizontalContainer()
+    Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+    Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
+    Gui:setSpacing(px(28))
+    Gui:beginVerticalContainer()
+    Gui:setSpacing(px(4))
+    kicker("Docked", C.ACCENT)
+    txt(args.title or "Station", F.BODY_SEMI, 24, C.TEXT)
+    Gui:endContainer()
+    for _, f in ipairs(args.facts or {}) do
+        vrule(40)
+        Gui:beginVerticalContainer()
+        Gui:setSpacing(px(4))
+        kicker(f.label)
+        txt(f.value, F.BODY, 14, f.color or C.SUB)
+        Gui:endContainer()
+    end
+    Gui:endContainer()
+
+    headerRight(args)
     Gui:endContainer()
 end
 
@@ -330,11 +347,13 @@ end
 ---@return number width, number height
 function Chrome.area()
     local sw, sh = Window:width() / state.u, Window:height() / state.u
-    return math.floor(sw - 2 * PAD), math.floor(sh - HEADER_H - TABS_H - 2 - 36 - 32)
+    return math.floor(sw - 2 * PAD), math.floor(sh - HEADER_H - TABS_H - 2 - BODY_TOP - BODY_BOTTOM - LogBar.height())
 end
 
 ---@class (exact) StationDrawArgs: UIStationHeaderArgs, UIStationTabStripArgs
 ---@field body? fun(width: number, height: number)
+---@field log? MessageLogEntry[] the messages, for the bar along the foot
+---@field logKey? string what opens it
 ---@field front? fun() the front page, in place of the header, the tabs and the body
 
 --- Draw the docked screen, over what StationScene has put behind it.
@@ -364,10 +383,14 @@ function Chrome.draw(args)
     Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
     Gui:setAlpha(Motion.appear("station"))
 
+    -- The page, and the log under it: its room is not the page's
+    Gui:beginStackContainer()
+    Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
+    Gui:setPaddingEx(0, 0, 0, px(LogBar.height()))
     if args.front then
         Gui:beginStackContainer()
         Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
-        Gui:setPaddingEx(px(PAD), px(52), px(PAD), px(52))
+        Gui:setPadding(px(PAD), 0)
         Gui:setAlpha(Motion.appear("station.tab." .. tostring(args.active)))
         args.front()
         Gui:endContainer()
@@ -385,7 +408,7 @@ function Chrome.draw(args)
 
         Gui:beginHorizontalContainer()
         Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
-        Gui:setPaddingEx(px(PAD), px(36), px(PAD), px(32))
+        Gui:setPaddingEx(px(PAD), px(BODY_TOP), px(PAD), px(BODY_BOTTOM))
         Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Top)
         Gui:setSpacing(px(24))
         -- each tab fades in when it is picked
@@ -398,6 +421,8 @@ function Chrome.draw(args)
 
         Gui:endContainer()
     end
+    Gui:endContainer()
+    if args.log then LogBar.draw(args.log, PAD, args.logKey) end
 
     -- Floating hold-to-confirm popup anchored near the cursor (clamped to window bounds),
     -- falling back to below the top-right UNDOCK button when no pointer coordinates exist.

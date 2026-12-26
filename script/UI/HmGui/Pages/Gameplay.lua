@@ -54,7 +54,8 @@ end
 function Gameplay:onPageClose() end
 
 local buildNumber = UIComponent.Container {
-    visible = function() return not GameState.debug.metricsEnabled end,
+    -- (docked, the station's log is there)
+    visible = function() return not GameState.debug.metricsEnabled and not (Meridian and Meridian.docked) end,
     align = { AlignHorizontal.Stretch, AlignVertical.Stretch },
     childrenAlign = { AlignHorizontal.Left, AlignVertical.Bottom },
     padding = { 5, 5 },

@@ -7,6 +7,7 @@ local PlayerFactories = S.PlayerFactories
 local BountyBoard, ContractBoard = S.BountyBoard, S.ContractBoard
 local StationFrame, state = S.StationFrame, S.state
 local C, F = StationFrame.C, StationFrame.F
+local FULL_H = 800 -- the page's height that has room for a contract's every line
 local px, txt, cell = StationFrame.px, StationFrame.txt, StationFrame.cell
 local truncate = StationFrame.truncate
 local button, rule = StationFrame.button, StationFrame.rule
@@ -268,7 +269,8 @@ function StationTabs.contracts(_station, W, H)
     S.drawContractTierBadge(o.tier, o.tierName)
     Gui:endContainer()
     StationFrame.para(detailW - 48, o.title, 20, C.TEXT)
-    if o.briefing and o.briefing ~= "" then
+    -- (its story goes where there is no room for it, so the way to sign it never does)
+    if o.briefing and o.briefing ~= "" and H >= FULL_H then
         StationFrame.callout(detailW - 76, o.briefing)
     end
     rule()
