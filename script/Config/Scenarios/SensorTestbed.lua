@@ -24,7 +24,6 @@ local PhysicsComponents = require("Modules.Physics.Components")
 local RenderComp = require("Modules.Rendering.Components").Render
 local Materials = require("Shared.Registries.Materials")
 local AsteroidMeshPool = require("Modules.CelestialObjects.Systems.AsteroidMeshPool")
-local GravityWellSystem = require("Modules.Physics.Systems.GravityWellSystem")
 local AsteroidFieldSystem = require("Modules.CelestialObjects.Systems.AsteroidFieldSystem")
 local StationGenerator = require("Modules.Constructs.Managers.Generators.StationGenerator")
 local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
@@ -583,9 +582,6 @@ return {
         game.playerShip:add(SensorComponents.Sensor(SensorModel.hulls.frigate))
         game.playerShip:add(SensorComponents.SensorSignature { kind = "ship", label = "You" })
         game.scenarioData.tuning = { shown = false, selected = 1, repeatIn = 0 }
-        -- The ship starts near a planet: hold it against the pull, or it falls
-        -- away from the setups' objects
-        GravityWellSystem:setHold(true)
         faceOpenSpace(game)
         buildSetup(game, 1)
         sensorHud:update(nil)

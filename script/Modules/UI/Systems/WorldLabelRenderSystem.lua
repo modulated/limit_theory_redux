@@ -321,6 +321,7 @@ function WorldLabelRenderSystem:draw(labeledEntities, skip)
         -- Filtered out of the overview
         local listedAs = overviewCategory(entry)
         if listedAs and not SystemOverview:shows(listedAs) then goto next_label end
+        if entry.npcRecord and not SystemOverview:showsShip(entry.npcRecord) then goto next_label end
         -- A moon only near its planet
         if entry.isMoon and not Moons.shown(entry.entity, camPos) then goto next_label end
         if entry.rock and entry.rock.yield < 1 then goto next_label end

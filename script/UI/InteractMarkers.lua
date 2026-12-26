@@ -249,7 +249,7 @@ local function drawMarkers(game, w, h, mx, my, dt)
     local SignalTracker = require("Modules.Sensors.SignalTracker")
     for _, e in ipairs(SystemOverview.entries) do -- (nearest first)
         -- (Filtered out of the overview: not marked either)
-        local listed = e.entity:isValid() and SystemOverview:shows(e.category)
+        local listed = e.entity:isValid() and SystemOverview:lists(e)
         if not listed then
             goto next_entry
         elseif e.signature then

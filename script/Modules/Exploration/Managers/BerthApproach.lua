@@ -1,8 +1,11 @@
 --- A ship's way into a station: the station takes the helm and flies it in on
 --- a smooth curve. A small, medium or large ship flies into the nearest of its
---- hangar bays, or is laid side on in a cradle (DockingPorts), in a few
---- seconds; it comes out there again when it undocks (`launch`). NPC ships are
---- flown in the same way (DockGlide).
+--- hangar bays, or is laid side on in a cradle (DockingPorts); it comes out
+--- there again when it undocks (`launch`), and is moved clear of the station
+--- (`depart`). NPC ships are flown in the same way (DockGlide).
+---
+--- It gathers speed and loses it gently, and is already slow as it lines up
+--- with the port. F skips the rest: the screen fades to the station.
 ---
 --- A capital ship goes into its berth: the station takes the helm, brings
 --- the ship round to the end of the berth's hologram, slides it in alongside
@@ -38,6 +41,7 @@ local ConstructComponents = require("Modules.Constructs.Components")
 ---@field up Vec3f
 ---@field startSpeed number the ship's speed as it hands over
 ---@field entrySpeed number its speed as the slide starts
+---@field spin number how fast it is turning now (rad/s)
 ---@field roundTime number seconds to the entry
 ---@field slideTime number seconds from there to rest
 ---@field turnRate number the most the ship turns at (rad/s)
@@ -58,6 +62,7 @@ local ConstructComponents = require("Modules.Constructs.Components")
 ---@field active ActiveBerthing|nil
 ---@field ghost Entity|nil a ship out of its berth, or broken off, that is not solid yet
 ---@field leaving { from: Position, reach: number }|nil the port that ghost came out of, and how far it is solid from there
+---@field departing { ship: Entity, from: Position, out: Vec3f, reach: number, speed: number, elapsed: number }|nil a ship on its way clear of the station it left
 ---@field mouths table<string, StationPort> where the player docked at each station, by its key
 ---@field plan fun(from: Position|BerthPoint, forward: Vec3f|BerthPoint, speed: number, berth: CapitalBerthRecord, length: number, pace?: number): BerthPath
 ---@field mouth fun(dock: StationDock, port: StationPort, ship: Entity, through?: boolean): CapitalBerthRecord
@@ -72,25 +77,31 @@ local ConstructComponents = require("Modules.Constructs.Components")
 ---@field finish fun(game: Meridian)
 ---@field update fun(game: Meridian, dt: number)
 ---@field passThrough fun(ship: Entity)
----@field pushOff fun(ship: Entity)
+---@field depart fun(ship: Entity, out: Vec3f, reach: number)
 ---@field prompt fun(key: string): MeridianInteraction|nil
-local BerthApproach = { active = nil, ghost = nil, leaving = nil, mouths = {} }
+local BerthApproach = { active = nil, ghost = nil, leaving = nil, departing = nil, mouths = {} }
 
 local SAMPLES = 96
 -- Seconds in the hologram, at rest, before the screen fades
 local SETTLE_TIME = 1.1
 -- The most the ship turns at (rad/s), and how quickly it takes up a turn
-local TURN_RATE, TURN_GAIN = 0.85, 2.4
+local TURN_RATE, TURN_GAIN = 0.62, 1.6
+-- How quickly it starts and stops turning (rad/s each second)
+local TURN_EASE = 0.5
 -- The turn a path is timed for, on average
 local TURN_PLANNED = 0.42
 -- It is in line with the hologram this long before it reaches it
-local LINE_UP_TIME = 0.6
+local LINE_UP_TIME = 1.4
 -- The slide in, in ship lengths, and the seconds it takes
-local SLIDE_LENGTHS, SLIDE_TIME = 2.6, 5.5
+local SLIDE_LENGTHS, SLIDE_TIME = 2.6, 6.0
 -- How much quicker than a capital the smaller classes come in
-local PACE = { S = 2.4, M = 2.1, L = 1.6 }
--- Out of the station, in ship lengths a second
-local LAUNCH_SPEED = 8
+local PACE = { S = 1.4, M = 1.3, L = 1.15 }
+-- Out of the station: about the seconds it takes to be clear of it, and the
+-- seconds it gathers speed for
+local DEPART_TIME, DEPART_EASE = 4.5, 3.0
+-- The most its speed at the start and the end of the way round may be, over
+-- its average speed
+local START_SLOPE, ENTRY_SLOPE = 2.4, 1.5
 -- The hologram around the ship: its length, height and beam over the hull's
 local FIT = { along = 1.2, up = 1.3, across = 1.3 }
 
@@ -127,14 +138,15 @@ local function hermite(a, ta, b, tb, u)
 end
 
 --- How far along (0..1) after `u` (0..1) of the time, starting and ending at
---- slopes `m0` and `m1`. Slopes up to 3 never run backwards.
+--- slopes `m0` and `m1`, with no sudden push at either end. Slopes that add
+--- up to 4 or less never run backwards.
 ---@param u number
 ---@param m0 number
 ---@param m1 number
 ---@return number
 local function eased(u, m0, m1)
-    local u2, u3 = u * u, u * u * u
-    return (u3 - 2 * u2 + u) * m0 + (3 * u2 - 2 * u3) + (u3 - u2) * m1
+    local u3 = u * u * u
+    return m0 * u + u3 * ((10 - 6 * m0 - 4 * m1) + u * ((-15 + 8 * m0 + 7 * m1) + u * (6 - 3 * m0 - 3 * m1)))
 end
 
 --- The way from a ship to its berth.
@@ -249,16 +261,19 @@ function BerthApproach.plan(from, forward, speed, berth, length, pace)
     local facing = berth.facing or lane
     -- (a cradle takes it either way round)
     local f = facing.x * forward.x + facing.y * forward.y + facing.z * forward.z < 0 and berth.facing and -1 or 1
-    local slideTime = SLIDE_TIME / pace * math.max(1, math.min(1.7, math.sqrt(slide / (length * SLIDE_LENGTHS))))
+    local slideTime = SLIDE_TIME / pace * math.max(1, math.min(1.8, math.sqrt(slide / (length * SLIDE_LENGTHS))))
+    local turnTime = math.max(4.0, 1.5 + turning / TURN_PLANNED) / pace
+    local roundTime = math.max(turnTime, math.min(22.0, 2.0 + 3.8 * math.sqrt(round)) / pace)
+    -- (one that comes in fast has less time, or it would have to stop dead)
+    if speed * roundTime > START_SLOPE * round then roundTime = math.max(turnTime, START_SLOPE * round / speed) end
     return {
         facing = point(facing.x * f, facing.y * f, facing.z * f), up = berth.up,
         points = points, lengths = lengths, length = round,
         entry = entry, berth = point(rest.x, rest.y, rest.z), lane = lane, slide = slide,
         startSpeed = math.max(0, speed),
-        -- From here it slows evenly to rest in the middle of the hologram
-        entrySpeed = 2 * slide / slideTime,
-        roundTime = math.min(14.0, math.max(3.0, 2.0 + 2.3 * math.sqrt(round), 1.5 + turning / TURN_PLANNED)) / pace,
-        slideTime = slideTime,
+        -- From here it slows to rest in the middle of the hologram
+        entrySpeed = math.min(2 * slide / slideTime, ENTRY_SLOPE * round / roundTime),
+        roundTime = roundTime, slideTime = slideTime, spin = 0,
         turnRate = TURN_RATE * pace,
     }
 end
@@ -270,14 +285,14 @@ end
 function BerthApproach.at(path, t)
     if t >= path.roundTime then
         local u = math.min(1, (t - path.roundTime) / path.slideTime)
-        local done = path.slide * (1 - (1 - u) * (1 - u))
+        local done = path.slide * eased(u, path.entrySpeed * path.slideTime / math.max(path.slide, 1e-9), 0)
         local e, l = path.entry, path.lane
         return point(e.x + l.x * done, e.y + l.y * done, e.z + l.z * done), path.facing, u >= 1
     end
     if path.length < 1e-6 then return path.entry, path.lane, false end
     local perSecond = path.roundTime / path.length
     local along = path.length * eased(math.max(0, t) / path.roundTime,
-        math.min(3, path.startSpeed * perSecond), math.min(3, path.entrySpeed * perSecond))
+        math.min(START_SLOPE, path.startSpeed * perSecond), path.entrySpeed * perSecond)
     -- The stretch it is on (the lengths only grow)
     local lo, hi = 1, #path.points
     while hi - lo > 1 do
@@ -318,8 +333,10 @@ function BerthApproach.fly(rb, path, elapsed, lining, dt)
     local dot = math.abs(rot.x * wanted.x + rot.y * wanted.y + rot.z * wanted.z + rot.w * wanted.w)
     local angle = 2 * math.acos(math.min(1, dot))
     if angle > 1e-4 then
-        local step = math.min(angle * (1 - math.exp(-TURN_GAIN * path.turnRate / TURN_RATE * dt)), path.turnRate * dt)
-        rb:setRot(rot:slerp(wanted, math.min(1, step / angle)))
+        -- It takes up a turn gently, and eases out of it
+        local pace = path.turnRate / TURN_RATE
+        path.spin = math.min(path.spin + TURN_EASE * pace * dt, angle * TURN_GAIN * pace, path.turnRate)
+        rb:setRot(rot:slerp(wanted, math.min(1, path.spin * dt / angle)))
     end
     return atRest, lining, dt > 0 and distance(was, place) / dt or 0
 end
@@ -409,15 +426,41 @@ function BerthApproach.launch(game, dock)
     return place, out
 end
 
---- Send a ship out of the station it has just left, through whatever ships are
---- about.
+--- Move a ship clear of the station it has just left, through whatever ships
+--- are about: it gathers speed gently along `out` until it is `reach` away.
+--- The pilot has the helm meanwhile, and can go faster or turn off.
 ---@param ship Entity
-function BerthApproach.pushOff(ship)
-    local rb = ship:get(PhysicsComponents.RigidBody):getRigidBody()
-    local _, _, z = halfSizes(ship)
-    local bow, speed = rb:getRot():getForward(), z * 2 * LAUNCH_SPEED
-    rb:setVelocity(Vec3f(bow.x * speed, bow.y * speed, bow.z * speed))
+---@param out Vec3f
+---@param reach number
+function BerthApproach.depart(ship, out, reach)
+    local p = ship:get(PhysicsComponents.RigidBody):getRigidBody():getPos()
+    BerthApproach.departing = { ship = ship, from = Position(p.x, p.y, p.z), out = out, reach = reach,
+        speed = reach / DEPART_TIME, elapsed = 0 }
     BerthApproach.passThrough(ship)
+end
+
+---@param game Meridian
+---@param dt number
+local function updateDeparture(game, dt)
+    local d = BerthApproach.departing
+    if not d then return end
+    local ship = d.ship
+    local drive = ship:isValid() and ship:get(ConstructComponents.TravelDrive)
+    if ship ~= game.playerShip or not ship:isValid() or game.playerDead or game.docked or BerthApproach.active
+        or game.jump or game.jumpDepart or (drive and drive:isActive()) then
+        BerthApproach.departing = nil
+        return
+    end
+    local rb = ship:get(PhysicsComponents.RigidBody):getRigidBody()
+    if distance(rb:getPos(), d.from) >= d.reach then
+        BerthApproach.departing = nil
+        return
+    end
+    d.elapsed = d.elapsed + dt
+    local u = math.min(1, d.elapsed / DEPART_EASE)
+    local v, out = rb:getVelocity(), d.out
+    local short = d.speed * u * u * (3 - 2 * u) - (v.x * out.x + v.y * out.y + v.z * out.z)
+    if short > 0 then rb:setVelocity(Vec3f(v.x + out.x * short, v.y + out.y * short, v.z + out.z * short)) end
 end
 
 --- Hand the helm to the station. False: there is no berth here for this ship.
@@ -579,6 +622,7 @@ end
 function BerthApproach.update(game, dt)
     updateHolograms(game, dt)
     updateGhost(game)
+    updateDeparture(game, dt)
     local a = BerthApproach.active
     if not a then return end
     local ship = a.ship
@@ -619,10 +663,12 @@ function BerthApproach.update(game, dt)
         require("Modules.Cameras.FreeLook").rest = a.elapsed > a.path.roundTime and -0.85 * math.asin(Math.Clamp(side, -1, 1)) or 0
     end
 
-    -- Its drives: hard on the way round, a breath of them on the slide in
+    -- Its drives: up as it gathers speed, and down to a breath as it loses it
     local flight = ship:get(ConstructComponents.ShipFlightControl)
     if flight then
-        flight.thrustInput = atRest and 0 or (a.elapsed < a.path.roundTime and 0.75 or 0.18)
+        local gaining = not atRest and a.elapsed < a.path.roundTime * 0.45
+        local was = flight.thrustInput or 0
+        flight.thrustInput = was + ((gaining and 0.7 or atRest and 0 or 0.15) - was) * (1 - math.exp(-2.5 * dt))
         flight.boostInput = 0
         flight.helmSpeed = a.speed
     end

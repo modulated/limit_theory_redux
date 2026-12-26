@@ -524,8 +524,6 @@ do
     GravityWellSystem.prevZoneBody = nil
     GravityWellSystem.depth = 0
     GravityWellSystem.deepZone = nil
-    GravityWellSystem.pull = 0
-    GravityWellSystem.hold = false
     GravityWellSystem.shipPos = nil
 
     -- Create a planet body of radius 100 with a gravity well zone of radius 1000
@@ -561,17 +559,6 @@ do
     local dSurf = GravityWellSystem:depthAt(Position(100, 0, 0))
     checkNear(dSurf, 1.0, 1e-6, "GravityWellSystem:depthAt is 1.0 at body surface")
 
-    -- Pull checks: 0 outside, positive inward pull mid-well
-    local pOut = GravityWellSystem:pullAt(Position(1500, 0, 0))
-    checkNear(pOut, 0, 1e-6, "GravityWellSystem:pullAt is 0 outside zone")
-
-    local pMid, px, py, pz = GravityWellSystem:pullAt(Position(300, 0, 0))
-    check(pMid > 0, "GravityWellSystem:pullAt is positive inside planet well")
-    checkNear(px or 0, -1.0, 1e-4, "GravityWellSystem:pullAt points inward along -X")
-    checkNear(py or 0, 0.0, 1e-4, "GravityWellSystem:pullAt Y component is 0")
-    checkNear(pz or 0, 0.0, 1e-4, "GravityWellSystem:pullAt Z component is 0")
-
-    -- Charge time & drive limit
     local chargeOpen = GravityWellSystem:chargeTimeAt(Position(5000, 0, 0))
     local chargeDeep = GravityWellSystem:chargeTimeAt(Position(200, 0, 0))
     check(chargeDeep > chargeOpen, "GravityWellSystem:chargeTimeAt increases inside gravity well")
@@ -582,7 +569,7 @@ do
     check(isInOpen == false, "GravityWellSystem:driveLimitAt reports not openSpace inside well")
     check(speedIn < speedOpen, "GravityWellSystem:driveLimitAt caps travel drive speed inside well")
 
-    -- Update loop: enter well, velocity match, hold position, exit well
+    -- Update loop: enter well, velocity match, exit well
     local ship = makeEntity("ShipEntity")
     local shipBody = makeBody(Position(300, 0, 0), 10)
     local shipRbCmp = PhysicsComponents.RigidBody()
@@ -596,21 +583,18 @@ do
     check(GravityWellSystem:getZoneType() == "planet", "GravityWellSystem:update transitions into planet zone")
     check(GravityWellSystem:getZoneName() == "Aurelia (planet)", "GravityWellSystem:getZoneName formats parent and type")
     check(GravityWellSystem:playerDepth() > 0, "GravityWellSystem:playerDepth reflects current well depth")
-    check(#shipBody.forces == 1, "GravityWellSystem:update applies inward pull force when not holding")
+    check(#shipBody.forces == 0, "GravityWellSystem:update does not pull a ship left alone")
 
-    -- Move planet by +20 along X and enable hold: ship should velocity-match by +20 and receive no pull force
-    GravityWellSystem:setHold(true)
+    -- Move planet by +20 along X: ship should velocity-match by +20
     planetBody:setPos(Position(20, 0, 0))
     GravityWellSystem:update(0.016, shipEnt)
     checkNear(shipBody:getPos().x, 320, 1e-4, "GravityWellSystem:update velocity-matches ship with orbiting body")
-    check(#shipBody.forces == 1, "GravityWellSystem:setHold(true) suppresses pull force")
 
-    -- Leave well: zone returns to openSpace and hold resets to false
+    -- Leave well: zone returns to openSpace
     shipBody:setPos(Position(5000, 0, 0))
     GravityWellSystem:update(0.016, shipEnt)
     check(GravityWellSystem:getZoneType() == "openSpace", "GravityWellSystem:update returns to openSpace outside well")
     check(GravityWellSystem:getZoneName() == "Open Space", "GravityWellSystem:getZoneName returns Open Space")
-    check(GravityWellSystem.hold == false, "GravityWellSystem:update clears hold on leaving well")
     checkNear(GravityWellSystem:getMaxDriveSpeed(), speedOpen, 1e-4, "GravityWellSystem:getMaxDriveSpeed matches open space limit")
 end
 

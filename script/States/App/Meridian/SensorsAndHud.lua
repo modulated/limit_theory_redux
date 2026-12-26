@@ -455,11 +455,13 @@ function Meridian:completeUndockPlayer()
         local b = berth.position
         self:respawnPlayerShip(Position(b.x, b.y, b.z), berth.right)
         BerthApproach.fitTo(berth, self.playerShip)
-        BerthApproach.passThrough(self.playerShip)
+        local _, length = BerthApproach.sizeOf(self.playerShip)
+        BerthApproach.depart(self.playerShip, berth.right, length * 3)
         berth.fit = 1
     else
-        self:respawnPlayerShip(BerthApproach.launch(self, dock))
-        BerthApproach.pushOff(self.playerShip)
+        local place, out = BerthApproach.launch(self, dock)
+        self:respawnPlayerShip(place, out)
+        BerthApproach.depart(self.playerShip, out, assert(BerthApproach.leaving).reach)
     end
     self.player:setShip(self.playerShip)
     self.player:setOrbitTarget(nil)

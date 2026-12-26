@@ -135,7 +135,7 @@ local function fly(berth, from, forward, speed, length)
     if math.abs(math.abs(way.x * berth.right.x + way.y * berth.right.y + way.z * berth.right.z) - 1) > 1e-6 then
         faults[#faults + 1] = "is not in line with the hologram"
     end
-    if total > 20 then faults[#faults + 1] = "takes too long" end
+    if total > 38 then faults[#faults + 1] = "takes too long" end
     if jerk > math.max(0.4, fastest * 0.12) then faults[#faults + 1] = string.format("jumps in speed by %.2f", jerk) end
     return faults, path
 end
@@ -219,7 +219,7 @@ do
     local b = berth.position
     local pos, kinematic = Position(b.x + 5, b.y + 1, b.z - 5), false
     local solid ---@type boolean|nil
-    local rot = Quat.Identity()
+    local rot, velocity = Quat.Identity(), Vec3f(0, 0, 0)
     local body = {
         getPos = function() return pos end,
         ---@param p Position
@@ -233,7 +233,9 @@ do
         ---@param c boolean
         setCollidable = function(_, c) solid = c end,
         getBoundingRadius = function() return 0.3 end,
-        setVelocity = function() end, setVelocityA = function() end,
+        getVelocity = function() return velocity end,
+        ---@param v Vec3f
+        setVelocity = function(_, v) velocity = v end, setVelocityA = function() end,
     }
     local component = {
         getRigidBody = function() return body end,
@@ -244,7 +246,7 @@ do
     local ship = {
         isValid = function() return true end,
         ---@param kind ComponentType
-        ---@return { getRigidBody: fun(): { getPos: fun(): Position, setPos: fun(_: userdata, p: Position), getRot: fun(): Quat, setRot: fun(_: userdata, q: Quat), getSpeed: fun(): number, setKinematic: fun(_: userdata, k: boolean), setCollidable: fun(_: userdata, c: boolean), getBoundingRadius: fun(): number, setVelocity: fun(), setVelocityA: fun() }, getBoundingBoxLocal: fun(): { lowerx: number, lowery: number, lowerz: number, upperx: number, uppery: number, upperz: number } }|nil
+        ---@return { getRigidBody: fun(): { getPos: fun(): Position, setPos: fun(_: userdata, p: Position), getRot: fun(): Quat, setRot: fun(_: userdata, q: Quat), getSpeed: fun(): number, setKinematic: fun(_: userdata, k: boolean), setCollidable: fun(_: userdata, c: boolean), getBoundingRadius: fun(): number, getVelocity: fun(): Vec3f, setVelocity: fun(_: userdata, v: Vec3f), setVelocityA: fun() }, getBoundingBoxLocal: fun(): { lowerx: number, lowery: number, lowerz: number, upperx: number, uppery: number, upperz: number } }|nil
         get = function(_, kind) return kind == PhysicsComponents.RigidBody and component or nil end,
     }
     local held, docks, saves, refusal = false, 0, 0, nil ---@type boolean, integer, integer, string|nil
@@ -285,16 +287,41 @@ do
     pos = Position(d.x + 4, d.y + 1, d.z - 9)
     check(BerthApproach.begin(game, dock) and held and kinematic, "a small ship hands over the helm too")
     local small = assert(BerthApproach.active)
-    check(not small.capital and small.path.roundTime + small.path.slideTime < 11,
-        "and is in within 11 seconds: " .. small.path.roundTime + small.path.slideTime)
-    for _ = 1, 60 * 11 do BerthApproach.update(game, STEP) end
+    check(not small.capital and small.path.roundTime + small.path.slideTime < 20,
+        "and is in within 20 seconds: " .. small.path.roundTime + small.path.slideTime)
+    ---@type number, number
+    local peak, turned = 0, 0
+    local entry = 0 ---@type number
+    for _ = 1, 60 * 20 do
+        local was, wasRot = pos, rot
+        BerthApproach.update(game, STEP)
+        local active = BerthApproach.active
+        if active then
+            peak = math.max(peak, active.speed)
+            if active.elapsed <= small.path.roundTime then entry = active.speed end
+            local dot = wasRot:getForward():dot(rot:getForward())
+            turned = math.max(turned, math.acos(math.min(1, dot)) / STEP)
+            if active.elapsed < 0.2 then check(apart(was, pos) / STEP < 0.2, "it starts off gently") end
+        end
+    end
+    check(entry < peak * 0.75, string.format("it slows before it goes in: %.2f of at most %.2f", entry, peak))
+    check(turned <= small.path.turnRate * 1.05, "and never swings round faster than it can turn")
     check(docks == 1 and apart(pos, Position(d.x, d.y, d.z - 3)) < 1e-3, "it docks in the nearer bay")
     check(small.path.facing.z > 0.999, "bow first")
     local place, out = BerthApproach.launch(game, dock)
     check(apart(place, pos) < 1e-3 and out.z < -0.999, "and leaves by the way it came in, bow out")
-    BerthApproach.pushOff(game.playerShip)
+    local reach = assert(BerthApproach.leaving).reach
+    velocity = Vec3f(0, 0, 0)
+    BerthApproach.depart(game.playerShip, out, reach)
     BerthApproach.update(game, STEP)
     check(not solid, "not solid while it is in the bay")
+    local first = velocity:length()
+    for _ = 1, 60 * 12 do
+        BerthApproach.update(game, STEP)
+        pos = Position(pos.x + velocity.x * STEP, pos.y + velocity.y * STEP, pos.z + velocity.z * STEP)
+    end
+    check(first < 0.01 and velocity.z < -0.1, "it gathers speed from nothing")
+    check(BerthApproach.departing == nil and apart(pos, place) >= reach, "until it is clear of the station")
     pos = Position(d.x, d.y, d.z - 9)
     BerthApproach.update(game, STEP)
     check(solid == true, "but clear of the station it is")
@@ -329,7 +356,7 @@ do
     BerthApproach.begin(game, dock)
     local cradled = assert(BerthApproach.active)
     check(ports[1].holder == nil and holder.pilot.slip == nil and not shown, "or, with no other port, has it cleared")
-    for _ = 1, 60 * 11 do BerthApproach.update(game, STEP) end
+    for _ = 1, 60 * 20 do BerthApproach.update(game, STEP) end
     check(docks == 1 and apart(pos, Position(d.x, d.y + 0.5, d.z - 3)) < 1e-3, "it is held in the cradle")
     check(math.abs(cradled.path.facing.x) > 0.999, "side on")
     docks, saves = 0, 0
@@ -341,7 +368,7 @@ do
     for _ = 1, 30 do BerthApproach.update(game, STEP) end
     check(BerthApproach.active ~= nil, "the throttle held as it began does not break it off")
     thrust = 0
-    for _ = 1, 60 * 25 do BerthApproach.update(game, STEP) end
+    for _ = 1, 60 * 40 do BerthApproach.update(game, STEP) end
     check(docks == 1 and saves == 1 and BerthApproach.active == nil and not held, "it docks once, and saves then")
     check(apart(pos, berth.position) < 1e-3, "in the middle of the hologram")
     check(math.abs(rot:getForward():dot(berth.right)) > 0.999, "lying along it")
@@ -498,7 +525,7 @@ do
 
     check(DockGlide.leave(ctx, second, dock), "it comes out again")
     local inside = second.at
-    for _ = 1, 60 * 5 do DockGlide.step(ctx, second, STEP) end
+    for _ = 1, 60 * 7 do DockGlide.step(ctx, second, STEP) end
     check(second.pilot.glide == nil and second.at.z > c.z + dock.radius * 0.9 and inside.z < second.at.z, "clear of the station")
     check(second.pilot.velocity.z > 0, "still moving")
 

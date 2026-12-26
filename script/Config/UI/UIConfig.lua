@@ -14,6 +14,7 @@ Config.ui.general = {
     -- The overview (R): the categories it lists, comma separated, and the
     -- column it sorts by (distance, name or type)
     overviewFilters                  = "celestial,station,gate,ship,asteroid,salvage,resource",
+    overviewStances                  = "hostile,neutral,friendly,unknown", -- which ships
     overviewSort                     = "distance",
     overviewSortDescending           = false,
     overviewFilterOrder              = "celestial,station,gate,ship,asteroid,salvage,resource", -- the filter buttons, as dragged

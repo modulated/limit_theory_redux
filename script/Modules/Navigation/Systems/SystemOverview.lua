@@ -10,6 +10,9 @@ local PlanetTables = require("Config.Gen.Rulesets.PlanetTables")
 -- What the overview calls a gate by how its fuel stands (see Gatefire)
 local GATE_KIND = { guttering = "Gate, guttering", ember = "Gate, embers", dark = "Gate, out" }
 
+--- How a ship stands to the player; "unknown" is a signal no scan has named.
+---@alias ShipStance "hostile"|"neutral"|"friendly"|"unknown"
+
 --- What is in the star system, nearest first: the list the overview panel
 --- shows (UI/HmGui/Views/Gameplay/OverviewPanel.lua).
 ---
@@ -37,6 +40,8 @@ local GATE_KIND = { guttering = "Gate, guttering", ember = "Gate, embers", dark 
 --- reads as how far its ground is rather than its centre.
 ---@class (exact) SystemOverview
 ---@field filters table<string, boolean> which categories are listed
+---@field stances table<ShipStance, boolean> which ships are listed, by how they stand to the player
+---@field stanceCounts table<ShipStance, integer> how many of each the last refresh found
 ---@field filterOrder string[] the filter buttons' order, as the player dragged them (loadSettings)
 ---@field entries OverviewEntry[] everything found at the last refresh, nearest first
 ---@field counts table<string, integer> how many of each category the last refresh found
@@ -53,10 +58,17 @@ local GATE_KIND = { guttering = "Gate, guttering", ember = "Gate, embers", dark 
 ---@field staticsRoot Entity|nil the system root the statics were walked from
 ---@field CATEGORIES string[]
 ---@field CATEGORY_NAMES table<string, string>
+---@field CATEGORY_ABOUT table<string, string> what each filter button lists
+---@field STANCES ShipStance[]
+---@field STANCE_NAMES table<ShipStance, string>
+---@field STANCE_ABOUT table<ShipStance, string>
 ---@field SORTS table<string, boolean>
 ---@field same fun(a: Entity|nil, b: Entity|nil): boolean
+---@field stanceOf fun(faction: string|nil, ours?: boolean): ShipStance
 local SystemOverview = {
     filters = { celestial = true, station = true, gate = true, ship = true, asteroid = true, salvage = true, resource = true },
+    stances = { hostile = true, neutral = true, friendly = true, unknown = true },
+    stanceCounts = {},
     filterOrder = {},
     entries = {},
     counts = {},
@@ -83,6 +95,7 @@ local SystemOverview = {
 ---@field distance number|nil to its surface, in game units (set by add() during refresh)
 ---@field radius number
 ---@field color number[]|nil { r, g, b } for the name, where it has one (ships: faction)
+---@field stance ShipStance|nil how a ship stands to the player
 ---@field hostile boolean|nil a ship whose faction is hostile to the player
 ---@field faction string|nil a ship's faction
 ---@field dock StationDock|nil for a station: its dock record
@@ -115,7 +128,29 @@ SystemOverview.CATEGORY_NAMES = {
     ship = "Ships",
     asteroid = "Asteroids",
     salvage = "Salvage",
-    resource = "Zones",
+    resource = "Resources",
+}
+
+SystemOverview.CATEGORY_ABOUT = {
+    celestial = "Stars, planets, moons and asteroid belts",
+    station = "Stations and outposts you can dock at",
+    gate = "Jump gates and wormholes, to other systems",
+    ship = "Ships in flight, and signals that may be ships",
+    asteroid = "Asteroid fields and rocks, for a mining laser",
+    salvage = "Wrecks, cargo caches and loose cargo",
+    resource = "Gas clouds, radiation zones and rifts to harvest",
+}
+
+--- The ships' own filter buttons, under the others.
+SystemOverview.STANCES = { "hostile", "neutral", "friendly", "unknown" }
+
+SystemOverview.STANCE_NAMES = { hostile = "Hostile", neutral = "Neutral", friendly = "Friendly", unknown = "Unknown" }
+
+SystemOverview.STANCE_ABOUT = {
+    hostile = "Ships that will attack you",
+    neutral = "Ships that leave you alone",
+    friendly = "Your own ships, and those of factions that like you",
+    unknown = "Signals not yet identified: get closer or scan",
 }
 
 --- The columns the list can be sorted by.
@@ -156,6 +191,10 @@ function SystemOverview:loadSettings()
     for _, category in ipairs(self.CATEGORIES) do
         self.filters[category] = shown[category] == true
     end
+    ---@type table<string, boolean>
+    local stances = {}
+    for name in string.gmatch(ui.overviewStances or "", "[%a]+") do stances[name] = true end
+    for _, stance in ipairs(self.STANCES) do self.stances[stance] = stances[stance] == true end
     self.sortKey = self.SORTS[ui.overviewSort] and ui.overviewSort or "distance"
     self.sortDescending = ui.overviewSortDescending == true
     -- The filter buttons' order (dragged into place): the saved order's known
@@ -185,6 +224,12 @@ function SystemOverview:saveSettings()
         if self.filters[category] then shown[#shown + 1] = category end
     end
     GameState.ui.overviewFilters = table.concat(shown, ",")
+    ---@type string[]
+    local stances = {}
+    for _, stance in ipairs(self.STANCES) do
+        if self.stances[stance] then stances[#stances + 1] = stance end
+    end
+    GameState.ui.overviewStances = table.concat(stances, ",")
     GameState.ui.overviewSort = self.sortKey
     GameState.ui.overviewSortDescending = self.sortDescending
     GameState.ui.overviewFilterOrder = table.concat(self.filterOrder or self.CATEGORIES, ",")
@@ -231,6 +276,41 @@ end
 function SystemOverview:shows(category)
     self:ensureSettings()
     return category ~= nil and self.filters[category] == true
+end
+
+--- Whether an entry is listed: its category is switched on, and for a ship
+--- its stance too.
+---@param entry OverviewEntry
+---@return boolean
+function SystemOverview:lists(entry)
+    return self:shows(entry.category) and (entry.stance == nil or self.stances[entry.stance] == true)
+end
+
+--- How a ship of a faction stands to the player.
+---@param faction string|nil
+---@param ours boolean|nil it is one of the player's own (a hire keeps its faction)
+---@return ShipStance
+function SystemOverview.stanceOf(faction, ours)
+    if ours then return "friendly" end
+    if not faction then return "neutral" end
+    if faction == Factions.Player then return "friendly" end
+    if Factions.isHostile(faction, Factions.Player) then return "hostile" end
+    return Factions.reputation():isFriendly(faction) and "friendly" or "neutral"
+end
+
+--- Whether an NPC's ship is listed.
+---@param record NpcRecord
+---@return boolean
+function SystemOverview:showsShip(record)
+    return self:shows("ship") and self.stances[self.stanceOf(record.faction, record.playerUnit ~= nil)] == true
+end
+
+--- Show or hide the ships of one stance.
+---@param stance ShipStance
+function SystemOverview:toggleStance(stance)
+    self:ensureSettings()
+    self.stances[stance] = not self.stances[stance]
+    self:saveSettings()
 end
 
 ---@param category string
@@ -435,6 +515,9 @@ function SystemOverview:refresh(game)
     ---@type table<string, integer>
     local counts = {}
     for _, category in ipairs(self.CATEGORIES) do counts[category] = 0 end
+    ---@type table<ShipStance, integer>
+    local stanceCounts = { hostile = 0, neutral = 0, friendly = 0, unknown = 0 }
+    self.stanceCounts = stanceCounts
 
     local ship = game.playerShip
     local here = ship and ship:isValid() and placeOf(ship)
@@ -450,6 +533,8 @@ function SystemOverview:refresh(game)
         entry.distance = math.max(0, distanceBetween(here, pos) - (entry.radius or 0))
         entries[#entries + 1] = entry
         counts[entry.category] = counts[entry.category] + 1
+        local stance = entry.stance
+        if stance then stanceCounts[stance] = (stanceCounts[stance] or 0) + 1 end
     end
 
     -- Celestials: walked once, measured every refresh
@@ -561,13 +646,14 @@ function SystemOverview:refresh(game)
                     pos = Position(pos.x + npc.offset.x, pos.y + npc.offset.y, pos.z + npc.offset.z)
                 end
                 add({ entity = npc.entity, name = npc.label, kind = npc.lead and "Last seen" or "Signature",
-                    category = "ship", radius = 0, color = npc.color, hostile = false,
+                    category = "ship", radius = 0, color = npc.color, hostile = false, stance = "unknown",
                     signature = true, trackKey = npc.trackKey, uncertainty = npc.uncertainty, estimate = pos,
                     offset = npc.offset, lead = npc.lead, bounty = npc.bounty }, pos)
             else
-                local hostile = npc.faction and Factions.isHostile(npc.faction, Factions.Player) or false
-                local kind = hostile and "HOSTILE" or "Ship"
                 local rec = npc.record
+                local stance = SystemOverview.stanceOf(npc.faction, rec ~= nil and rec.playerUnit ~= nil)
+                local hostile = stance == "hostile"
+                local kind = hostile and "HOSTILE" or "Ship"
                 if rec and (rec.playerUnit or npc.faction == Factions.Player) then
                     local role = rec.role or ""
                     local uKind = rec.playerUnit and rec.playerUnit.kind or ""
@@ -582,7 +668,7 @@ function SystemOverview:refresh(game)
                     end
                 end
                 add({ entity = npc.entity, name = npc.label or "Ship", kind = kind,
-                    category = "ship", radius = radius, color = npc.color, hostile = hostile,
+                    category = "ship", radius = radius, color = npc.color, hostile = hostile, stance = stance,
                     faction = npc.faction }, pos)
             end
         end
@@ -711,6 +797,7 @@ function SystemOverview:visible()
     local now = Engine and Engine.getTime and Engine:getTime() or 0
     local reveal = Config.game.debug and Config.game.debug.revealShips
     local sig = filterSignature(self.filters, self.sortKey, self.sortDescending == true, reveal)
+    for _, stance in ipairs(self.STANCES) do sig = sig .. (self.stances[stance] and "1" or "0") end
     if self._visibleCache
         and self._visibleEntriesRef == self.entries
         and self._visibleSig == sig
@@ -723,7 +810,7 @@ function SystemOverview:visible()
     local shown = self._visibleCache or {}
     local n = 0
     for _, entry in ipairs(self.entries) do
-        if self.filters[entry.category] and entry.entity:isValid() then
+        if self:lists(entry) and entry.entity:isValid() then
             n = n + 1
             shown[n] = entry
         end

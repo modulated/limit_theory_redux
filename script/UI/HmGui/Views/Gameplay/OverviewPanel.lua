@@ -19,7 +19,9 @@ local HudLanes = require("UI.HmGui.Components.Hud.HudLanes")
 --   wheel          scroll the list
 --   column heads   sort by that column; again to reverse it
 --   filter buttons show or hide a category; drag one onto another to
---                  rearrange them (the order is remembered)
+--                  rearrange them (the order is remembered). Under them, the
+--                  ships by how they stand to the player. The line at the
+--                  foot says what the one under the cursor lists
 --
 -- The filters and the sort are remembered (GameState.ui.overview*, saved in
 -- user.ini). While the panel is up the cursor is free and the mouse does not
@@ -100,6 +102,9 @@ local drag = nil
 --- without moving and it was a click.
 ---@type { category: string, x: number, y: number, moved: boolean }|nil
 local chipDrag = nil
+--- What the filter button under the cursor lists, for the foot of the panel.
+---@type string|nil
+local chipAbout = nil
 
 local same = SystemOverview.same
 ---@type fun()
@@ -398,6 +403,54 @@ end
 -- The panel
 ------------------------------------------------------------------------------
 
+--- One filter button; returns whether the cursor is on it.
+---@param text string
+---@param width number
+---@param on boolean
+---@param held boolean it is being dragged
+---@param dropping boolean another is being dragged
+---@return boolean hover
+local function filterChip(text, width, on, held, dropping)
+    Gui:beginStackContainer()
+    Gui:setFixedWidth(width)
+    Gui:setPadding(4, 3)
+    Gui:setClipping(true)
+    local hover = Gui:isMouseOver(FocusType.Mouse)
+    local dropTarget = dropping and hover and not held
+    Gui:setBackgroundColor((dropTarget and ROW_SELECTED)
+        or (hover and not dropping and ROW_HOVER)
+        or (on and CHIP_ON) or CHIP_OFF)
+    if held or dropTarget or on then
+        Gui:setBorderWidth(1)
+        Gui:setBorderColor(held and DIM or (dropTarget and ACCENT or C.tealSoft))
+    end
+    local font = E.font(12)
+    Gui:text(E.truncate(text, font, math.max(16, width - 8)), font, (on and not held) and WHITE or DIM)
+    Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
+    Gui:endContainer()
+    return hover
+end
+
+--- The ships' filter buttons: by how they stand to the player.
+---@param modal boolean a question on screen has the mouse
+local function drawStances(modal)
+    local width = math.floor((WIDTH - 20 - CHIP_GAP * (#SystemOverview.STANCES - 1)) / #SystemOverview.STANCES)
+    Gui:text("SHIPS", E.font(E.type.label, "medium"), DIM)
+    Gui:beginHorizontalContainer()
+    Gui:setSpacing(CHIP_GAP)
+    for _, stance in ipairs(SystemOverview.STANCES) do
+        local text = string.format("%s %d", SystemOverview.STANCE_NAMES[stance], SystemOverview.stanceCounts[stance] or 0)
+        if filterChip(text, width, SystemOverview.stances[stance], false, chipDrag ~= nil and chipDrag.moved) then
+            chipAbout = SystemOverview.STANCE_ABOUT[stance]
+            if not modal and Input:mouse():isPressed(MouseControl.Left) then
+                SystemOverview:toggleStance(stance)
+                scroll = 0
+            end
+        end
+    end
+    Gui:endContainer()
+end
+
 --- The filter buttons: one per category, with how many it holds, in rows
 --- of CHIPS_PER_ROW so they all stay inside the panel. Click one to show or
 --- hide its category; drag it onto another to take that one's place.
@@ -424,28 +477,12 @@ local function drawFilters(modal)
         for i = rowStart, math.min(#order, rowStart + CHIPS_PER_ROW - 1) do
             local category = order[i]
             local on = SystemOverview.filters[category]
-            Gui:beginStackContainer()
-            Gui:setFixedWidth(chipWidth)
-            Gui:setPadding(4, 3)
-            Gui:setClipping(true)
-            local hover = Gui:isMouseOver(FocusType.Mouse)
-            if hover then over = category end
-            local held = dragging == category
-            local dropTarget = dragging and hover and not held
-            Gui:setBackgroundColor((dropTarget and ROW_SELECTED)
-                or (hover and not dragging and ROW_HOVER)
-                or (on and CHIP_ON) or CHIP_OFF)
-            if held or dropTarget or on then
-                Gui:setBorderWidth(1)
-                Gui:setBorderColor(held and DIM or (dropTarget and ACCENT or C.tealSoft))
+            local hover = filterChip(string.format("%s %d", SystemOverview.CATEGORY_NAMES[category],
+                SystemOverview.counts[category] or 0), chipWidth, on, dragging == category, dragging ~= nil)
+            if hover then
+                over = category
+                chipAbout = SystemOverview.CATEGORY_ABOUT[category]
             end
-            local chipFont = E.font(12)
-            local chipText = string.format("%s %d", SystemOverview.CATEGORY_NAMES[category],
-                SystemOverview.counts[category] or 0)
-            Gui:text(E.truncate(chipText, chipFont, math.max(16, chipWidth - 8)), chipFont,
-                (on and not held) and WHITE or DIM)
-            Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
-            Gui:endContainer()
             if hover and not modal and mouse:isPressed(MouseControl.Left) then
                 local p = mouse:position()
                 chipDrag = { category = category, x = p.x, y = p.y, moved = false }
@@ -621,6 +658,8 @@ local function chromeHeight(filterCount, s)
     local chipH = math.ceil(E.effectiveSize(12, s) * 1.35) + 8
     local filterRows = math.max(1, math.ceil(math.max(1, filterCount) / CHIPS_PER_ROW))
     local filtersH = filterRows * chipH + math.max(0, filterRows - 1) * CHIP_GAP
+    -- (the ships' own row, under its heading)
+    if SystemOverview.filters.ship then filtersH = filtersH + labelH + chipH + 8 end
     -- vertical padding (24) + 4 section gaps (16) + heading + filters + column headers + footer + safety buffer (8)
     return 24 + 16 + bodyH + filtersH + labelH + labelH + 8
 end
@@ -804,7 +843,9 @@ function OverviewPanel.render()
     Gui:endContainer()
     Gui:endContainer()
 
+    chipAbout = nil
     drawFilters(modal)
+    if SystemOverview.filters.ship then drawStances(modal) end
 
     -- Column headings: click to sort
     Gui:beginHorizontalContainer()
@@ -840,7 +881,7 @@ function OverviewPanel.render()
     else
         baseFooter = string.format("%d listed", total)
     end
-    local footer = SystemOverview.filters.asteroid
+    local footer = chipAbout or SystemOverview.filters.asteroid
         and (baseFooter .. string.format("  ·  asteroids within %s",
             UniverseScaleConfig:formatDistance(cfg.asteroidRange or 10)))
         or baseFooter
