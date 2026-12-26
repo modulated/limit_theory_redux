@@ -88,6 +88,7 @@ Relief.KIND_COLORS = {
     blockade = { 1.0, 0.4, 0.35 },
 }
 
+---@return ConfigGameRelief
 local function cfg()
     return Config.game.relief
 end

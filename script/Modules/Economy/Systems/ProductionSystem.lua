@@ -231,6 +231,7 @@ function ProductionSystem:assign(station, rng, allowHullworks, oreIds, archetype
             end
         end
     end
+    ---@return ProductionDefinition|nil
     local function pickRefinery()
         if #localRefineries > 0 and rng:getUniform() < cfg.localRefineryChance then
             local localPick = pickUnique(localRefineries, seen, rng)

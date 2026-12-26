@@ -4,6 +4,7 @@ local SalvageSites = require("Modules.Exploration.Managers.SalvageSites")
 
 --- Gravediggers: they strip the wrecks near the ship, and bring back what was
 --- in them. The wreck that is targeted comes first.
+---@return ConfigGameDroneHarvest
 local function cfg() return Config.game.drones.harvest end
 
 return Harvest.spec({

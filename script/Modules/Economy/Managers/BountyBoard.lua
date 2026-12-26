@@ -297,6 +297,7 @@ local function newCallsign(self)
     for _, o in ipairs(self.offers) do note(o.callsign) end
     for _, c in ipairs(self.contracts) do note(c.callsign) end
 
+    ---@return string
     local function draw()
         return ShipNames.outlaw(random(), inUse)
     end

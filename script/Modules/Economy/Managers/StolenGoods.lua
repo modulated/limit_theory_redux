@@ -20,6 +20,7 @@ local Items = require("Shared.Registries.Items")
 ---@field scan fun(hold: StockComponent, now: number, hidden?: number): { itemId: integer, units: integer, contraband: boolean }[], { id: integer, units: integer }[]
 local StolenGoods = {}
 
+---@return ConfigGameSmuggling
 local function cfg() return Config.game.smuggling end
 
 --- Whether an item is contraband.

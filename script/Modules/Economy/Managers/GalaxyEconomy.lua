@@ -108,14 +108,17 @@ local GalaxyEconomy = {
 ---@field gates table<integer, number>|nil gatefire in the tank of its gate to each neighbour (Gatefire)
 ---@field miningShare number share of the miners' places mining, last step
 
+---@return ConfigGameGalaxyEconomy
 local function cfg()
     return Config.game.galaxyEconomy
 end
 
+---@return ConfigGameDemand
 local function demandCfg()
     return Config.game.demand
 end
 
+---@return table<string, number>
 local function newStats()
     return { mined = 0, imported = 0, fromNeighbours = 0, exported = 0, toNeighbours = 0, moved = 0,
              people = 0, unmet = 0, upkeep = 0, built = 0, runs = 0, raked = 0, gatefire = 0, robbed = 0 }

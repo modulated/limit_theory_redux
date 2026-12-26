@@ -5,6 +5,7 @@ local MiningClaims = require("Modules.Economy.Managers.MiningClaims")
 
 --- Pickers: they cut ore from the rocks near the ship. The rock that is
 --- targeted comes first.
+---@return ConfigGameDroneHarvest
 local function cfg() return Config.game.drones.harvest end
 
 return Harvest.spec({

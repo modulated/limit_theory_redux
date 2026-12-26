@@ -18,6 +18,7 @@ local Items = require("Shared.Registries.Items")
 ---@field describe fun(quote: RepairQuote): string
 local Repairs = {}
 
+---@return ConfigGameEconomy
 local function cfg() return Config.game.economy end
 
 ---@return ItemDefinition|nil

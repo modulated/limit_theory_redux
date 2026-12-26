@@ -43,6 +43,7 @@ local PriceHistory = {
 
 local STATIONS_PER_TICK = 2
 
+---@return ConfigGamePriceHistory
 local function cfg() return Config.game.priceHistory end
 
 ---@param cap integer
@@ -331,6 +332,7 @@ end
 ------------------------------------------------------------------------------
 -- Saving
 
+---@return { series: table<string, { id: integer, at: number|nil, values: number[] }[]> }
 function PriceHistory:snapshot()
     ---@type table<string, { id: integer, at: number|nil, values: number[] }[]>
     local out = {}

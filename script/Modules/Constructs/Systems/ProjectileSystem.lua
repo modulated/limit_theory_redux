@@ -14,6 +14,7 @@ local TurretHitModel = require("Modules.Constructs.Systems.TurretHitModel")
 local WeaponClassData = require("Shared.Data.WeaponClassData")
 local WeaponRegistry = require("Shared.Registries.WeaponRegistry")
 local ConstructComponents = nil
+---@return { ShipData: ShipDataComponent, Engines: EnginesComponent, Defense: DefenseComponent, TravelDrive: TravelDriveComponent, AutoPilot: AutoPilotComponent, ShipFlightControl: ShipFlightControlComponent, Targetable: TargetableComponent, Turret: TurretComponent, Targeting: TargetingComponent, WeaponControl: WeaponControlComponent, WeaponCapacitor: WeaponCapacitorComponent, WeaponTracking: WeaponTrackingComponent, Beam: BeamComponent, Loadout: LoadoutComponent, StationPart: StationPartComponent, StationDrone: StationDroneComponent }
 local function getConstructComponents()
     if not ConstructComponents then
         ConstructComponents = require("Modules.Constructs.Components")

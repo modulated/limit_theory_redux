@@ -48,6 +48,7 @@ local StationEquity = {
 ---@field paid number credits put in (buying and investing)
 ---@field earned number dividends paid
 
+---@return ConfigGameEquity
 local function cfg()
     return Config.game.equity
 end

@@ -35,6 +35,7 @@ local function recipeOutputValue(recipe)
     return value
 end
 
+---@return ConfigGameProgression
 local function progression() return Config.game.progression end
 
 --- Starter schematics unlocked on a new career
@@ -275,6 +276,7 @@ function PlayerBlueprints:randomDrop(rng)
     return pool[idx]
 end
 
+---@return { owned: table<string, { runs: integer }>, copies: table<string, integer> }
 function PlayerBlueprints:save()
     self:ensureInit()
     ---@type table<string, { runs: integer }>

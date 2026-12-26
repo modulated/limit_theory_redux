@@ -21,6 +21,7 @@ local Items = require("Shared.Registries.Items")
 ---@field supply fun(crust: number, held: number, keep: number|nil, dt: number): number
 local RemnantOps = {}
 
+---@return ConfigGameRemnant
 local function cfg() return Config.game.remnant end
 
 --- Raw Remnant's item id.

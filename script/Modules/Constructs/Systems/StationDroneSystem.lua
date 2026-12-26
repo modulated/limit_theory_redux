@@ -31,6 +31,7 @@ local PER_STATION = 8       -- drones per nearby station
 local PICK_INTERVAL = 0.75  -- seconds between station-pool refreshes
 
 local cachedMeshes = nil
+---@return MeshWithMaterial[]
 local function getDroneMeshes()
     if cachedMeshes then return cachedMeshes end
     local body = MeshBuilder.new()

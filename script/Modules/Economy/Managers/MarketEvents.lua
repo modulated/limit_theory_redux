@@ -63,6 +63,7 @@ local MarketEvents = {
 local function cfg() return Config.game.marketEvents end
 
 local rng = nil
+---@return RNG
 local function random()
     rng = rng or RNG.FromTime()
     return rng
@@ -613,6 +614,7 @@ end
 ------------------------------------------------------------------------------
 -- Saving
 
+---@return { events: { id: integer, kind: string, systemId: integer, items: integer[], factor: number, startsAt: number, endsAt: number, title: string, text: string }[], nextId: integer, timer: number|nil, now: number|nil, liveSystem: integer|nil, lastSystemAt: table<integer, number>, lastKindAt: table<string, number> }
 function MarketEvents:snapshot()
     ---@type { id: integer, kind: string, systemId: integer, items: integer[], factor: number, startsAt: number, endsAt: number, title: string, text: string }[]
     local out = {}

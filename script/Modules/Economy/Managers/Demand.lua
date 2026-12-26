@@ -67,6 +67,7 @@ local Demand = {
 ---@field room number people it makes room for
 ---@field age number|nil hours it has been open
 
+---@return ConfigGameDemand
 local function cfg() return Config.game.demand end
 
 --- A new game, or a new system.

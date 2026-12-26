@@ -5,6 +5,7 @@ local ResourceZones = require("Modules.Exploration.Managers.ResourceZones")
 --- An Unbound Familiar: one armed drone. It goes for the locked enemy, or the
 --- nearest, and now and then for one it likes better. It won't be out near a
 --- rift.
+---@return { range: number, rethink: number, whim: number, fromRift: number }
 local function cfg() return Config.game.drones.familiar end
 
 --- Whether the ship is by a rift, seen or not.

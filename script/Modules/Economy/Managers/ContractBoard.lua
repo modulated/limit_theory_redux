@@ -539,6 +539,7 @@ function ContractBoard:reset()
 end
 
 --- The sealed-cargo item.
+---@return ItemDefinition|nil
 local function sealedItem()
     return Items:getByName(SEALED) or Items.byName and Items.byName[SEALED:gsub("[^%w]", "")]
 end
