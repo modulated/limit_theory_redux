@@ -73,8 +73,8 @@ vec3 coloured(vec3 c, vec3 dir) {
 }
 
 const float kScale      = 0.040;
-const float kSamples    = 128.00;
-const int kIterations   = 30;
+const float kSamples    = 64.0;
+const int kIterations   = 20;
 
 const float kBrightConstant = 0.060;
 const float kBrightCell     = 0.004;
