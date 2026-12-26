@@ -155,7 +155,7 @@ function BerthApproach.isActive()
     return not approachFsm:is(ApproachState.Idle)
 end
 
---- Whether the approach has settled into the clamped or fading final stage.
+--- Whether the active approach has reached the clamped or fading phase.
 ---@return boolean
 function BerthApproach.isClamped()
     local state = approachFsm:get()
