@@ -118,6 +118,12 @@ jobs:
               exit 1
             fi
           done
+          for license in LICENSE-APACHE-2.0 LICENSE-MIT UNLICENSE-ORIGINAL.txt NOTICE; do
+            if [[ ! -f "bin/Meridian.app/Contents/Resources/licenses/${license}" ]]; then
+              echo "Missing license file in app bundle: bin/Meridian.app/Contents/Resources/licenses/${license}" >&2
+              exit 1
+            fi
+          done
           codesign --verify --deep --strict --verbose=2 bin/Meridian.app
       # As macOS starts an app: from "/", which is read-only
       - name: Start the app
@@ -133,11 +139,27 @@ jobs:
           "${app}/Contents/MacOS/meridian" --headless --frames 60
           # Nothing written into the app: that would break its signature
           codesign --verify --deep --strict "${app}"
+      - name: Stage distributable
+        shell: bash
+        run: |
+          set -euo pipefail
+          source ./utils.sh
+          rm -rf dist
+          mkdir -p dist
+          mv bin/Meridian.app dist/Meridian.app
+          copy_license_files dist
+          for license in LICENSE-APACHE-2.0 LICENSE-MIT UNLICENSE-ORIGINAL.txt NOTICE; do
+            if [[ ! -f "dist/licenses/${license}" ]]; then
+              echo "Missing staged license file: dist/licenses/${license}" >&2
+              exit 1
+            fi
+          done
+          codesign --verify --deep --strict dist/Meridian.app
       - name: Upload distributable
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: meridian-macos
-          path: ${{github.workspace}}/bin/*.app
+          path: ${{github.workspace}}/dist/*
 
   build-linux:
     name: Build Linux (Ubuntu 22.04)
