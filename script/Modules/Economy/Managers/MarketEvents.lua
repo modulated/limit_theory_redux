@@ -262,8 +262,8 @@ function MarketEvents:triggerPolityWar(systemId, eventType, opts)
 
     local isCapture = eventType == "capture"
     local groups = isCapture
-        and { "Refined Materials", "Module", "Consumable" }
-        or { "Module", "Weapon", "Refined Materials" }
+        and { "Refined Material", "Module", "Consumable" }
+        or { "Module", "Weapon", "Refined Material" }
     local goods = goodsOf(groups)
     if #goods == 0 then return nil end
 
@@ -391,7 +391,7 @@ local function evaluateLiveWorldSignals(game, c)
                 for _, row in ipairs(StationTradeSystem:listing(st)) do
                     local g = row.item.group
                     local id = row.item.id
-                    if allowBoomBoost and (g == "Ore" or g == "Raw Materials")
+                    if allowBoomBoost and (g == "Ore" or g == "Raw Material")
                         and not surplusItems[id] and #surplusNames < 3 then
                         local target = StationTradeSystem:targetStock(st, id)
                         if target > 0 and row.units > target * stockCeiling then

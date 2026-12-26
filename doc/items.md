@@ -159,18 +159,18 @@ keystone, more in the Starfold Drive); starter and ordinary gear has none.
 | `Currency` | `Credit` (unpriced virtual currency, `mass = 0`) |
 | `Data` | Lightweight electronic/computing components and research/intel items |
 | `Ore` | Mined raw ores from asteroid belts, planetary rings, and moons (`res/data/ores.toml`) |
-| `Refined Materials` | Smelted metals, alloys, and chemical feedstocks produced by Refinery and Factory lines |
-| `Gases` | Harvested or electrolysed gases (e.g. Hydrogen, Helium, Nitrogen, Oxygen) |
+| `Refined Material` | Smelted metals, alloys, and chemical feedstocks produced by Refinery and Factory lines |
+| `Gas` | Harvested or electrolysed gases (e.g. Hydrogen, Helium, Nitrogen, Oxygen) |
 | `Consumable` | Life-support, agricultural, fuel, and station-demand goods (Ice, Water, Biomass, Energy Cell, etc.) |
 | `Module` | Ship modules (passive, active, auxiliary, keystone, faction/black-market gear); each maps to an entry in `res/data/modules.toml` (section 8) |
 | `Weapon` | Ship weapons and mounted tools (lasers, railguns, missiles, mining/salvage tools); each maps to an entry in `res/data/modules.toml` (section 8) |
 | `Ship Hull` | Flyable ship hull items; each corresponds to a `[[hull]]` entry in `res/data/hulls.toml` (section 8) |
-| `Constructs` | Deployable outpost kits (`Refinery Outpost Kit`, `Manufacturing Outpost Kit`) and station fabricators (section 6) |
+| `Structure` | Deployable outpost kits (`Refinery Outpost Kit`, `Manufacturing Outpost Kit`) and station fabricators (section 6) |
 | `Waste` | Industrial and radioactive byproducts of refining and manufacturing (recycled or vented) |
 | `Freight` | Dedicated bulk freight/contract cargo items |
 | `Contraband` | Illicit goods traded through pirate hideouts and smuggler runs |
-| `Raw Materials` | Unrefined salvage, exotic harvests, and non-ore raw inputs |
-| `Components` | Intermediate sub-assemblies feeding ship modules, weapons, drones, and hulls |
+| `Raw Material` | Unrefined salvage, exotic harvests, and non-ore raw inputs |
+| `Component` | Intermediate sub-assemblies feeding ship modules, weapons, drones, and hulls |
 
 ## 3. Mined ore
 

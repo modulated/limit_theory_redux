@@ -128,7 +128,7 @@ print("Test 1: Self-correcting boom modifiers (liveRoleBonus & liveSpeedMult)")
 do
     MarketEvents:reset()
     local ore = findItemByGroup("Ore")
-    local refined = findItemByGroup("Refined Materials")
+    local refined = findItemByGroup("Refined Material")
     MarketEvents.liveSystem = 1
     MarketEvents.now = 500
     MarketEvents.events = {

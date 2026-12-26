@@ -683,7 +683,7 @@ if args.reprice then
     local markup = args.markup
     -- Waste is priced as scrap, not derived: it is an output nobody wants and
     -- an input to the recycler, so deriving it would chase its own tail.
-    local fixedGroups = { ["Waste"] = true, ["Ore"] = true, ["Raw Materials"] = true, ["Gases"] = true,
+    local fixedGroups = { ["Waste"] = true, ["Ore"] = true, ["Raw Material"] = true, ["Gas"] = true,
                           ["Consumable"] = true, ["Currency"] = true }
     ---@type table<integer, number>
     local price = {}

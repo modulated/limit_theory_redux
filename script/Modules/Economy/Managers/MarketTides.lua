@@ -45,10 +45,10 @@ local MarketTides = {
 ---@type { id: string, name: string }[]
 local KINDS = {
     { id = "Ore", name = "ore" },
-    { id = "Gases", name = "gases" },
-    { id = "Raw Materials", name = "raw materials" },
-    { id = "Refined Materials", name = "metals and alloys" },
-    { id = "Components", name = "components" },
+    { id = "Gas", name = "gases" },
+    { id = "Raw Material", name = "raw materials" },
+    { id = "Refined Material", name = "metals and alloys" },
+    { id = "Component", name = "components" },
     { id = "Consumable", name = "consumables" },
     { id = "Module", name = "modules" },
     { id = "Weapon", name = "weapons" },

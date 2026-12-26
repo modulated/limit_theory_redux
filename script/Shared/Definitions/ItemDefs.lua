@@ -75,14 +75,14 @@ end
 ---@field Currency ItemsCurrency
 ---@field Data ItemsData
 ---@field Ore ItemsOre
----@field RawMaterials ItemsRawMaterials
----@field RefinedMaterials ItemsRefinedMaterials
----@field Gases ItemsGases
+---@field RawMaterial ItemsRawMaterial
+---@field RefinedMaterial ItemsRefinedMaterial
+---@field Gas ItemsGas
 ---@field Consumable ItemsConsumable
 ---@field Module ItemsModule
 ---@field Weapon ItemsWeapon
 ---@field ShipHull ItemsShipHull
----@field Constructs ItemsConstructs
+---@field Structure ItemsStructure
 ---@field Waste ItemsWaste
 ---@field Freight ItemsFreight
 
@@ -104,14 +104,14 @@ end
 ---@field Moralite ItemDefinition
 ---@field Chondrite ItemDefinition
 
----@class (exact) ItemsRawMaterials
+---@class (exact) ItemsRawMaterial
 ---@field CagedLightning ItemDefinition
 ---@field Deadlight ItemDefinition
 ---@field XenonGas ItemDefinition
 ---@field Veilsoot ItemDefinition
 ---@field Burdenwater ItemDefinition
 
----@class (exact) ItemsRefinedMaterials
+---@class (exact) ItemsRefinedMaterial
 ---@field Iridium ItemDefinition
 ---@field Iron ItemDefinition
 ---@field Copper ItemDefinition
@@ -131,7 +131,7 @@ end
 ---@field Boron ItemDefinition
 ---@field Hydrocarbons ItemDefinition
 
----@class (exact) ItemsGases
+---@class (exact) ItemsGas
 ---@field Hydrogen ItemDefinition
 ---@field Helium ItemDefinition
 ---@field Nitrogen ItemDefinition
@@ -200,7 +200,7 @@ end
 ---@field ApophisHull ItemDefinition
 ---@field StarbaseFabricator ItemDefinition
 
----@class (exact) ItemsConstructs
+---@class (exact) ItemsStructure
 ---@field WarhoundDrone ItemDefinition
 ---@field RefineryOutpostKit ItemDefinition
 ---@field ManufacturingOutpostKit ItemDefinition

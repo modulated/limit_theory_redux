@@ -245,7 +245,7 @@ local function blockadeRunJob(npc, ctx, docks)
         for _, row in ipairs(StationTradeSystem:listing(st)) do
             local def = row.item
             local g = def.group
-            if g == "Module" or g == "Weapon" or g == "Refined Materials" or g == "Consumable" then
+            if g == "Module" or g == "Weapon" or g == "Refined Material" or g == "Consumable" then
                 local id = def.id
                 local eq = def.startEquilibriumPrice or Config.game.trade.defaultPrice
                 ---@type integer
@@ -293,7 +293,7 @@ local function blockadeRunJob(npc, ctx, docks)
         if def.id ~= bestInId and row.units >= 4 and target > 0 and row.units >= target * 0.45 then
             local eq = def.startEquilibriumPrice or Config.game.trade.defaultPrice
             local cheapness = eq / math.max(1, row.value)
-            local isFrontierRaw = (def.group == "Ore" or def.group == "Raw Materials" or def.group == "Gases")
+            local isFrontierRaw = (def.group == "Ore" or def.group == "Raw Material" or def.group == "Gas")
             local score = cheapness + (isFrontierRaw and 0.6 or 0)
             if score > bestOutScore then
                 local budget = rng:getUniformRange(5000, 11000)
