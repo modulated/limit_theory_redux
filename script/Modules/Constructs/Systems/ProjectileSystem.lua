@@ -10,6 +10,7 @@ local FlightModifierHelper = require("Modules.Constructs.Systems.FlightModifierH
 local ModuleTraits = require("Modules.Constructs.Systems.ModuleTraits")
 local RaycastHelper = require("Shared.Helpers.RaycastHelper")
 local Units = require("Shared.Units")
+local QuietField = require("Modules.Exploration.QuietField")
 local TurretHitModel = require("Modules.Constructs.Systems.TurretHitModel")
 local WeaponClassData = require("Shared.Data.WeaponClassData")
 local WeaponRegistry = require("Shared.Registries.WeaponRegistry")
@@ -814,7 +815,7 @@ function ProjectileSystem:refreshPointDefense(batteries)
             local ship = battery and battery.ship
             local shipValid = ship and (not ship.isValid or ship:isValid())
             local batteryValid = battery and (not battery.isValid or battery:isValid())
-            if shipValid and batteryValid then
+            if shipValid and batteryValid and not QuietField.holds(battery.shipBody) then
                 local health = ship.get and ship:get(CoreComponents.Health)
                 if not (health and health:isDestroyed()) then
                     local mountCount = 0

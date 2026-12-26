@@ -14,6 +14,12 @@ local MeshBuilder = require("Shared.Gen.Models.MeshBuilder")
 ---@field cable fun(length: number): MeshWithMaterial[]
 ---@field plate fun(rng: RNG): MeshWithMaterial[]
 ---@field gravel fun(rng: RNG, count: integer): MeshWithMaterial[]
+---@field cold fun(parts: MeshWithMaterial[], tint: number[]|nil): MeshWithMaterial[]
+---@field dish fun(): MeshWithMaterial[]
+---@field ringSpan fun(radius: number, from: number, to: number): MeshWithMaterial[]
+---@field gunFoot fun(): MeshWithMaterial[]
+---@field slingstone fun(rng: RNG): MeshWithMaterial[]
+---@field lab fun(rng: RNG): MeshWithMaterial[]
 local LandmarkModels = {}
 
 local cos, sin, pi, sqrt = math.cos, math.sin, math.pi, math.sqrt
@@ -316,6 +322,220 @@ function LandmarkModels.gravel(rng, count)
     return MeshBuilder.assemble({
         { mesh = b, material = MeshBuilder.metalMaterial({ 0.34, 0.31, 0.28, 0.95 }, { 0.1, 1.4, 0.5, 0 }, "02_gray") },
     }, { lod = false })
+end
+
+--- Any model with its power off: what shone is black glass, and the rest has
+--- lost its paint.
+---@param parts MeshWithMaterial[]
+---@param tint number[]|nil what is left of the paint
+---@return MeshWithMaterial[]
+function LandmarkModels.cold(parts, tint)
+    local Materials = require("Shared.Registries.Materials")
+    local bare = MeshBuilder.metalMaterial(tint or { 0.40, 0.39, 0.37, 0.80 }, { 0.30, 2.6, 0.5, 0.3 }, "01")
+    local dark = MeshBuilder.trimMaterial("03", { 0.04, 0.04, 0.05, 0.9 })
+    ---@type MeshWithMaterial[]
+    local out = {}
+    for _, part in ipairs(parts) do
+        local kind = part.material.type
+        if kind == Materials.Metal then
+            out[#out + 1] = { mesh = part.mesh, lodMesh = part.lodMesh, material = bare }
+        elseif kind ~= Materials.GunHeat and kind ~= Materials.LampHalo then
+            out[#out + 1] = { mesh = part.mesh, lodMesh = part.lodMesh, material = dark }
+        end
+    end
+    return out
+end
+
+--- A listening dish a unit across, looking along +z, on the post that turns
+--- it. Its horn stands on three legs over the bowl.
+---@return MeshWithMaterial[]
+function LandmarkModels.dish()
+    local bowl, frame = MeshBuilder.new(), MeshBuilder.new()
+    local ROUND, OUT = 28, 6
+    ---@param i integer
+    ---@param j integer
+    ---@param back number
+    ---@return number[]
+    local function at(i, j, back)
+        local r, a = 0.5 * i / OUT, j / ROUND * 2 * pi
+        return { cos(a) * r, sin(a) * r, r * r * 0.62 - back }
+    end
+    for i = 0, OUT - 1 do
+        for j = 0, ROUND - 1 do
+            -- (each ring of panels a little darker or lighter than the last)
+            local ao = 0.95 - 0.13 * ((i + math.floor(j / 4)) % 2)
+            bowl:addQuad(at(i, j, 0), at(i + 1, j, 0), at(i + 1, j + 1, 0), at(i, j + 1, 0), ao)
+            frame:addQuad(at(i, j + 1, 0.022), at(i + 1, j + 1, 0.022), at(i + 1, j, 0.022), at(i, j, 0.022), 0.55)
+        end
+    end
+    frame:addTorus({ 0, 0, 0.155 }, 0.5, 0.014, { ringSegs = 28, tubeSegs = 5, axis = "z", ao = 0.8 })
+    frame:addTorus({ 0, 0, 0.02 }, 0.29, 0.016, { ringSegs = 24, tubeSegs = 5, axis = "z", ao = 0.6 })
+    for k = 0, 2 do
+        local a = pi / 2 + k * 2 * pi / 3
+        frame:addStrut({ cos(a) * 0.36, sin(a) * 0.36, 0.08 }, { cos(a) * 0.03, sin(a) * 0.03, 0.44 }, 0.009, { sides = 5, ao = 0.85 })
+    end
+    frame:addPrism({ 0, 0, 0.45 }, 0.09, { radiusA = 0.045, radiusB = 0.028, sides = 10, axis = "z", ao = 0.8 })
+    for k = 0, 7 do
+        local a = k * pi / 4
+        frame:addStrut({ cos(a) * 0.08, sin(a) * 0.08, -0.07 }, { cos(a) * 0.46, sin(a) * 0.46, 0.10 }, 0.010, { sides = 4, ao = 0.6 })
+    end
+    frame:addPrism({ 0, 0, -0.09 }, 0.10, { radius = 0.10, sides = 12, axis = "z", ao = 0.7 })
+    -- The fork it turns in
+    for _, side in ipairs({ -1, 1 }) do
+        frame:addStrut({ side * 0.13, 0, -0.09 }, { side * 0.10, 0, -0.34 }, 0.026, { sides = 6, ao = 0.7 })
+    end
+    frame:addBeveledBox({ 0, 0, -0.36 }, { 0.16, 0.07, 0.05 }, 0.02, { ao = 0.75 })
+    return MeshBuilder.assemble({
+        { mesh = bowl, material = MeshBuilder.metalMaterial({ 0, 0, 0, 0 }, nil, "02_gray") },
+        { mesh = frame, material = MeshBuilder.trimMaterial("03", { 0.22, 0.21, 0.20, 0.7 }) },
+    })
+end
+
+--- A stretch of the girder that joined the dishes in a ring round +y, from
+--- one angle to another, its torn ends hanging.
+---@param radius number
+---@param from number
+---@param to number
+---@return MeshWithMaterial[]
+function LandmarkModels.ringSpan(radius, from, to)
+    local b = MeshBuilder.new()
+    local BAYS, w = 6, radius * 0.022
+    ---@param i number
+    ---@param out number
+    ---@param up number
+    ---@return number[]
+    local function at(i, out, up)
+        local a = from + (to - from) * i / BAYS
+        return { cos(a) * (radius + out), up, sin(a) * (radius + out) }
+    end
+    for i = 0, BAYS - 1 do
+        local x = i % 2 == 0 and w or -w
+        b:addStrut(at(i, -w, -w), at(i + 1, -w, -w), w * 0.22, { sides = 4, ao = 0.8 })
+        b:addStrut(at(i, w, -w), at(i + 1, w, -w), w * 0.22, { sides = 4, ao = 0.8 })
+        b:addStrut(at(i, 0, w), at(i + 1, 0, w), w * 0.22, { sides = 4, ao = 0.8 })
+        b:addStrut(at(i, -x, -w), at(i + 1, x, -w), w * 0.12, { sides = 4, ao = 0.6 })
+        b:addStrut(at(i, x, -w), at(i + 1, 0, w), w * 0.12, { sides = 4, ao = 0.6 })
+        b:addStrut(at(i, -x, -w), at(i + 1, 0, w), w * 0.12, { sides = 4, ao = 0.6 })
+    end
+    return MeshBuilder.assemble({ { mesh = b, material = MeshBuilder.trimMaterial("03", { 0.30, 0.28, 0.26, 0.7 }) } })
+end
+
+--- What a station's gun stood on, torn off with some of the station's deck:
+--- its top is at y = 0, two units across.
+---@return MeshWithMaterial[]
+function LandmarkModels.gunFoot()
+    local b, t = MeshBuilder.new(), MeshBuilder.new()
+    b:addPrism({ 0, -0.45, 0 }, 0.9, { radiusA = 1.25, radiusB = 1.0, sides = 8, axis = "y", ao = 0.85 })
+    b:addBeveledBox({ 0.3, -1.05, -0.2 }, { 1.7, 0.16, 1.35 }, 0.06, { yaw = 0.3, ao = 0.7 })
+    b:addBeveledBox({ -0.9, -1.2, 0.8 }, { 0.8, 0.10, 0.9 }, 0.04, { yaw = 0.8, roll = 0.35, ao = 0.6 })
+    for k = 0, 5 do
+        local a = k * pi / 3 + 0.4
+        t:addStrut({ cos(a) * 0.8, -1.1, sin(a) * 0.8 }, { cos(a) * 1.1 + 0.2, -1.7 - 0.5 * (k % 3), sin(a) * 1.3 }, 0.07, { sides = 5, ao = 0.6 })
+    end
+    return MeshBuilder.assemble({
+        { mesh = b, material = MeshBuilder.metalMaterial({ 0.40, 0.39, 0.37, 0.80 }, { 0.30, 2.6, 0.5, 0.3 }, "01") },
+        { mesh = t, material = MeshBuilder.trimMaterial("03", { 0.20, 0.19, 0.18, 0.7 }) },
+    })
+end
+
+--- A lump of raw remnant, two units across: dark blades grown out of one
+--- another every way, and a violet light deep between them.
+---@param rng RNG
+---@return MeshWithMaterial[]
+function LandmarkModels.slingstone(rng)
+    local dark, pale, deep = MeshBuilder.new(), MeshBuilder.new(), MeshBuilder.new()
+    ---@param b MeshBuilder
+    ---@param way number[] unit
+    ---@param from number
+    ---@param to number
+    ---@param wide number
+    local function blade(b, way, from, to, wide)
+        -- Six sides, and a point off its middle
+        local x, y, z = way[1], way[2], way[3]
+        local ax, ay, az = -z, 0, x
+        if math.abs(y) > 0.9 then ax, ay, az = 1, 0, 0 end
+        local n = sqrt(ax * ax + ay * ay + az * az)
+        ax, ay, az = ax / n, ay / n, az / n
+        local bx, by, bz = y * az - z * ay, z * ax - x * az, x * ay - y * ax
+        local twist, neck = rng:getUniform() * pi, from + (to - from) * rng:getUniformRange(0.62, 0.82)
+        ---@param along number
+        ---@param r number
+        ---@param k number
+        ---@return number[]
+        local function at(along, r, k)
+            local a = twist + k * pi / 3
+            local c, s = cos(a) * r, sin(a) * r * 0.62
+            return { x * along + ax * c + bx * s, y * along + ay * c + by * s, z * along + az * c + bz * s }
+        end
+        local tip = at(to, wide * 0.25, rng:getUniform() * 6)
+        for k = 0, 5 do
+            local ao = 0.65 + 0.30 * (k % 2)
+            b:addQuad(at(from, wide * 0.8, k), at(from, wide * 0.8, k + 1), at(neck, wide, k + 1), at(neck, wide, k), ao)
+            b:addTri(at(neck, wide, k), at(neck, wide, k + 1), tip, ao)
+        end
+    end
+    local COUNT = 58
+    for i = 1, COUNT do
+        -- Evenly every way, longer along one line, so that its spin shows
+        local y = 1 - 2 * (i - 0.5) / COUNT
+        local a, flat = i * 2.39996, sqrt(1 - y * y)
+        local way = { cos(a) * flat, y, sin(a) * flat }
+        local long = 0.50 + 0.36 * math.abs(way[1]) ^ 1.5 + 0.18 * rng:getUniform()
+        blade(i % 7 == 0 and pale or dark, way, 0.08, long, 0.10 + 0.09 * rng:getUniform())
+    end
+    -- (stone, not plating: it has none of a hull's seams)
+    local Materials = require("Shared.Registries.Materials")
+    deep:addPrism({ 0, 0, 0 }, 0.62, { radius = 0.30, sides = 9, axis = "y", ao = 1 })
+    return MeshBuilder.assemble({
+        { mesh = dark, material = Materials.Asteroid:instance() },
+        { mesh = pale, material = Materials.Asteroid:instance() },
+        { mesh = deep, material = MeshBuilder.emissiveMaterial(0.55, 0.36, 1.0, 1.4) },
+    })
+end
+
+--- A derelict laboratory, about two units long: a drum with a gallery round
+--- it, one wing of panels left of two, and one small window lit.
+---@param rng RNG
+---@return MeshWithMaterial[]
+function LandmarkModels.lab(rng)
+    local hull, trim, cell, glass = MeshBuilder.new(), MeshBuilder.new(), MeshBuilder.new(), MeshBuilder.new()
+    hull:addPrism({ 0, 0, 0 }, 1.10, { radius = 0.26, sides = 16, axis = "z", ao = 0.88 })
+    hull:addPrism({ 0, 0, 0.66 }, 0.22, { radiusA = 0.26, radiusB = 0.15, sides = 16, axis = "z", ao = 0.8 })
+    hull:addPrism({ 0, 0, -0.63 }, 0.16, { radiusA = 0.17, radiusB = 0.26, sides = 16, axis = "z", ao = 0.8 })
+    hull:addPrism({ 0, 0, -0.86 }, 0.32, { radius = 0.12, sides = 12, axis = "z", ao = 0.75 })
+    trim:addHullRibs({ 0, 0, 0 }, { 0.268, 0.268, 0.50 }, 5, { axis = "z", ao = 0.6 })
+    -- The gallery, one stretch of it gone
+    hull:addTorus({ 0, 0, 0.12 }, 0.56, 0.075, { ringSegs = 28, tubeSegs = 8, axis = "z", arcStart = 0.5, arcEnd = 5.6, ao = 0.85 })
+    for k = 0, 3 do
+        local a = 0.9 + k * 1.45
+        trim:addStrut({ cos(a) * 0.24, sin(a) * 0.24, 0.12 }, { cos(a) * 0.52, sin(a) * 0.52, 0.12 }, 0.032, { sides = 8, ao = 0.7 })
+    end
+    -- Its wings: one whole but for a few cells, one a stump
+    for _, side in ipairs({ -1, 1 }) do
+        local cells = side > 0 and 5 or 1
+        trim:addStrut({ side * 0.2, 0, -0.30 }, { side * (0.62 + 0.26 * cells), 0, -0.30 }, 0.016, { sides = 6, ao = 0.7 })
+        for i = 1, cells do
+            for _, row in ipairs({ -1, 1 }) do
+                if side < 0 or rng:getUniform() > 0.2 then
+                    cell:addBeveledBox({ side * (0.66 + 0.26 * (i - 1) + 0.1), 0.0, -0.30 + row * 0.19 }, { 0.118, 0.008, 0.165 }, 0.004,
+                        { roll = side < 0 and 0.5 or 0, ao = 0.8 })
+                end
+            end
+        end
+    end
+    -- Aerials
+    trim:addStrut({ 0, 0.25, 0.30 }, { 0.05, 0.74, 0.36 }, 0.010, { sides = 5, ao = 0.8 })
+    trim:addStrut({ 0.08, 0.24, 0.24 }, { 0.20, 0.48, 0.20 }, 0.008, { sides = 5, ao = 0.8 })
+    trim:addDish({ 0, 0.36, -0.86 }, 0.17, 0.12, { sides = 18, axis = "y", ao = 0.85 })
+    trim:addStrut({ 0, 0.1, -0.86 }, { 0, 0.36, -0.86 }, 0.018, { sides = 6, ao = 0.7 })
+    glass:addBox({ 0.262, 0.02, 0.34 }, { 0.006, 0.030, 0.055 })
+    glass:addBox({ -0.262, 0.02, 0.34 }, { 0.006, 0.030, 0.055 })
+    return MeshBuilder.assemble({
+        { mesh = hull, material = MeshBuilder.metalMaterial({ 0.66, 0.66, 0.62, 0.80 }, { 0.34, 2.6, 0.5, 0.3 }, "02_gray") },
+        { mesh = trim, material = MeshBuilder.trimMaterial("03", { 0.24, 0.23, 0.22, 0.7 }) },
+        { mesh = cell, material = MeshBuilder.trimMaterial("03", { 0.07, 0.09, 0.17, 0.95 }) },
+        { mesh = glass, material = MeshBuilder.emissiveMaterial(0.45, 0.80, 1.0, 2.2), lod = false },
+    })
 end
 
 return LandmarkModels
