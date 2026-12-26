@@ -335,15 +335,7 @@ function RichText.colorOf(ref, base)
         Polities = Polities or require("Modules.NPC.Polities")
         local _, c = Polities:holderName(tostring(ref.id))
         -- A dark faction colour is lifted toward white to read on the panels
-        local r = c[1]
-        local g = c[2]
-        local b = c[3]
-        local lum = 0.3 * r + 0.59 * g + 0.11 * b
-        if lum < 0.45 then
-            local k = (0.45 - lum) / 0.45 * 0.6
-            return Color(r + (1 - r) * k, g + (1 - g) * k, b + (1 - b) * k, 1)
-        end
-        return E.rgb(c, 1)
+        return E.liftLuminance(c)
     end
     return base
 end
@@ -419,7 +411,7 @@ function RichText.actions(ref)
         if route and #route > 0 then
             g:setCourse(route)
             local s = g.galaxy.systems[systemId]
-            g:logMessage(string.format("Course plotted to %s.", s and s.name or "?"), { 0.6, 0.9, 1.0 })
+            g:logMessage(string.format("Course plotted to %s.", s and s.name or "?"), C.info)
         end
     end
     if ref.kind == "system" then

@@ -17,6 +17,9 @@
    procedural/debug files). Use `EdgeStyle.color`, `EdgeStyle.alpha`, or
    `EdgeStyle.rgb`.
 5. No duplicate `local function hudScale()` definitions (use `EdgeStyle.hudScale()`).
+6. No local `rgb(r, g, b)` palette helpers, raw RGB table literals, or ad-hoc
+   `winH / 1080` scale clamps inside `script/UI/HmGui/Components/Hud/` or
+   `script/UI/InteractMarkers.lua`.
 
 Exit status 1 with a list of violations, 0 when clean.
 """
@@ -28,6 +31,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 HMGUI_DIR = REPO / "script" / "UI" / "HmGui"
+EXTRA_FILES: tuple[Path, ...] = (REPO / "script" / "UI" / "InteractMarkers.lua",)
 
 MIN_DESIGN_PX = 12
 MIN_EFFECTIVE_PX = 11
@@ -37,15 +41,11 @@ APPROVED_FONT_PREFIXES: tuple[str, ...] = ("Roboto", "FiraMono")
 MENU_WEIGHT_KEYS: frozenset[str] = frozenset({"regular", "medium", "bold", "light", "thin"})
 
 # Relative paths (under script/UI/HmGui/) allowed to construct dynamic/procedural
-# or debug-only Color(...) values (interpolation, luminance lift, random debug tint,
-# copy-constructors, or full-screen alpha darken).
+# or debug-only Color(...) values (interpolation, random debug tint, or copy-constructors).
 COLOR_ALLOWLIST: frozenset[str] = frozenset({
     "Components/Default/Container.lua",
     "Components/Default/TextView.lua",
-    "Components/Hud/RichText.lua",
-    "Components/Hud/UIJuice.lua",
     "Components/Motion.lua",
-    "UICore/Darken.lua",
 })
 
 # Relative paths (under script/UI/HmGui/) allowed to call Cache.Font directly
@@ -98,6 +98,13 @@ _STATIC_COLOR_RE = re.compile(
 _LOCAL_HUD_SCALE_RE = re.compile(r"\blocal\s+function\s+hudScale\s*\(")
 _LOCAL_CLIP_RE = re.compile(r"\blocal\s+function\s+clip\s*\(")
 _CACHE_FONT_CALL_RE = re.compile(r"\bCache\.Font\s*\(")
+_LOCAL_RGB_PALETTE_RE = re.compile(
+    r"\blocal\s+function\s+rgb\s*\(\s*[A-Za-z_]\w*\s*,\s*[A-Za-z_]\w*\s*,\s*[A-Za-z_]\w*\s*\)"
+)
+_RAW_RGB_TABLE_RE = re.compile(
+    r"(?<!ipairs\()\{\s*(?:0(?:\.\d+)?|1(?:\.0*)?)\s*,\s*(?:0(?:\.\d+)?|1(?:\.0*)?)\s*,\s*(?:0(?:\.\d+)?|1(?:\.0*)?)\s*\}"
+)
+_ADHOC_SCALE_CLAMP_RE = re.compile(r"\bmath\.(?:max|min)\s*\([^)]*/\s*1080\b")
 
 
 def _strip_comment(line: str) -> str:
@@ -140,10 +147,12 @@ def _is_approved_font(font_name: str) -> bool:
 def check_source(rel_path: str, text: str) -> list[tuple[str, int, str]]:
     """Return a list of (rel_path, line_no, message) violations for one Lua file."""
     violations: list[tuple[str, int, str]] = []
+    norm_path = rel_path.replace("\\", "/")
     hmgui_rel = _hmgui_rel_path(rel_path)
     is_edge_style = hmgui_rel == "Styles/EdgeStyle.lua"
     is_style_file = hmgui_rel.startswith("Styles/")
     is_gameplay_view = hmgui_rel.startswith("Views/Gameplay/")
+    is_hud_palette_file = hmgui_rel.startswith("Components/Hud/") or norm_path.endswith("script/UI/InteractMarkers.lua")
     is_color_allowlisted = hmgui_rel in COLOR_ALLOWLIST
     is_cache_font_allowlisted = hmgui_rel in GAMEPLAY_CACHE_FONT_ALLOWLIST
 
@@ -264,13 +273,46 @@ def check_source(rel_path: str, text: str) -> list[tuple[str, int, str]]:
                 )
             )
 
+        # 8. Disallow local rgb(r,g,b) palette helpers, raw RGB table literals,
+        # and ad-hoc winH/1080 scale clamps in HUD components and InteractMarkers.
+        if is_hud_palette_file:
+            if _LOCAL_RGB_PALETTE_RE.search(code):
+                violations.append(
+                    (
+                        rel_path,
+                        lineno,
+                        f"local rgb(r, g, b) palette helper in HUD file (use EdgeStyle / HologramStyle tokens): {code.strip()}",
+                    )
+                )
+            if _RAW_RGB_TABLE_RE.search(code):
+                violations.append(
+                    (
+                        rel_path,
+                        lineno,
+                        f"raw RGB table literal in HUD file (use EdgeStyle.color / HologramStyle tokens): {code.strip()}",
+                    )
+                )
+            if _ADHOC_SCALE_CLAMP_RE.search(code):
+                violations.append(
+                    (
+                        rel_path,
+                        lineno,
+                        f"ad-hoc /1080 scale clamp in HUD file (use EdgeStyle.hudScale()): {code.strip()}",
+                    )
+                )
+
     return violations
 
 
 def check_tree(root: Path = HMGUI_DIR) -> list[tuple[str, int, str]]:
-    """Scan all Lua files under `root` and return all violations."""
+    """Scan all Lua files under `root` (plus EXTRA_FILES for HMGUI_DIR) and return all violations."""
     all_violations: list[tuple[str, int, str]] = []
-    for path in sorted(root.rglob("*.lua")):
+    paths = sorted(root.rglob("*.lua"))
+    if root == HMGUI_DIR:
+        for extra in EXTRA_FILES:
+            if extra.is_file():
+                paths.append(extra)
+    for path in paths:
         rel = str(path.relative_to(REPO)) if path.is_relative_to(REPO) else str(path)
         all_violations.extend(check_source(rel, path.read_text(encoding="utf-8")))
     return all_violations
@@ -286,6 +328,7 @@ def main() -> int:
     print(
         "ui typography check PASSED (0 sub-12px calls, 0 faint text usages, "
         "approved fonts only, 0 unapproved Color() literals, 0 duplicate hudScale, "
+        "0 HUD local rgb/table palettes or ad-hoc scale clamps, "
         "0 Gameplay clip() helpers or direct Cache.Font bypasses)."
     )
     return 0

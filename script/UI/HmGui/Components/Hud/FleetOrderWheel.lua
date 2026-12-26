@@ -129,7 +129,7 @@ local function executeOrder(game, orderId)
     local list = combatUnitsInSystem(game)
     if #list == 0 then
         if game.notify then
-            game:notify("No fleet combat ships in this system.", { 0.85, 0.72, 0.42 })
+            game:notify("No fleet combat ships in this system.", C.gold)
         end
         return
     end
@@ -138,7 +138,7 @@ local function executeOrder(game, orderId)
         local targetEntity = game.target
         if not (targetEntity ~= nil and Entity.is(targetEntity) and targetEntity:isValid()) then
             if game.notify then
-                game:notify("Fleet: lock a target first to order an attack.", { 0.96, 0.58, 0.36 })
+                game:notify("Fleet: lock a target first to order an attack.", C.hostile)
             end
             return
         end
@@ -158,7 +158,7 @@ local function executeOrder(game, orderId)
         if Sfx and Sfx.play then Sfx.play("ui_confirm", 0.65) end
         if game.notify then
             local name = (game.contactName and game:contactName(targetEntity)) or "locked target"
-            game:notify(string.format("Fleet (%d): engaging %s.", count, name), { 0.96, 0.50, 0.36 })
+            game:notify(string.format("Fleet (%d): engaging %s.", count, name), C.hostile)
         end
         return
     end
@@ -190,7 +190,7 @@ local function executeOrder(game, orderId)
         local verb = orderId == "escort" and "forming up to escort"
             or (orderId == "patrol" and "patrolling the system" or "returning to guard base")
         if game.notify then
-            game:notify(string.format("Fleet (%d): %s.", #list, verb), { 0.35, 0.88, 0.80 })
+            game:notify(string.format("Fleet (%d): %s.", #list, verb), C.teal)
         end
         return
     end
@@ -211,7 +211,7 @@ local function executeOrder(game, orderId)
         end
         if Sfx and Sfx.play then Sfx.play("ui_confirm", 0.6) end
         if game.notify then
-            game:notify(string.format("Fleet (%d): holding position.", count), { 0.78, 0.84, 0.92 })
+            game:notify(string.format("Fleet (%d): holding position.", count), C.sub)
         end
         return
     end
@@ -231,7 +231,7 @@ local function executeOrder(game, orderId)
         end
         if Sfx and Sfx.play then Sfx.play("ui_confirm", 0.6) end
         if game.notify then
-            game:notify(string.format("Fleet (%d): resuming standing orders.", #list), { 0.45, 0.90, 0.58 })
+            game:notify(string.format("Fleet (%d): resuming standing orders.", #list), C.friendly)
         end
     end
 end

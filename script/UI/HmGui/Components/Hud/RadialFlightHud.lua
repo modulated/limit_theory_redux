@@ -30,22 +30,8 @@ local DEG = math.pi / 180
 local NO_OUTLINE = C.none
 local HALO_COL   = C.halo
 
--- Colours: the Edge palette (UI/HmGui/Styles/EdgeStyle) -- teal shield,
--- grey hull that turns orange when low, neutral speed
-local COL_TROUGH   = { 1.00, 1.00, 1.00 }  -- drawn at a low alpha
-local COL_TICK     = { 1.00, 1.00, 1.00 }
-local COL_SHIELD   = { 0.25, 0.82, 0.75 }
-local COL_SHD_LOW  = { 0.25, 0.82, 0.75 }
-local COL_HULL_OK  = { 0.76, 0.79, 0.82 }
-local COL_HULL_MID = { 0.92, 0.80, 0.48 }
-local COL_HULL_BAD = { 0.94, 0.54, 0.29 }
-local COL_SP_NORM  = { 0.76, 0.79, 0.82 }
-local COL_SP_BOOST = { 0.25, 0.82, 0.75 }
-local COL_SP_WARP  = { 0.89, 0.91, 0.93 }
-local COL_CLOAK    = { 0.66, 0.60, 0.92 }
-local COL_RETICLE  = { 0.89, 0.91, 0.93 }
-local COL_STICK_ON = { 0.25, 0.82, 0.75 }
-local COL_LABEL    = { 0.55, 0.58, 0.62 }
+-- Colours come from EdgeStyle.color (`C`): teal shield, grey hull that turns
+-- gold/hostile when low, neutral speed, cloak violet, deep-well amber.
 local TROUGH_ALPHA = 0.12
 local LABEL_FONT   = "RobotoMedium"
 local VALUE_FONT   = "FiraMono"
@@ -60,10 +46,7 @@ local SPEED_SPAN    = 54  -- Speed arc span (degrees)
 local CLOAK_RADIUS  = 162 -- outer micro-arc for Cloak charge
 local CLOAK_SPAN    = 34  -- Cloak arc span (degrees)
 local WELL_SPAN     = 54  -- Gravity well depth arc span (degrees), across the top
-local COL_WARP      = { 0.25, 0.82, 0.75 }
-local COL_WELL      = { 0.25, 0.82, 0.75 }  -- free of interdiction
-local COL_WELL_DEEP = { 0.94, 0.65, 0.29 }  -- deep enough to be interdicted
-local WELL_TINT     = 0.20                  -- the track's tint (alpha), so the line shows before you reach it
+local WELL_TINT     = 0.20 -- the track's tint (alpha), so the line shows before you reach it
 local SPEED_TEXT_GAP = 18 -- the speed readout's offset below the speed arc
 
 -- SDF stroke look presets (scaled with HUD scale)
@@ -248,11 +231,11 @@ local function damp(cur, target, rate, dt)
     return cur + (target - cur) * k
 end
 
----@param rgb UIRgbColor
+---@param c Color
 ---@param a? number
 ---@return Color
-local function col(rgb, a)
-    return E.rgb(rgb, clamp(a or 1, 0, 1))
+local function col(c, a)
+    return E.alpha(c, clamp(a or 1, 0, 1))
 end
 
 ---@param s number
@@ -276,13 +259,13 @@ end
 ---@param startDeg number
 ---@param sweepDeg number
 ---@param width number
----@param rgb UIRgbColor
+---@param c Color
 ---@param alpha number
 ---@param look? string
 ---@param s number
-local function drawArc(cx, cy, r, startDeg, sweepDeg, width, rgb, alpha, look, s)
+local function drawArc(cx, cy, r, startDeg, sweepDeg, width, c, alpha, look, s)
     if sweepDeg <= 0.15 then return end
-    Gui:arc(col(rgb, alpha), width * s, startDeg, sweepDeg)
+    Gui:arc(col(c, alpha), width * s, startDeg, sweepDeg)
     Gui:setFixedSize(2 * r * s, 2 * r * s)
     Gui:setPosition(cx - r * s, cy - r * s)
     Gui:setStrokeLook(lookNames[look or "arc"])
@@ -293,18 +276,18 @@ end
 ---@param x1 number
 ---@param y1 number
 ---@param width number
----@param rgb UIRgbColor
+---@param c Color
 ---@param alpha number
 ---@param look? string
 ---@param s number
-local function drawLine(x0, y0, x1, y1, width, rgb, alpha, look, s)
+local function drawLine(x0, y0, x1, y1, width, c, alpha, look, s)
     local pad = (width + 4) * s
     local left = math.min(x0, x1) - pad
     local top  = math.min(y0, y1) - pad
     local w    = math.abs(x1 - x0) + 2 * pad
     local h    = math.abs(y1 - y0) + 2 * pad
     if w < 1 or h < 1 then return end
-    Gui:strokeBetween(col(rgb, alpha), (x0 - left) / w, (y0 - top) / h, (x1 - left) / w, (y1 - top) / h, 0, width * s)
+    Gui:strokeBetween(col(c, alpha), (x0 - left) / w, (y0 - top) / h, (x1 - left) / w, (y1 - top) / h, 0, width * s)
     Gui:setFixedSize(w, h)
     Gui:setPosition(left, top)
     Gui:setStrokeLook(lookNames[look or "tick"])
@@ -316,27 +299,27 @@ end
 ---@param rOut number
 ---@param deg number
 ---@param width number
----@param rgb UIRgbColor
+---@param c Color
 ---@param alpha number
 ---@param s number
-local function drawTick(cx, cy, rIn, rOut, deg, width, rgb, alpha, s)
+local function drawTick(cx, cy, rIn, rOut, deg, width, c, alpha, s)
     -- 0 deg = up (12 o'clock), clockwise positive (matches Gui:arc)
     local a = deg * DEG
     local sa, ca = math.sin(a), -math.cos(a)
-    drawLine(cx + sa * rIn * s, cy + ca * rIn * s, cx + sa * rOut * s, cy + ca * rOut * s, width, rgb, alpha, "tick", s)
+    drawLine(cx + sa * rIn * s, cy + ca * rIn * s, cx + sa * rOut * s, cy + ca * rOut * s, width, c, alpha, "tick", s)
 end
 
 ---@param cx number
 ---@param cy number
 ---@param rPx number
 ---@param width number
----@param rgb UIRgbColor
+---@param c Color
 ---@param alpha number
 ---@param look? string
 ---@param s number
-local function drawRing(cx, cy, rPx, width, rgb, alpha, look, s)
+local function drawRing(cx, cy, rPx, width, c, alpha, look, s)
     if rPx < 2 then return end
-    Gui:arc(col(rgb, alpha), width * s, 0, 360)
+    Gui:arc(col(c, alpha), width * s, 0, 360)
     Gui:setFixedSize(2 * rPx, 2 * rPx)
     Gui:setPosition(cx - rPx, cy - rPx)
     Gui:setStrokeLook(lookNames[look or "reticle"])
@@ -347,11 +330,11 @@ end
 ---@param y number
 ---@param size number
 ---@param fontName string
----@param rgb UIRgbColor
+---@param c Color
 ---@param alpha number
 ---@param align? string
 ---@param s number
-local function drawText(str, x, y, size, fontName, rgb, alpha, align, s)
+local function drawText(str, x, y, size, fontName, c, alpha, align, s)
     local px = E.screenFontSize(size, s)
     local boxW = 180 * s
     local boxH = math.max(size * 1.6 * s, math.ceil(px * 1.35))
@@ -368,7 +351,7 @@ local function drawText(str, x, y, size, fontName, rgb, alpha, align, s)
     Gui:textOutlined(
         str,
         Cache.Font(fontName, px),
-        col(rgb, alpha),
+        col(c, alpha),
         NO_OUTLINE,
         E.alpha(HALO_COL, HALO_COL.a * clamp(alpha, 0, 1))
     )
@@ -473,27 +456,27 @@ function RadialFlightHud.render()
         local stickR = H * (Config.game.shipFlight.stickRadius or 0.22)
         local deadR = math.max(5 * s, dead * stickR)
         -- Subtle inner deadzone ring + 4 delicate crosshair hairline ticks
-        drawRing(cx, cy, deadR, 1.1, COL_RETICLE, 0.34, "reticle", s)
+        drawRing(cx, cy, deadR, 1.1, C.text, 0.34, "reticle", s)
         for _, deg in ipairs({ 0, 90, 180, 270 }) do
             local a = deg * DEG
             local sa, ca = math.sin(a), -math.cos(a)
             drawLine(
                 cx + sa * (deadR + 3 * s), cy + ca * (deadR + 3 * s),
                 cx + sa * (deadR + 8 * s), cy + ca * (deadR + 8 * s),
-                1.0, COL_RETICLE, 0.28, "tick", s
+                1.0, C.text, 0.28, "tick", s
             )
         end
         -- Very subtle outer boundary ring
-        drawRing(cx, cy, stickR, 0.9, COL_RETICLE, 0.08, "tick", s)
+        drawRing(cx, cy, stickR, 0.9, C.text, 0.08, "tick", s)
 
         local mag = math.sqrt(sx * sx + sy * sy)
         local live = mag >= dead
         local px, py = cx + sx * stickR, cy - sy * stickR
         if live then
-            drawLine(cx, cy, px, py, 1.15, COL_RETICLE, 0.30, "reticle", s)
+            drawLine(cx, cy, px, py, 1.15, C.text, 0.30, "reticle", s)
         end
         local pipR = (live and 3.4 or 2.5) * s
-        Gui:circle(col(live and COL_STICK_ON or COL_RETICLE, live and 0.92 or 0.55), live)
+        Gui:circle(col(live and C.teal or C.text, live and 0.92 or 0.55), live)
         Gui:setFixedSize(2 * pipR, 2 * pipR)
         Gui:setPosition(px - pipR, py - pipR)
     end
@@ -515,25 +498,24 @@ function RadialFlightHud.render()
 
     -- 2. Left Arc: SHIELD (fills bottom -> top)
     local shStart = 270 - sideSpan * 0.5
-    drawArc(cx, cy, arcR, shStart, sideSpan, TROUGH_WIDTH, COL_TROUGH, TROUGH_ALPHA, "trough", s)
+    drawArc(cx, cy, arcR, shStart, sideSpan, TROUGH_WIDTH, C.white, TROUGH_ALPHA, "trough", s)
     -- Subtle quarter graduation ticks on the outer rim
     for _, f in ipairs({ 0.25, 0.50, 0.75 }) do
-        drawTick(cx, cy, arcR + 4.5, arcR + 8.0, shStart + sideSpan * f, 1.0, COL_TICK, 0.25, s)
+        drawTick(cx, cy, arcR + 4.5, arcR + 8.0, shStart + sideSpan * f, 1.0, C.white, 0.25, s)
     end
     local shFlash = hitState.shieldFlash
     if maxSh > 0 and dispShield > 0.004 then
         local low = shFrac < 0.22
-        local shCol = low and COL_SHD_LOW or COL_SHIELD
         local shSweep = sideSpan * dispShield
         drawArc(cx, cy, arcR, shStart, shSweep, ARC_WIDTH + shFlash * 1.4,
-            shCol, low and (0.90 * pulse) or 0.94, (low or shFlash > 0.05) and "arcWarn" or "arc", s)
+            C.teal, low and (0.90 * pulse) or 0.94, (low or shFlash > 0.05) and "arcWarn" or "arc", s)
         if shFlash > 0.01 then
             drawArc(cx, cy, arcR, shStart, shSweep, ARC_WIDTH + 1.6,
-                COL_TICK, 0.58 * shFlash, "arcWarn", s)
+                C.white, 0.58 * shFlash, "arcWarn", s)
         end
     elseif shFlash > 0.01 then
         drawArc(cx, cy, arcR, shStart, sideSpan, ARC_WIDTH + 1.0,
-            COL_SHIELD, 0.45 * shFlash, "arcWarn", s)
+            C.teal, 0.45 * shFlash, "arcWarn", s)
     end
     local shPct = maxSh > 0 and string.format("%d%%", math.floor(shFrac * 100 + 0.5)) or "—"
     local sideX = arcR + 18
@@ -542,29 +524,29 @@ function RadialFlightHud.render()
     local sideSep = math.max(15 * s, math.ceil((sideLabelPx + sideValuePx) * 0.5) + 2)
     local sideLabelOff = sideSep * (8 / 15)
     local sideValueOff = sideSep * (7 / 15)
-    drawText("SHIELD", cx - sideX * s, cy - sideLabelOff, E.MIN_DESIGN_PX, LABEL_FONT, COL_LABEL, 0.72, "right", s)
-    drawText(shPct, cx - sideX * s, cy + sideValueOff, 14, VALUE_FONT, COL_SHIELD, maxSh > 0 and 0.95 or 0.45, "right", s)
+    drawText("SHIELD", cx - sideX * s, cy - sideLabelOff, E.MIN_DESIGN_PX, LABEL_FONT, C.dim, 0.72, "right", s)
+    drawText(shPct, cx - sideX * s, cy + sideValueOff, 14, VALUE_FONT, C.teal, maxSh > 0 and 0.95 or 0.45, "right", s)
 
     -- 3. Right Arc: HULL (fills bottom -> top)
     local huTop = 90 - sideSpan * 0.5
     local huBot = 90 + sideSpan * 0.5
     local huCrit = huFrac < 0.25
     local huLow  = huFrac < 0.50
-    local huCol  = huCrit and COL_HULL_BAD or (huLow and COL_HULL_MID or COL_HULL_OK)
-    drawArc(cx, cy, arcR, huTop, sideSpan, TROUGH_WIDTH, COL_TROUGH, TROUGH_ALPHA, "trough", s)
+    local huCol  = huCrit and C.hostile or (huLow and C.gold or C.sub)
+    drawArc(cx, cy, arcR, huTop, sideSpan, TROUGH_WIDTH, C.white, TROUGH_ALPHA, "trough", s)
     for _, f in ipairs({ 0.25, 0.50, 0.75 }) do
-        drawTick(cx, cy, arcR + 4.5, arcR + 8.0, huBot - sideSpan * f, 1.0, COL_TICK, 0.25, s)
+        drawTick(cx, cy, arcR + 4.5, arcR + 8.0, huBot - sideSpan * f, 1.0, C.white, 0.25, s)
     end
     local huFlash = hitState.hullFlash
     if dispHull > 0.004 then
         local sweep = sideSpan * dispHull
         drawArc(cx, cy, arcR, huBot - sweep, sweep, ARC_WIDTH + huFlash * 1.4,
-            huFlash > 0.05 and COL_HULL_BAD or huCol,
+            huFlash > 0.05 and C.hostile or huCol,
             huCrit and (0.95 * pulse) or 0.94,
             (huCrit or huFlash > 0.05) and "arcWarn" or "arc", s)
         if huFlash > 0.01 then
             drawArc(cx, cy, arcR, huBot - sweep, sweep, ARC_WIDTH + 1.8,
-                COL_TICK, 0.52 * huFlash, "arcWarn", s)
+                C.white, 0.52 * huFlash, "arcWarn", s)
         end
     end
 
@@ -584,7 +566,7 @@ function RadialFlightHud.render()
             elseif entry.hasPos and eye and camRight and camUp then
                 local bearing = RadialFlightHud.computeBearingDeg(eye, camRight, camUp, camFwd, entry)
                 local fade = (1.0 - entry.age / entry.duration) ^ 1.6
-                local hitCol = entry.isHull and COL_HULL_BAD or COL_SHIELD
+                local hitCol = entry.isHull and C.hostile or C.teal
                 local span = hitState.arcSpan * (0.85 + 0.30 * entry.strength)
                 drawArc(cx, cy, dmgR, bearing - span * 0.5, span, 3.6 + 1.2 * entry.strength,
                     hitCol, 0.92 * fade, "arcWarn", s)
@@ -595,7 +577,7 @@ function RadialFlightHud.render()
     -- 3c. Outgoing hit-confirmation reticle pip (4 diagonal SDF ticks)
     if hitState.confirmDur > 0 then
         local fade = clamp(1.0 - hitState.confirmAge / hitState.confirmDur, 0, 1)
-        local pipCol = (hitState.confirmHull or hitState.confirmKill) and COL_HULL_BAD or COL_SHIELD
+        local pipCol = (hitState.confirmHull or hitState.confirmKill) and C.hostile or C.teal
         local rIn = (hitState.confirmKill and 7.0 or 5.5) * s
         local rOut = (hitState.confirmKill and 14.5 or 11.5) * s
         local width = hitState.confirmKill and 1.9 or 1.4
@@ -611,7 +593,7 @@ function RadialFlightHud.render()
         end
     end
     local huPct = string.format("%d%%", math.floor(huFrac * 100 + 0.5))
-    drawText("HULL", cx + sideX * s, cy - sideLabelOff, E.MIN_DESIGN_PX, LABEL_FONT, COL_LABEL, 0.72, "left", s)
+    drawText("HULL", cx + sideX * s, cy - sideLabelOff, E.MIN_DESIGN_PX, LABEL_FONT, C.dim, 0.72, "left", s)
     drawText(huPct, cx + sideX * s, cy + sideValueOff, 14, VALUE_FONT, huCol, 0.95, "left", s)
 
     local spRight = 180 - speedSpan * 0.5
@@ -621,22 +603,22 @@ function RadialFlightHud.render()
         -- 4. Bottom Arc, while the drive charges: the CHARGE (from the middle
         -- outwards), in place of the speed
         local progress = clamp(drive:getChargeProgress(), 0, 1)
-        drawArc(cx, cy, arcR, spRight, speedSpan, TROUGH_WIDTH, COL_TROUGH, TROUGH_ALPHA, "trough", s)
+        drawArc(cx, cy, arcR, spRight, speedSpan, TROUGH_WIDTH, C.white, TROUGH_ALPHA, "trough", s)
         if progress > 0.004 then
             local sweep = speedSpan * progress
             warpPhase = warpPhase + dt * (2.5 + 3.5 * progress)
             local blink = 0.86 + 0.14 * math.sin(warpPhase)
-            drawArc(cx, cy, arcR, 180 - sweep * 0.5, sweep, ARC_WIDTH, COL_WARP, 0.95 * blink, "arcWarn", s)
+            drawArc(cx, cy, arcR, 180 - sweep * 0.5, sweep, ARC_WIDTH, C.teal, 0.95 * blink, "arcWarn", s)
         end
         drawText(string.format("Warp charging  %d%%", math.floor(progress * 100)),
-            cx, cy + (arcR + SPEED_TEXT_GAP) * s, 13, VALUE_FONT, COL_WARP, 0.95, "center", s)
+            cx, cy + (arcR + SPEED_TEXT_GAP) * s, 13, VALUE_FONT, C.teal, 0.95, "center", s)
     else
         -- 4. Bottom Arc: SPEED (fills left -> right)
-        local spCol = travel and COL_SP_WARP or (boosting and COL_SP_BOOST or COL_SP_NORM)
-        drawArc(cx, cy, arcR, spRight, speedSpan, TROUGH_WIDTH, COL_TROUGH, TROUGH_ALPHA, "trough", s)
+        local spCol = travel and C.text or (boosting and C.teal or C.sub)
+        drawArc(cx, cy, arcR, spRight, speedSpan, TROUGH_WIDTH, C.white, TROUGH_ALPHA, "trough", s)
         -- Threshold ticks at max speed (60%) and boost cap (80%)
-        drawTick(cx, cy, arcR + 4.0, arcR + 8.0, spLeft - speedSpan * 0.60, 1.0, COL_TICK, 0.30, s)
-        drawTick(cx, cy, arcR + 4.0, arcR + 8.0, spLeft - speedSpan * 0.80, 1.0, COL_SP_BOOST, 0.45, s)
+        drawTick(cx, cy, arcR + 4.0, arcR + 8.0, spLeft - speedSpan * 0.60, 1.0, C.white, 0.30, s)
+        drawTick(cx, cy, arcR + 4.0, arcR + 8.0, spLeft - speedSpan * 0.80, 1.0, C.teal, 0.45, s)
         if dispSpeed > 0.004 then
             local sweep = speedSpan * dispSpeed
             drawArc(cx, cy, arcR, spLeft - sweep, sweep, ARC_WIDTH,
@@ -661,26 +643,26 @@ function RadialFlightHud.render()
         local wLeft = -wellSpan * 0.5
         local line = clamp(Config.game.gravityWells.interdiction.minDepth, 0, 1)
         local lineAt = wLeft + wellSpan * line
-        drawArc(cx, cy, arcR, wLeft, wellSpan * line, TROUGH_WIDTH, COL_WELL, WELL_TINT, "trough", s)
-        drawArc(cx, cy, arcR, lineAt, wellSpan * (1 - line), TROUGH_WIDTH, COL_WELL_DEEP, WELL_TINT, "trough", s)
+        drawArc(cx, cy, arcR, wLeft, wellSpan * line, TROUGH_WIDTH, C.teal, WELL_TINT, "trough", s)
+        drawArc(cx, cy, arcR, lineAt, wellSpan * (1 - line), TROUGH_WIDTH, C.wellDeep, WELL_TINT, "trough", s)
         local fill = clamp(depth, 0, 1)
-        drawArc(cx, cy, arcR, wLeft, wellSpan * math.min(fill, line), ARC_WIDTH, COL_WELL, 0.92, "arc", s)
+        drawArc(cx, cy, arcR, wLeft, wellSpan * math.min(fill, line), ARC_WIDTH, C.teal, 0.92, "arc", s)
         if fill > line then
-            drawArc(cx, cy, arcR, lineAt, wellSpan * (fill - line), ARC_WIDTH, COL_WELL_DEEP, 0.92, "arc", s)
+            drawArc(cx, cy, arcR, lineAt, wellSpan * (fill - line), ARC_WIDTH, C.wellDeep, 0.92, "arc", s)
         end
     end
 
     -- 5. Top Micro-Arc: CLOAK charge (only shown when cloaked or recharging)
     if cloak and showCloak then
         local cStart = -cloakSpan * 0.5
-        drawArc(cx, cy, cloakR, cStart, cloakSpan, 4.2, COL_TROUGH, TROUGH_ALPHA, "trough", s)
+        drawArc(cx, cy, cloakR, cStart, cloakSpan, 4.2, C.white, TROUGH_ALPHA, "trough", s)
         if dispCloak > 0.004 then
             local sweep = cloakSpan * dispCloak
             drawArc(cx, cy, cloakR, -sweep * 0.5, sweep, 3.0,
-                COL_CLOAK, cloak.active and 0.95 or 0.65, cloak.active and "arc" or "tick", s)
+                C.cloak, cloak.active and 0.95 or 0.65, cloak.active and "arc" or "tick", s)
         end
         drawText(cloak.active and "CLOAKED" or "CLOAK", cx, cy - (cloakR + 14) * s,
-            E.MIN_DESIGN_PX, LABEL_FONT, COL_CLOAK, cloak.active and 0.95 or 0.65, "center", s)
+            E.MIN_DESIGN_PX, LABEL_FONT, C.cloak, cloak.active and 0.95 or 0.65, "center", s)
         local cloakBoxH = math.max(E.MIN_DESIGN_PX * 1.6 * s, math.ceil(E.screenFontSize(E.MIN_DESIGN_PX, s) * 1.35))
         radialTopY = math.min(radialTopY, cy - (cloakR + 14) * s - math.max(10 * s, cloakBoxH * 0.5))
     end
@@ -750,8 +732,8 @@ function RadialFlightHud.render()
             local showLimit = math.max(envelope * 2.5, 15.0)
             if best.distance <= showLimit then
                 local band = best.rangeBand or "OUT"
-                local bandCol = band == "OPTIMAL" and COL_SHIELD
-                    or (band == "FALLOFF" and COL_HULL_MID or COL_HULL_BAD)
+                local bandCol = band == "OPTIMAL" and C.teal
+                    or (band == "FALLOFF" and C.gold or C.hostile)
                 local distStr = UniverseScaleConfig:formatDistance(best.distance)
                 local readout = (band == "OPTIMAL" or band == "FALLOFF")
                     and string.format("%s  ·  %d%%", distStr, best.hitPct or 0)
@@ -777,14 +759,14 @@ function RadialFlightHud.render()
                 Gui:beginStackContainer()
                 Gui:setPosition(0, 0)
                 Gui:setFixedSize(optW, barH)
-                Gui:setBackgroundColor(col(COL_SHIELD, 0.80))
+                Gui:setBackgroundColor(col(C.teal, 0.80))
                 Gui:endContainer()
                 -- Falloff segment (gold)
                 if fallW > 0 then
                     Gui:beginStackContainer()
                     Gui:setPosition(optW, 0)
                     Gui:setFixedSize(fallW, barH)
-                    Gui:setBackgroundColor(col(COL_HULL_MID, 0.72))
+                    Gui:setBackgroundColor(col(C.gold, 0.72))
                     Gui:endContainer()
                 end
                 -- Target distance pip

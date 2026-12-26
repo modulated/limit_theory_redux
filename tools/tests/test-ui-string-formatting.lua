@@ -228,7 +228,9 @@ do
         if not package.loaded[modName] then
             HeadlessEnv.setPreload(modName, function()
                 if modName == "UI.HmGui.Styles.EdgeStyle" then
-                    return { color = {} }
+                    ---@param c Color|nil
+                    ---@return number[]
+                    return { color = {}, toRgb = function(c) return c and { c.r or 1, c.g or 1, c.b or 1 } or { 1, 1, 1 } end }
                 end
                 return {}
             end)
@@ -667,6 +669,7 @@ do
     end)
     HeadlessEnv.setPreload("Shared.Definitions.Items", function() return { getDefinition = function() return nil end } end)
     HeadlessEnv.setPreload("UI.HmGui.Components.UIJuice", function() return { gain = function() end } end)
+    HeadlessEnv.setPreload("UI.HmGui.Components.Hud.UIJuice", function() return { gain = function() end } end)
     HeadlessEnv.setPreload("UI.HmGui.Views.Gameplay.StationFrame", function() return {} end)
     HeadlessEnv.setPreload("Modules.Economy.Managers.PlayerFactories", function() return {} end)
     HeadlessEnv.setPreload("Modules.Constructs.Managers.ShipRepairs", function() return {} end)

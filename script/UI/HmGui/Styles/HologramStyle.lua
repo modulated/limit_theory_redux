@@ -14,15 +14,31 @@ local HologramStyle = {}
 ---@param r number
 ---@param g number
 ---@param b number
----@return number[]
+---@return UIRgbColor
 local function rgb(r, g, b) return { r / 255, g / 255, b / 255 } end
 
 HologramStyle.color = {
     hud = rgb(26, 153, 255),
     cyan = rgb(51, 230, 255),
     pale = rgb(190, 225, 255),
+    core = rgb(240, 250, 255),
     white = rgb(235, 245, 255),
     grey = rgb(170, 178, 190),
+    unknown = rgb(255, 216, 77), -- heard, not yet classed: possibly a threat
+    tuningGrey = rgb(143, 163, 187),
+    dim = rgb(91, 107, 128),
+    amber = rgb(255, 170, 51),
+    amberPale = rgb(255, 213, 154),
+    back = { 0.03, 0.05, 0.08 },
+}
+
+HologramStyle.standing = {
+    owned = rgb(90, 230, 140),
+    friendly = rgb(51, 230, 255),
+    neutral = rgb(170, 178, 190),
+    hostile = rgb(255, 69, 69),
+    wreck = rgb(170, 178, 190),
+    anomaly = rgb(170, 125, 255),
 }
 
 HologramStyle.bands = {

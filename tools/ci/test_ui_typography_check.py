@@ -96,9 +96,19 @@ class TestUiTypographyCheck(unittest.TestCase):
             'local dyn = Color(a.r + b.r, a.g + b.g, a.b + b.b, 1)\n'
             'local static_bad = Color(0.5, 0.5, 0.5, 1.0)\n'
         )
-        proc_hits = check.check_source("script/UI/HmGui/Components/Hud/UIJuice.lua", proc_src)
+        proc_hits = check.check_source("script/UI/HmGui/Components/Motion.lua", proc_src)
         self.assertEqual(len(proc_hits), 1)
         self.assertEqual(proc_hits[0][1], 2)
+
+        # Migrated HUD/UICore files are no longer allowlisted for Color(...)
+        for migrated in (
+            "script/UI/HmGui/Components/Hud/UIJuice.lua",
+            "script/UI/HmGui/Components/Hud/RichText.lua",
+            "script/UI/HmGui/UICore/Darken.lua",
+            "script/UI/InteractMarkers.lua",
+        ):
+            migrated_hits = check.check_source(migrated, 'local c = Color(r, g, b, a)\n')
+            self.assertEqual(len(migrated_hits), 1, f"Expected Color() violation in {migrated}")
 
     def test_flags_duplicate_local_hud_scale(self) -> None:
         src = (
@@ -125,6 +135,21 @@ class TestUiTypographyCheck(unittest.TestCase):
         # StationFrame/State.lua is allowlisted for Cache.Font (uses px() screen scaling)
         sf_src = 'local f = Cache.Font("Roboto", math.max(11, px(12)))\n'
         self.assertEqual(check.check_source("script/UI/HmGui/Views/Gameplay/StationFrame/State.lua", sf_src), [])
+
+    def test_flags_hud_local_rgb_palettes_and_adhoc_scale_clamps(self) -> None:
+        src = (
+            'local function rgb(r, g, b) return { r / 255, g / 255, b / 255 } end\n'
+            'local TEAL = { 0.25, 0.82, 0.75 }\n'
+            'local s = math.max(0.75, math.min(1.25, winH / 1080))\n'
+            'for _, f in ipairs({ 0.25, 0.50, 0.75 }) do end\n'
+            'local function rgb(c) return { c.r, c.g, c.b } end\n'
+        )
+        for path in (
+            "script/UI/HmGui/Components/Hud/TestHud.lua",
+            "script/UI/InteractMarkers.lua",
+        ):
+            hits = check.check_source(path, src)
+            self.assertEqual([h[1] for h in hits], [1, 2, 3], f"Unexpected hits for {path}: {hits}")
 
 
 if __name__ == "__main__":

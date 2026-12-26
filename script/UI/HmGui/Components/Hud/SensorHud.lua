@@ -143,27 +143,21 @@ local PANEL_ICON, PANEL_BLOB, MERGED_PANEL_BLOB = 84, 36, 46
 local ECHO_METER = { from = 158.4, sweep = 43.2, gap = 16 } -- the echo meter's arc under the panel (degrees, 0 = up)
 local FONT, FONT_MIN = "RobotoBold", 11
 
----@param r number
----@param g number
----@param b number
----@return UIRgbColor
-local function rgb(r, g, b) return { r / 255, g / 255, b / 255 } end
-
 --- Colours and looks; public as `UIComponent.SensorHud.style`.
 local STYLE = {
-    hud = rgb(26, 153, 255),
-    cyan = rgb(51, 230, 255),
-    pale = rgb(190, 225, 255),
-    core = rgb(240, 250, 255),
-    white = rgb(235, 245, 255),   -- yours: your scan and pulse, your target
-    unknown = rgb(255, 216, 77),  -- heard, not yet classed: possibly a threat
+    hud = HologramStyle.color.hud,
+    cyan = HologramStyle.color.cyan,
+    pale = HologramStyle.color.pale,
+    core = HologramStyle.color.core,
+    white = HologramStyle.color.white,     -- yours: your scan and pulse, your target
+    unknown = HologramStyle.color.unknown, -- heard, not yet classed: possibly a threat
     standing = {
-        owned = rgb(90, 230, 140),
-        friendly = rgb(51, 230, 255),
-        neutral = rgb(170, 178, 190),
-        hostile = rgb(255, 69, 69),
-        wreck = rgb(170, 178, 190),
-        anomaly = rgb(170, 125, 255),
+        owned = HologramStyle.standing.owned,
+        friendly = HologramStyle.standing.friendly,
+        neutral = HologramStyle.standing.neutral,
+        hostile = HologramStyle.standing.hostile,
+        wreck = HologramStyle.standing.wreck,
+        anomaly = HologramStyle.standing.anomaly,
     },
     halo = C.halo,
     -- neon: the rims, rings and the hologram's outline, with a soft glow;
@@ -353,8 +347,8 @@ local targetHoloMeshLists = setmetatable({}, { __mode = "k" })
 
 ---@type { ship: HologramView, station: HologramView }
 local targetHoloViews = {
-    ship = { view = "side", rim = { 0, 0, 0 }, fill = { 0, 0, 0 }, faceGain = 0.45, edgeGain = 0.7, edgeAngle = 40 },
-    station = { view = "quarter", rim = { 0, 0, 0 }, fill = { 0, 0, 0 }, faceGain = 0.4, edgeGain = 0.75, edgeAngle = 40 },
+    ship = { view = "side", rim = E.toRgb(C.black), fill = E.toRgb(C.black), faceGain = 0.45, edgeGain = 0.7, edgeAngle = 40 },
+    station = { view = "quarter", rim = E.toRgb(C.black), fill = E.toRgb(C.black), faceGain = 0.4, edgeGain = 0.75, edgeAngle = 40 },
 }
 
 local TargetHologram = {

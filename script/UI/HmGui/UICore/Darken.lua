@@ -1,6 +1,8 @@
 --- Darken — reusable full-screen translucent black overlay for UI menus.
 --- Draw it inside a Gui:beginGui/endGui pass, before the contents that
 --- should be dimmed, to keep text readable over bright 3D scenes.
+local EdgeStyle = require("UI.HmGui.Styles.EdgeStyle")
+
 local Darken = {}
 
 local DEFAULT_ALPHA = 0.45
@@ -15,7 +17,7 @@ function Darken:draw(alpha)
     end
     Gui:rect()
     Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
-    Gui:setBackgroundColor(Color(0, 0, 0, alpha))
+    Gui:setBackgroundColor(EdgeStyle.alpha(EdgeStyle.color.black, alpha))
 end
 
 return Darken

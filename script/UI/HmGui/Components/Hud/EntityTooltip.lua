@@ -114,7 +114,7 @@ function EntityTooltip.describe(ref)
         local id = tostring(ref.id)
         if id == Polities.GUILD then
             local guild = Polities.guild
-            return { title = guild and guild.name or ref.name, color = rgb(guild and guild.color or { 0.85, 0.85, 0.7 }),
+            return { title = guild and guild.name or ref.name, color = guild and guild.color and rgb(guild.color) or C.gold,
                 pill = "GUILD", rows = { { "Holds", "No systems" } },
                 note = "The merchants trade everywhere and hold a little of every market." }
         end
