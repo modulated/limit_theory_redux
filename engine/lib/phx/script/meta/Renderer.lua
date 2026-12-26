@@ -179,9 +179,8 @@ function Renderer:readAsync(view, x, y, w, h, fmt) end
 ---@return RenderPass
 function Renderer:beginPass(desc) end
 
--- The open pass, for code that records into it without owning it (for
--- example UI widgets calling `pass:setUiTransform`). It cannot `finish`
--- the pass. Errors if no pass is open.
+-- The open pass, for code that records into it without owning it.
+-- It cannot `finish` the pass. Errors if no pass is open.
 ---@return RenderPass
 function Renderer:currentPass() end
 

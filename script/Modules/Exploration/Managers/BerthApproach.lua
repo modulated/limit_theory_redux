@@ -155,10 +155,11 @@ function BerthApproach.isActive()
     return not approachFsm:is(ApproachState.Idle)
 end
 
---- Whether the active approach has reached the clamped or fading-to-docked phase.
+--- Whether the active approach has reached the clamped or fading phase.
 ---@return boolean
 function BerthApproach.isClamped()
-    return approachFsm:is(ApproachState.Clamped) or approachFsm:is(ApproachState.Fading)
+    local state = approachFsm:get()
+    return state == ApproachState.Clamped or state == ApproachState.Fading
 end
 
 --- Centralize approach exit cleanup when returning to `idle`.
@@ -814,7 +815,7 @@ function BerthApproach.prompt(key)
     local a = BerthApproach.active
     if state == ApproachState.Idle or not a then return nil end
     return { kind = "berthing", key = key, position = a.berth.position, label = "Skip to docked",
-        sub = BerthApproach.isClamped() and "Clamps closing"
+        sub = (state == ApproachState.Clamped or state == ApproachState.Fading) and "Clamps closing"
             or (a.capital and "Coming alongside" or "Coming in") .. "  ·  thrust to break off",
         subColor = MESSAGE_COLOR }
 end
