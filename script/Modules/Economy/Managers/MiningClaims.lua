@@ -24,8 +24,12 @@ local OreData = require("Shared.Data.OreData")
 ---@field cost integer|nil this system's permit, worked out once
 ---@field warned { rock: MiningRock, at: number }|nil the rock the player was last warned about
 ---@field arrived { field: Entity, at: number }|nil the claimed field the ship is in, and since when
+---@field polityVersion integer|nil Polities.shareVersion when holder and hostility were last resolved
+---@field turningVersion integer|nil OreTurning.version when cost was last computed
+---@field arrivedTurningVersion integer|nil OreTurning.version when arrived was last evaluated
 local MiningClaims = {
     holder = nil, systemId = nil, hostility = 0, permits = {}, alarm = 0, cutAt = -math.huge,
+    polityVersion = nil, turningVersion = nil, arrivedTurningVersion = nil,
 }
 
 local AMBER = { 1.0, 0.75, 0.35 }
@@ -38,25 +42,59 @@ function MiningClaims:reset()
     self.holder, self.systemId, self.hostility = nil, nil, 0
     self.permits, self.alarm, self.cutAt, self.patrolAt = {}, 0, -math.huge, nil
     self.cost, self.warned, self.arrived = nil, nil, nil
+    self.polityVersion, self.turningVersion, self.arrivedTurningVersion = nil, nil, nil
+end
+
+--- Refresh holder and hostility whenever Polities.shareVersion has advanced.
+function MiningClaims:sync()
+    if not self.systemId then return end
+    local Polities = require("Modules.NPC.Polities")
+    local version = Polities.shareVersion
+    if self.polityVersion == version then return end
+    self.polityVersion = version
+    local owner = Polities:ownerOf(self.systemId)
+    local lawful = owner and owner.kind == Factions.Security and not owner.isPlayer
+    local holder = owner and lawful and owner.id or nil
+    local hostility = Polities:hostilityOf(self.systemId)
+    if holder ~= self.holder or hostility ~= self.hostility then
+        self.holder, self.hostility = holder, hostility
+        self.alarm, self.cutAt = 0, -math.huge
+        self.cost, self.warned, self.arrived = nil, nil, nil
+        self.turningVersion, self.arrivedTurningVersion = nil, nil
+    end
 end
 
 --- A system is entered (before its miners are let loose on the rocks).
 ---@param systemId integer
 ---@param hostility integer
 function MiningClaims:enterSystem(systemId, hostility)
-    local owner = require("Modules.NPC.Polities"):ownerOf(systemId)
+    local Polities = require("Modules.NPC.Polities")
+    local owner = Polities:ownerOf(systemId)
     local lawful = owner and owner.kind == Factions.Security and not owner.isPlayer
     self.holder = owner and lawful and owner.id or nil
     self.systemId, self.hostility = systemId, hostility
+    self.polityVersion = Polities.shareVersion
     self.alarm, self.cutAt, self.patrolAt = 0, -math.huge, nil
     self.cost, self.warned, self.arrived = nil, nil, nil
+    self.turningVersion, self.arrivedTurningVersion = nil, nil
 end
 
 --- Whether the realm here claims an ore.
 ---@param itemId integer|nil
 ---@return boolean
 function MiningClaims:claimed(itemId)
+    self:sync()
     return self.holder ~= nil and itemId ~= nil and not OreData.allowedAtHostility(itemId, self.hostility)
+end
+
+--- Whether the realm here claims any ore a rock currently yields (its base ore,
+--- or the rift-turned ore once conversion has begun).
+---@param rock MiningRock|nil
+---@return boolean
+function MiningClaims:rockClaimed(rock)
+    if not rock then return false end
+    if self:claimed(rock.itemId) then return true end
+    return rock.turning ~= nil and (rock.turnShare or 0) > 0 and self:claimed(rock.turning.id)
 end
 
 --- Seconds left of the player's permit here (0: none).
@@ -75,24 +113,65 @@ function MiningClaims:poaching(itemId, now)
     return self:claimed(itemId) and self:permitLeft(now) <= 0
 end
 
+--- Whether cutting a rock here now is poaching (base ore or active turned ore).
+---@param rock MiningRock|nil
+---@param now number
+---@return boolean
+function MiningClaims:rockPoaching(rock, now)
+    return self:rockClaimed(rock) and self:permitLeft(now) <= 0
+end
+
 --- What a permit costs here: so many units of the ore it is for, a friend of
 --- the realm paying less and a stranger with a record more.
 ---@param fields Entity[] the system's belts and rings
 ---@return integer credits
 function MiningClaims:price(fields)
+    self:sync()
+    local OreTurning = require("Modules.Exploration.Managers.OreTurning")
+    if self.cost and self.turningVersion ~= OreTurning.version then
+        self.cost = nil
+    end
     if not self.cost then
         local AsteroidOre = require("Shared.Helpers.AsteroidOre")
         ---@type number, number
         local worth, weight = 0, 0
+        ---@type table<Entity, boolean>
+        local seenBelts = {}
+        local rocksShare = Config.game.turning.rocks
         for _, field in ipairs(fields) do
-            for _, ore in ipairs(AsteroidOre.forField(field)) do
+            seenBelts[field] = true
+            local baseOres = AsteroidOre.forField(field)
+            for _, ore in ipairs(baseOres) do
                 if self:claimed(ore.def.id) then
                     worth = worth + ore.weight * (ore.def.startEquilibriumPrice or 0)
                     weight = weight + ore.weight
                 end
             end
+            local byField = OreTurning.live[field]
+            if byField then
+                local turnWeight = (baseOres.total > 0 and baseOres.total or 1) * rocksShare
+                for _, turning in pairs(byField) do
+                    if turning.ore and (not turning.state or turning.state.systemId == self.systemId)
+                        and self:claimed(turning.ore.id) then
+                        worth = worth + turnWeight * (turning.ore.startEquilibriumPrice or 0)
+                        weight = weight + turnWeight
+                    end
+                end
+            end
+        end
+        for belt, byField in pairs(OreTurning.live) do
+            if not seenBelts[belt] then
+                for _, turning in pairs(byField) do
+                    if turning.ore and (not turning.state or turning.state.systemId == self.systemId)
+                        and self:claimed(turning.ore.id) then
+                        worth = worth + rocksShare * (turning.ore.startEquilibriumPrice or 0)
+                        weight = weight + rocksShare
+                    end
+                end
+            end
         end
         self.cost = math.floor((weight > 0 and worth / weight or 0) * cfg().permitUnits + 0.5)
+        self.turningVersion = OreTurning.version
     end
     local standing = self.holder and require("Modules.NPC.Reputation"):get(self.holder) or 0
     local k = 1 - cfg().standingShare * math.max(-1, math.min(1, standing))
@@ -102,6 +181,7 @@ end
 --- Whether the realm sells the player a permit at all.
 ---@return boolean
 function MiningClaims:sells()
+    self:sync()
     return self.holder ~= nil and not Factions.isHostile(self.holder, Factions.Player)
 end
 
@@ -110,15 +190,16 @@ end
 ---@param game Meridian
 ---@return MineableRockInfo|nil
 function MiningClaims:focus(game)
+    self:sync()
     local info = game.rockTarget
     if info and not info.lance and info.entity:isValid() and info.rock.yield >= 1 then
         local here = game:shipPosition()
         if here and here:distance(info.pos) <= cfg().offerRange then
-            return self:claimed(info.rock.itemId) and info or nil
+            return self:rockClaimed(info.rock) and info or nil
         end
     end
     info = game.miningTarget
-    if info and not info.lance and info.entity:isValid() and self:claimed(info.rock.itemId) then return info end
+    if info and not info.lance and info.entity:isValid() and self:rockClaimed(info.rock) then return info end
     return nil
 end
 
@@ -134,14 +215,24 @@ end
 ---@param game Meridian
 ---@return MeridianInteraction|nil
 function MiningClaims:offer(game)
+    self:sync()
     local now = game.simTime or 0
-    if not self.holder or self:permitLeft(now) > 0 or not game:miningMount(nil, "mining") then return nil end
+    if not self.holder or self:permitLeft(now) > 0 then return nil end
+    local canMine = game:miningMount(nil, "mining") ~= nil
+        or require("Modules.Constructs.Managers.DroneKinds.Harvest").racked(game, "pickers") > 0
+    if not canMine then return nil end
     local info = self:focus(game)
     if not info and not (self.arrived and now - self.arrived.at < cfg().offerSeconds) then return nil end
     local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
     local name = Factions.name(self.holder)
     local price = self:price(game.beltEntities or {})
-    local what = info and (game:knowsRock(info) and "this " .. info.rock.item or "this rock")
+    local claimedName = info and (
+        self:claimed(info.rock.itemId) and info.rock.item
+        or (info.rock.turning and (info.rock.turnShare or 0) > 0
+            and self:claimed(info.rock.turning.id) and info.rock.turning.displayName)
+        or info.rock.item
+    )
+    local what = info and (game:knowsRock(info) and "this " .. claimedName or "this rock")
         or "the rare ore in this field"
     ---@type MeridianInteraction
     local it = {
@@ -193,7 +284,7 @@ end
 ---@return boolean goAhead
 function MiningClaims:mayStart(game, rock)
     local now = game.simTime or 0
-    if not self:poaching(rock.itemId, now) then return true end
+    if not self:rockPoaching(rock, now) then return true end
     local last = self.warned
     self.warned = { rock = rock, at = now }
     if last and last.rock == rock and now - last.at < cfg().warnSeconds then return true end
@@ -236,12 +327,13 @@ end
 ---@param game Meridian
 ---@param dt number
 function MiningClaims:update(game, dt)
+    self:sync()
     if not self.holder or game.docked or game.playerDead then return end
     local now = game.simTime or 0
     self:inField(game, now)
     local job = game:miningJobInfo()
     local rock = job and job.rock and not job.rock.lance and job.rock.rock or nil
-    if rock and self:poaching(rock.itemId, now) then
+    if rock and self:rockPoaching(rock, now) then
         self.cutAt = now
         local c = cfg()
         local time = c.alarmSeconds[math.max(1, math.min(#c.alarmSeconds, self.hostility + 1))]
@@ -271,22 +363,36 @@ end
 ---@param game Meridian
 ---@param now number
 function MiningClaims:inField(game, now)
+    self:sync()
     local here = game:shipPosition()
     if not here then return end
+    local OreTurning = require("Modules.Exploration.Managers.OreTurning")
     local edge = Config.game.travelDrive.fieldStandoff * 1.2
     for _, place in ipairs(require("Modules.Exploration.Managers.AsteroidFields").places) do
         if here:distance(place.position) <= place.field.radius + edge then
-            if not self.arrived or self.arrived.field ~= place.anchor then
+            local turningChanged = self.arrived ~= nil and self.arrived.at == -math.huge
+                and self.arrivedTurningVersion ~= OreTurning.version
+            if not self.arrived or self.arrived.field ~= place.anchor or turningChanged then
                 local any = false
                 for _, ore in ipairs(require("Shared.Helpers.AsteroidOre").forField(place.belt)) do
                     any = any or self:claimed(ore.def.id)
                 end
+                if not any then
+                    local byField = OreTurning.live[place.belt]
+                    local turning = byField and byField[place.field.index]
+                    if turning and turning.ore
+                        and (not turning.state or OreTurning.progress(turning.state, now) > 0) then
+                        any = self:claimed(turning.ore.id)
+                    end
+                end
                 self.arrived = { field = place.anchor, at = any and now or -math.huge }
+                self.arrivedTurningVersion = OreTurning.version
             end
             return
         end
     end
     self.arrived = nil
+    self.arrivedTurningVersion = nil
 end
 
 ---@class (exact) MiningClaimsSave
