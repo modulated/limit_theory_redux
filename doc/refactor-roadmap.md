@@ -6,7 +6,7 @@ Tracked list of the largest source files and modularization priorities (measured
 
 | Lines | File | Status | Recommended Refactor |
 |---:|---|---|---|
-| **7,335 → 1,901** | `script/States/App/Meridian.lua` | Done | Split into 13 cohesive domain controllers + `Deps.lua` under `script/States/App/Meridian/` (`SaveAndLifecycle`, `HarvestingAndTools`, `DockingAndMarket`, `DebugAndFleet`, `OverviewAndAutopilot`, `TargetingAndCombat`, `SensorsAndHud`, `MissionsAndLaw`, `WorldAndScene`, `OutpostsAndForces`, `TravelAndJump`, `ShipVoiceHooks`, `UiOverlayCoordinator`). |
+| **7,335 → 1,901** | `script/States/App/Meridian.lua` | Done | Split into 18 cohesive domain controllers + `Deps.lua` under `script/States/App/Meridian/` (`SaveAndLifecycle`, `HarvestingFsm`, `MiningAndCarving`, `SalvageAndZones`, `ActionBarAndWeapons`, `LunarOperations`, `DockingAndMarket`, `DebugAndFleet`, `OverviewAndAutopilot`, `TargetingAndCombat`, `WeaponGroups`, `SensorsAndHud`, `MissionsAndLaw`, `WorldAndScene`, `OutpostsAndForces`, `TravelAndJump`, `ShipVoiceHooks`, `UiOverlayCoordinator`). |
 | **2,549 → 32** | `script/UI/HmGui/Views/Gameplay/StationTabs.lua` | Done | Extracted into 19 submodules under `script/UI/HmGui/Views/Gameplay/StationTabs/` (`Shared`, `Academy`, `Bounties`, `Career`, `Cartographics`, `Contracts`, `Crew`, `Equity`, `Factions`, `Fence`, `Fitting`, `Hangar`, `Industry`, `Logistics`, `Market`, `Nearby`, `Relief`, `Research`, `Storage`). |
 | **2,558** | `engine/lib/phx/src/ui/hmgui/mod.rs` | Backlog | Separate container/layout state, FFI bindings, and rendering glue into submodules. |
 | **1,969 → 156** | `script/Modules/Constructs/Systems/WeaponSystem.lua` | Done | Split into 4 submodules under `script/Modules/Constructs/Systems/WeaponSystem/` (`Ballistics`, `Capacitor`, `Targeting`, `Firing`). |
@@ -18,4 +18,5 @@ Tracked list of the largest source files and modularization priorities (measured
 ## Completed Refactors
 
 - **`script/Legacy/` removal**: All 36 files migrated to `script/Shared/Gen/`, `script/Shared/Audio/`, `script/Core/Util/`, `script/Core/ECS/`, `script/Input/`, `script/Modules/Cameras/`, `script/Modules/Constructs/Effects/`, and `script/Render/`.
+- **Meridian harvesting, HUD, and lunar controller split**: Replaced the 2,589-line monolithic harvesting/tools controller with five focused sibling controllers under `script/States/App/Meridian/` (`HarvestingFsm.lua`, `MiningAndCarving.lua`, `SalvageAndZones.lua`, `ActionBarAndWeapons.lua`, and `LunarOperations.lua`), each under 900 lines with `HarvestState` shared via `Deps.lua`.
 - **TOML data-driven exploration**: Salvage sites (`res/data/salvage.toml`), Gas & Pulsar resource zones (`res/data/zones.toml`), and ore security gating (`res/data/ores.toml`) moved out of `GameConfig.lua`.
