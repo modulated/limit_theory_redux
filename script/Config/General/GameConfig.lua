@@ -1050,10 +1050,13 @@ Config.game = {
         exportAbove    = 1.0,
         galaxyDepth        = 2.5,
         galaxyDepthByItem  = {
-            ["Xenon Gas"]        = 3.0,
-            ["Veilsoot"]  = 3.0,
-            ["Deadlight"]     = 3.0,
-            ["Burdenwater"] = 3.0,
+            ["Xenon Gas"]      = 3.0,
+            ["Veilsoot"]       = 3.0,
+            ["Deadlight"]      = 3.0,
+            ["Burdenwater"]    = 3.0,
+            ["Glowing Aether"] = 3.0,
+            ["Wraithmist"]     = 3.0,
+            ["Starmarrow"]     = 3.0,
         },
         galaxyHours        = 3.0,
         minExportWorth     = 1500,
@@ -1136,13 +1139,16 @@ Config.game = {
         exoticOps = {
             keep = 0.5,
             surplusBoost = 0.5,
-            overflowBoost = 70.0,
+            overflowBoost = 4.0,
             byArchetype = { tradeHub = 1.0, shipyard = 0.65, refinery = 0.45, garrison = 0.5, outpost = 0.15, hideout = 0.10 },
             basket = {
                 { "Xenon Gas", 65 },
                 { "Veilsoot", 65 },
                 { "Deadlight", 42 },
                 { "Burdenwater", 50 },
+                { "Glowing Aether", 60 },
+                { "Wraithmist", 50 },
+                { "Starmarrow", 24 },
             },
         },
     },
@@ -1757,13 +1763,15 @@ Config.game = {
         orderShare     = 0.5,    -- the share of its shortfall or surplus it puts on the book at once
         depth          = 4,      -- ...in this many steps, each at its valuation after the ones before
         reserveShare   = 0.5,    -- the share of its target it keeps back rather than offering
-        scrapFactor             = 0.04, -- what a station pays for untraded junk / waste nobody bid for
-        scrapMaxPrice           = 12,   -- cap on per-unit scrap buyout for untraded junk / waste
-        bulkLiquidationFactor   = 0.22, -- initial overflow buyout share of live station valuation for traded commodities
-        bulkLiquidationMaxPrice = 24,   -- cap on per-unit bulk liquidation before glut decay
-        exoticBidFloorMult      = 0.16, -- minimum share of live valuation on exotic buy bids at buyCeiling
-        exoticBidDecayPower     = 2.0,  -- diminishing-returns exponent on exotic buy bids from target to buyCeiling
-        overflowCeilingMult     = 3.0,  -- generous overflow storage cap as a multiple of buyCeiling (Waste is uncapped)
+        scrapFactor                   = 0.04, -- what a station pays for untraded junk / waste nobody bid for
+        scrapMaxPrice                 = 12,   -- cap on per-unit scrap buyout for untraded junk / waste
+        bulkLiquidationFactor         = 0.22, -- initial overflow buyout share of live station valuation for traded commodities
+        bulkLiquidationMaxPrice       = 24,   -- cap on per-unit bulk liquidation before glut decay
+        exoticScrapMaxPrice           = 1,    -- nominal per-unit salvage floor for glutted exotic commodities
+        exoticBulkLiquidationMaxPrice = 2,    -- cap on per-unit exotic bulk liquidation before glut decay
+        exoticBidFloorMult            = 0.16, -- minimum share of live valuation on exotic buy bids at buyCeiling
+        exoticBidDecayPower           = 2.0,  -- diminishing-returns exponent on exotic buy bids from target to buyCeiling
+        overflowCeilingMult           = 3.0,  -- generous overflow storage cap as a multiple of buyCeiling (Waste is uncapped)
         remoteJumps             = 3,    -- jumps away whose books can still be read (a module may raise it)
     },
 

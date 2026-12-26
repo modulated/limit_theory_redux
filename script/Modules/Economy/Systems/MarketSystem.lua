@@ -641,6 +641,19 @@ function MarketSystem:buyAtMarket(station, key, itemId, units)
     return self:submit(station, key, "buy", itemId, units, nil, "player", false)
 end
 
+--- True if `itemId` is a high-value exotic commodity subject to
+--- diminishing-returns station buy bids above target stock and lowered
+--- bulk-liquidation scrap caps.
+---@param itemId integer
+---@return boolean
+local function isExoticItem(itemId)
+    local byItem = Config.game.freight and Config.game.freight.galaxyDepthByItem
+    if not byItem then return false end
+    local def = Items:getDefinition(itemId)
+    local key = def and (def.displayName or def.name) or nil
+    return key ~= nil and byItem[key] ~= nil
+end
+
 --- Sell at the market: hit the best bids. Whatever nobody bids for the
 --- station will take as scrap (`Config.game.market.scrapFactor` of what it
 --- reckons the thing is worth), so a hold of something unwanted is never
@@ -665,10 +678,12 @@ function MarketSystem:sellAtMarket(station, key, itemId, units)
     local def = Items:getDefinition(itemId)
     local isTradedCommodity = StationTradeSystem:trades(station, itemId)
         and (not def or def.group ~= "Waste")
+    local exotic = isExoticItem(itemId)
     local liveBase = MarketSystem.bidValue(station, itemId)
     local scrapFloor = math.max(1, math.floor(liveBase * cfg.scrapFactor))
-    if cfg.scrapMaxPrice and cfg.scrapMaxPrice < scrapFloor then
-        scrapFloor = cfg.scrapMaxPrice
+    local scrapCap = exotic and cfg.exoticScrapMaxPrice or cfg.scrapMaxPrice
+    if scrapCap and scrapCap < scrapFloor then
+        scrapFloor = scrapCap
     end
 
     local takeCount = left
@@ -694,8 +709,9 @@ function MarketSystem:sellAtMarket(station, key, itemId, units)
         end
 
         local bulkMax = math.max(scrapFloor, math.floor(liveBase * cfg.bulkLiquidationFactor))
-        if cfg.bulkLiquidationMaxPrice and cfg.bulkLiquidationMaxPrice < bulkMax then
-            bulkMax = cfg.bulkLiquidationMaxPrice
+        local bulkCap = exotic and cfg.exoticBulkLiquidationMaxPrice or cfg.bulkLiquidationMaxPrice
+        if bulkCap and bulkCap < bulkMax then
+            bulkMax = bulkCap
         end
         local span = math.max(1, overflowCap - ceiling)
         local midStock = held + takeCount * 0.5
@@ -1299,18 +1315,6 @@ local function steps(units, depth)
         out[i] = math.floor(units / n) + ((i <= units % n) and 1 or 0)
     end
     return out
-end
-
---- True if `itemId` is a high-value exotic commodity subject to
---- diminishing-returns station buy bids above target stock.
----@param itemId integer
----@return boolean
-local function isExoticItem(itemId)
-    local byItem = Config.game.freight and Config.game.freight.galaxyDepthByItem
-    if not byItem then return false end
-    local def = Items:getDefinition(itemId)
-    local key = def and (def.displayName or def.name) or nil
-    return key ~= nil and byItem[key] ~= nil
 end
 
 --- Diminishing-returns multiplier for exotic station buy bids when stock
