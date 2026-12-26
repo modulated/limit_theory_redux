@@ -17,6 +17,7 @@ local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
 local ControlsHelp        = require("Input.ControlsHelp")
 local GeneralActions      = require("Input.ActionBindings.GeneralActions")
 local ShipActions         = require("Input.ActionBindings.ShipActions")
+local BerthApproach       = require("Modules.Exploration.Managers.BerthApproach")
 
 -- NOTE: in-game input (pause, map, camera, autopilot) is owned by
 -- Meridian:onInput and the PlayerController; the In_Game view only
@@ -163,6 +164,17 @@ end
 ---@param ship Entity
 local function updateAutopilot(ship)
     if not AutoPilotSystem:isActive(ship) then
+        local berthing = BerthApproach.active
+        if berthing then
+            hud.apActive = true
+            hud.apKicker = "STATION HAS HELM"
+            hud.apTarget = (berthing.dock and berthing.dock.label) or "Station"
+            hud.apMeta = berthing.clamped and " · Clamps closing"
+                or (berthing.capital and " · Coming alongside" or " · Coming in")
+            hud.apCancelKey = ControlsHelp.interactKey()
+            hud.apCancelVerb = berthing.clamped and "skip to docked" or "skip to docked · thrust to break off"
+            return
+        end
         hud.apActive = false
         hud.apKicker = ""
         hud.apTarget = ""

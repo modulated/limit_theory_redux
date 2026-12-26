@@ -450,7 +450,7 @@ function Meridian:completeUndockPlayer()
     self:uiCoordinator():leaveStationScreen()
     local BerthApproach = require("Modules.Exploration.Managers.BerthApproach")
     local CapitalBerths = require("Modules.Exploration.Managers.CapitalBerths")
-    local berth = CapitalBerths.isCapitalHull() and CapitalBerths.berthForDock(dock) or nil
+    local berth = CapitalBerths.eligibleBerth(dock)
     if berth then
         local b = berth.position
         self:respawnPlayerShip(Position(b.x, b.y, b.z), berth.right)
