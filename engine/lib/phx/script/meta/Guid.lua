@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) Guid
+---@class (exact) Guid: ffi.cdata*
 ---@field Create fun(): uint64
 ---@field Exists fun(id: integer|uint64): boolean
 ---@field Reset fun()

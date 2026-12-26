@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) Logger
+---@class (exact) Logger: ffi.cdata*
 ---@field Trace fun(msg: string)
 ---@field Debug fun(msg: string)
 ---@field Info fun(msg: string)

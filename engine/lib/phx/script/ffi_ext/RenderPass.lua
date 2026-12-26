@@ -71,7 +71,7 @@ function onDef_RenderPass_t(_t, mt)
     --- the vertex ring, so the array can be reused at once.
     ---@param self RenderPass
     ---@param mesh Mesh
-    ---@param instances ffi.cdata*
+    ---@param instances InstanceData
     ---@param count integer
     index.drawMeshInstanced = function(self, mesh, instances, count)
         libphx.RenderPass_DrawMeshInstanced(self, Renderer, mesh, instances, count)

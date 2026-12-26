@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) Matrix
+---@class (exact) Matrix: ffi.cdata*
 ---@field Identity fun(): Matrix
 ---@field LookAt fun(pos: Vec3f, at: Vec3f, up: Vec3f): Matrix
 ---@field LookUp fun(pos: Vec3f, look: Vec3f, up: Vec3f): Matrix

@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) RenderPassDesc
+---@class (exact) RenderPassDesc: ffi.cdata*
 ---@field Create fun(label: string): RenderPassDesc
 RenderPassDesc = {}
 

@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) InstanceField
+---@class (exact) InstanceField: ffi.cdata*
 ---@field Create fun(pos: number[], pos_size: integer|uint64, scales: number[], scales_size: integer|uint64, chunkOffsets: integer[], chunkOffsets_size: integer|uint64, chunkIndices: integer[], chunkIndices_size: integer|uint64, chunkCentroids: number[], chunkCentroids_size: integer|uint64): InstanceField
 InstanceField = {}
 

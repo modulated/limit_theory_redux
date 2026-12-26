@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) CallbackTest
+---@class (exact) CallbackTest: ffi.cdata*
 ---@field TransformString fun(s: string, callback: fun(arg1: string): string): string
 ---@field TransformStr fun(s: string, callback: fun(arg1: string): string): string
 ---@field Passthrough fun(input: integer, callback: fun(arg1: integer): integer): integer

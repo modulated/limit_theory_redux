@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) Physics
+---@class (exact) Physics: ffi.cdata*
 ---@field Create fun(): Physics
 Physics = {}
 

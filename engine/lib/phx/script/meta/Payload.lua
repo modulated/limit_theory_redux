@@ -2,7 +2,7 @@
 ---@meta
 
 -- Payload value.
----@class (exact) Payload
+---@class (exact) Payload: ffi.cdata*
 ---@field FromLua fun(value: integer|uint64): Payload
 ---@field FromBool fun(value: boolean): Payload
 ---@field FromI8 fun(value: integer): Payload

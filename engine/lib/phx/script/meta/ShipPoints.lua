@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) ShipPoints
+---@class (exact) ShipPoints: ffi.cdata*
 ---@field Create fun(): ShipPoints
 ShipPoints = {}
 

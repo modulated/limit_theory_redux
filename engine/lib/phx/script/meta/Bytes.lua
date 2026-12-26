@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) Bytes
+---@class (exact) Bytes: ffi.cdata*
 ---@field Create fun(size: integer): Bytes
 ---@field CreateWithCapacity fun(capacity: integer|uint64): Bytes
 ---@field FromData fun(data: integer[], data_size: integer|uint64): Bytes

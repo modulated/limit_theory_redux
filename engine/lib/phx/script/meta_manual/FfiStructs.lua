@@ -5,7 +5,7 @@
 
 ---@meta
 
----@class (exact) Vertex
+---@class (exact) Vertex: ffi.cdata*
 ---@field public px number
 ---@field public py number
 ---@field public pz number
@@ -15,17 +15,17 @@
 ---@field public uvx number
 ---@field public uvy number
 
----@class (exact) Collision
+---@class (exact) Collision: ffi.cdata*
 ---@field public index integer
 ---@field public count integer
 ---@field public body0 RigidBody|nil
 ---@field public body1 RigidBody|nil
 
----@class (exact) ShapeCastResult
+---@class (exact) ShapeCastResult: ffi.cdata*
 ---@field public hits RigidBody[]
 ---@field public hits_len integer
 
----@class (exact) InstanceData
+---@class (exact) InstanceData: ffi.cdata*
 ---@field public model_matrix number[]
 ---@field public color number[]
 ---@field public scale number

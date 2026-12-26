@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) TouchpadState
+---@class (exact) TouchpadState: ffi.cdata*
 TouchpadState = {}
 
 ---@param axis TouchpadAxis

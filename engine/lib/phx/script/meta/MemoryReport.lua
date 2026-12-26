@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) MemoryReport
+---@class (exact) MemoryReport: ffi.cdata*
 ---@field BeginFrame fun()
 ---@field Add fun(category: string, count: integer|uint64, bytes: integer|uint64)
 MemoryReport = {}

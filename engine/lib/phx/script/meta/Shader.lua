@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) Shader
+---@class (exact) Shader: ffi.cdata*
 Shader = {}
 
 ---@return string

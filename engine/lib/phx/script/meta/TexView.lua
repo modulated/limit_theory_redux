@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) TexView
+---@class (exact) TexView: ffi.cdata*
 TexView = {}
 
 ---@return integer

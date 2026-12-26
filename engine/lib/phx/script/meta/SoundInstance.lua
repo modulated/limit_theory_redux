@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) SoundInstance
+---@class (exact) SoundInstance: ffi.cdata*
 SoundInstance = {}
 
 ---@return boolean

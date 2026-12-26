@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) BindGroup
+---@class (exact) BindGroup: ffi.cdata*
 BindGroup = {}
 
 -- The group's id, for diagnostics.

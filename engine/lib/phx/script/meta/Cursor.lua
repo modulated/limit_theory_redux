@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) Cursor
+---@class (exact) Cursor: ffi.cdata*
 Cursor = {}
 
 ---@return CursorIcon

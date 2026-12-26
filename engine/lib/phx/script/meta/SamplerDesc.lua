@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) SamplerDesc
+---@class (exact) SamplerDesc: ffi.cdata*
 ---@field Create fun(): SamplerDesc
 SamplerDesc = {}
 

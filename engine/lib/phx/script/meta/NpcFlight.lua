@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) NpcFlight
+---@class (exact) NpcFlight: ffi.cdata*
 ---@field Create fun(): NpcFlight
 NpcFlight = {}
 

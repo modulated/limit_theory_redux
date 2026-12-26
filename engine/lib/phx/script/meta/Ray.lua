@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) Ray
+---@class (exact) Ray: ffi.cdata*
 Ray = {}
 
 ---@param t number

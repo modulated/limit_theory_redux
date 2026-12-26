@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) Font
+---@class (exact) Font: ffi.cdata*
 Font = {}
 
 -- Distance between the baselines of two lines of this font.

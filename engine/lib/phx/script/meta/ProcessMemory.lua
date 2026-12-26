@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) ProcessMemory
+---@class (exact) ProcessMemory: ffi.cdata*
 ---@field ResidentBytes fun(): uint64
 ---@field PeakResidentBytes fun(): uint64
 ProcessMemory = {}

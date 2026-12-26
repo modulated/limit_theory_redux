@@ -1,8 +1,10 @@
 ---@class (exact) Converter
----@field ToValuePtr fun(value: number|boolean|ffi.cdata*|nil, type: string): ffi.cdata*|nil
+---@field ToValuePtr (fun(value: number|uint64|nil, type: "uint64"): uint64|nil)|(fun(value: number|int64|nil, type: "int64"): int64|nil)|(fun(value: number|boolean|ffi.cdata*|nil, type: string): ffi.cdata*|nil)
 ---@field TableToString fun<T>(tbl: T, indent?: integer): string
 local Converter = {}
 
+---@overload fun(value: number|uint64|nil, type: "uint64"): uint64|nil
+---@overload fun(value: number|int64|nil, type: "int64"): int64|nil
 ---@param value number|boolean|ffi.cdata*|nil
 ---@param type string
 ---@return ffi.cdata*|nil

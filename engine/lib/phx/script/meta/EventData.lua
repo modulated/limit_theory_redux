@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) EventData
+---@class (exact) EventData: ffi.cdata*
 EventData = {}
 
 ---@return number

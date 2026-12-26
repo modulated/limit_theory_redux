@@ -115,7 +115,7 @@ function onDef_Tex2D_t(_t, mt)
     end
 
     ---@param self Tex2D
-    ---@param data Bytes|ffi.cdata*
+    ---@param data Bytes
     ---@param pf PixelFormat
     ---@param df DataFormat
     mt.__index.setDataBytes = function(self, data, pf, df)

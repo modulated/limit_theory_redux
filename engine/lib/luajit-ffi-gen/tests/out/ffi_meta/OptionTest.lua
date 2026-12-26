@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) OptionTest
+---@class (exact) OptionTest: ffi.cdata*
 OptionTest = {}
 
 ---@param val integer?

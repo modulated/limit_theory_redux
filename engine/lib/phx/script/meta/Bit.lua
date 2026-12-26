@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) Bit
+---@class (exact) Bit: ffi.cdata*
 ---@field And32 fun(x: integer, y: integer): integer
 ---@field Or32 fun(x: integer, y: integer): integer
 ---@field Xor32 fun(x: integer, y: integer): integer

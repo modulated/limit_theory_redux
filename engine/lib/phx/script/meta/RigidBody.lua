@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) RigidBody
+---@class (exact) RigidBody: ffi.cdata*
 ---@field CreateBox fun(): RigidBody
 ---@field CreateBoxFromMesh fun(mesh: Mesh): RigidBody
 ---@field CreateSphere fun(): RigidBody

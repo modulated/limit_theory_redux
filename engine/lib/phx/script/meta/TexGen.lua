@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) TexGen
+---@class (exact) TexGen: ffi.cdata*
 ---@field CubeBegin fun(r: Renderer, desc: GenDesc, size: integer, format: TexFormat, mips: integer): CubeGen
 TexGen = {}
 

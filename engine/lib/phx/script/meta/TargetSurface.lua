@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) TargetSurface
+---@class (exact) TargetSurface: ffi.cdata*
 ---@field Create fun(mesh: Mesh): TargetSurface
 TargetSurface = {}
 

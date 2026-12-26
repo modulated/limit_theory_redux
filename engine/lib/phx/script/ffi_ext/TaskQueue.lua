@@ -80,7 +80,8 @@ function onDef_TaskQueue_t(_t, mt)
         end
         -- Call ffi.gc here to avoid double free issue. See conversation here:
         -- https://discord.com/channels/695088786702336000/1265576869856542760/1280255882038607972
-        local taskIdPtr = libphx.TaskQueue_SendTask(self, workerId, ffi.gc(payload, nil))
+        ffi.gc(payload, nil)
+        local taskIdPtr = libphx.TaskQueue_SendTask(self, workerId, payload)
         if taskIdPtr == nil then
             Log.Warn("Cannot send task to worker " .. tostring(workerId))
             return nil

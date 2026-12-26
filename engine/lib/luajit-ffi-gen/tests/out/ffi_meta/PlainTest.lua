@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) PlainTest
+---@class (exact) PlainTest: ffi.cdata*
 ---@field FUNC3 fun()
 PlainTest = {}
 

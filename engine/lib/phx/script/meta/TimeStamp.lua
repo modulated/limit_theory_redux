@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) TimeStamp
+---@class (exact) TimeStamp: ffi.cdata*
 ---@field Now fun(): TimeStamp
 ---@field GetFuture fun(seconds: number): TimeStamp
 TimeStamp = {}

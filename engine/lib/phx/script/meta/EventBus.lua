@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) EventBus
+---@class (exact) EventBus: ffi.cdata*
 EventBus = {}
 
 ---@return number

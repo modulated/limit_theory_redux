@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) ShotField
+---@class (exact) ShotField: ffi.cdata*
 ---@field Create fun(): ShotField
 ShotField = {}
 

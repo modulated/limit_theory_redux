@@ -99,7 +99,7 @@ function onDef_TexCube_t(_t, mt)
     end
 
     ---@param self TexCube
-    ---@param data Bytes|ffi.cdata*
+    ---@param data Bytes
     ---@param face CubeFace
     ---@param level integer
     ---@param tf PixelFormat|TexFormat

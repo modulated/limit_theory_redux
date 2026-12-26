@@ -1,7 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class (exact) RNG
+---@class (exact) RNG: ffi.cdata*
 ---@field Create fun(seed: integer|uint64): RNG
 ---@field FromStr fun(s: string): RNG
 ---@field FromTime fun(): RNG
