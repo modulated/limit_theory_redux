@@ -16,11 +16,6 @@ fn main() {
     println!("cargo::rustc-env=PHX_VERSION={phx_version}");
     println!("cargo::rerun-if-env-changed=PHX_VERSION");
 
-    // Link dependencies.
-    if target_os != "windows" {
-        println!("cargo::rustc-link-lib=z");
-    }
-
     // LuaJIT comes from mlua's `vendored` feature, which runs LuaJIT's own
     // msvcbuild.bat: its `static` path compiles without /MD, so cl defaults to
     // /MT and every object asks for the static CRT (LIBCMT) while Rust links
