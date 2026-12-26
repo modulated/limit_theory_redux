@@ -509,6 +509,7 @@ function Meridian:startGame(seed, scenario, load)
         self:buildScene()
     end
     LoadingScreen.stage("Taking the helm", 0.92)
+    require("Modules.Constructs.Effects.ExplosionDraw").warm(LoadingScreen.yieldFrame)
 
     -- Player controller owns camera modes, input routing, and ship reference
     local orbit = Config.game.orbitCamera

@@ -15,8 +15,8 @@
 // All fields are pure trig/value-noise => deterministic across GPUs.
 //
 // Draw-block contract shared with the vertex stage
-// (vertex/billboard/explosion_draw.glsl, quad half-extent = size * 2.45):
-// drawUser[0] = (age, seed, life, -), drawUser[1] = (origin.xyz, size),
+// (vertex/billboard/explosion_draw.glsl, quad half-extent = size * BOUND):
+// drawUser[0] = (age, seed, life, 2.25: BOUND), drawUser[1] = (origin.xyz, size),
 // drawUser[2] = (up.xyz, steps); origin is camera-relative. steps: how many
 // march steps, by its size on screen (0: MAX_STEPS).
 

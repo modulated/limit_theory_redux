@@ -19,9 +19,8 @@
 ---`hostileTeams` (a faction's) engages only contacts of those teams. Ships
 ---without a Targetable component are never shot at.
 ---Batteries whose ship was destroyed are dropped on the next preUpdate.
----A contact that dies explodes where it was (Config.weapons.deathExplosion,
----by its size class); ExplosionEffectSystem ages the explosions and removes
----them when they are done, so the game loop must run it.
+---A contact that dies goes the way of its kind (DeathBlasts); the game loop
+---plays that on, and ExplosionEffectSystem ages the explosions in it.
 ---Nothing runs while the game is paused (dt = 0).
 local Registry = require("Core.ECS.Registry")
 local Entity = require("Core.ECS.Entity")
@@ -30,16 +29,14 @@ local CoreComponents = require("Modules.Core.Components")
 local ConstructComponents = require("Modules.Constructs.Components")
 local RenderingComponents = require("Modules.Rendering.Components")
 local CameraManager = require("Modules.Cameras.Managers.CameraManager")
-local CameraImpulse = require("Modules.Cameras.Managers.CameraImpulse")
 local AIWeaponSystem = require("Modules.Constructs.Systems.AIWeaponSystem")
 local WeaponTrackingSystem = require("Modules.Constructs.Systems.WeaponTrackingSystem")
 local WeaponSystem = require("Modules.Constructs.Systems.WeaponSystem")
 local ProjectileSystem = require("Modules.Constructs.Systems.ProjectileSystem")
 local BeamSystem = require("Modules.Constructs.Systems.BeamSystem")
 local WeaponBattery = require("Modules.Constructs.Systems.WeaponBattery")
-local ExplosionEffectEntity = require("Modules.Constructs.Entities.ExplosionEffectEntity")
+local DeathBlasts = require("Modules.Constructs.Systems.DeathBlasts")
 local Pulse = require("Modules.Constructs.Effects.Pulse")
-local Sfx = require("Shared.Audio.Sfx")
 local Units = require("Shared.Units")
 
 -- Cell size matched to typical weapon engagement range (~352 km max for railguns)
@@ -186,7 +183,7 @@ local function initWeaponCombatSystem(self, world)
     self.frame = 0
     self.renderEntity = nil
     self.projectileScratch = {}
-    -- Death explosions still burning (ExplosionEffectSystem removes them)
+    -- Mines' and the like still burning (ExplosionEffectSystem removes them)
     self.explosions = {}
     self.explosionCount = 0 -- for each explosion's seed
 end
@@ -590,9 +587,9 @@ function WeaponCombatSystem:postUpdate(dt)
     end
 end
 
----A death explosion for every contact that died since the last check, where
----it is now (its body is still there: whoever owns the contact removes it
----later). Each contact explodes once.
+---A death blast for every contact that died since the last check, where it is
+---now (its body is still there: whoever owns the contact removes it later).
+---Each contact goes once.
 function WeaponCombatSystem:explodeDestroyedTargets()
     ---@type WeaponContact[]|nil
     local dead
@@ -613,45 +610,12 @@ function WeaponCombatSystem:explodeDestroyedTargets()
     end
     -- Same seeds in the same order on every run
     table.sort(dead, byRecordId)
-    local presets = Config.weapons.deathExplosion
     for _, record in ipairs(dead) do
-        local preset = presets[record.sizeClass]
-        if preset then
-            local pos = record.body:getPos()
-            self.explosionCount = self.explosionCount + 1
-            local baseSeed = self.explosionCount * 7919
-            self.explosions[#self.explosions + 1] = ExplosionEffectEntity(baseSeed, {
-                position = Position(pos.x, pos.y, pos.z),
-                size = preset.size,
-                duration = preset.duration,
-                flare = true,
-                lightIntensity = preset.lightIntensity,
-                lightRadius = preset.lightRadius,
-            })
-
-            -- Offset secondary hull-breach detonations for medium+ hulls
-            local secondaryCount = preset.secondary or 0
-            for s = 1, secondaryCount do
-                local sSeed = baseSeed + s * 3571
-                local a1 = (sSeed % 360) * (math.pi / 180)
-                local a2 = ((sSeed * 13) % 360) * (math.pi / 180)
-                local off = preset.size * (0.28 + 0.14 * s)
-                local ox = math.cos(a1) * math.cos(a2) * off
-                local oy = math.sin(a2) * off
-                local oz = math.sin(a1) * math.cos(a2) * off
-                self.explosions[#self.explosions + 1] = ExplosionEffectEntity(sSeed, {
-                    position = Position(pos.x + ox, pos.y + oy, pos.z + oz),
-                    size = preset.size * (0.58 - 0.06 * s),
-                    duration = preset.duration * (0.78 + 0.08 * s),
-                    flare = false,
-                    lightIntensity = preset.lightIntensity * 0.45,
-                    lightRadius = preset.lightRadius * 0.65,
-                })
-            end
-
-            Sfx.playExplosion(pos, record.sizeClass)
-            CameraImpulse.emit("explosion", nil, pos, record.sizeClass)
-        end
+        self.explosionCount = self.explosionCount + 1
+        -- (the player's ship is held where it died: Meridian:enterDeath)
+        local own = Meridian and Meridian.playerShip == record.entity
+        DeathBlasts.begin(record.entity, record.sizeClass, self.explosionCount * 7919,
+            not own and record.velocity or nil)
     end
 end
 
@@ -670,6 +634,7 @@ function WeaponCombatSystem:clear()
         end
     end
     self.explosions = {}
+    DeathBlasts.clear()
     self.targets = {}
     self.targetList = {}
     if self.contactIndex then

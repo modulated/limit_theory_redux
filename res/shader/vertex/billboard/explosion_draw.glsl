@@ -1,5 +1,5 @@
-// Draw-block billboard of the volumetric explosion (paired with
-// effect/explosion_volume_draw.glsl): the same slots as quadpos_draw.glsl -
+// Draw-block billboard of the volumetric explosions (paired with
+// effect/explosion_volume_draw.glsl and the effect/blast_*.glsl): the same slots as quadpos_draw.glsl -
 // the camera-relative centre is drawUser[1].xyz, the size drawUser[1].w and
 // the camera's up vector drawUser[2].xyz.
 //
@@ -16,12 +16,12 @@
 #define origin (drawUser[1].xyz)
 #define size (drawUser[1].w)
 #define up (drawUser[2].xyz)
+#define reach (drawUser[0].w) // the fragment stage's bounding sphere, in sizes
 
-const float BOUND = 2.25; // the fragment stage's bounding sphere, in sizes
 
 void main() {
   VS_BEGIN
-  float Rb = size * BOUND;
+  float Rb = size * reach;
   vec3 toC = origin - eye;
   float D = length(toC);
   vec3 dir;

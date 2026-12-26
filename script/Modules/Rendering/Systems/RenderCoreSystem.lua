@@ -572,6 +572,12 @@ function RenderCoreSystem:beginScenePass(name)
     return Renderer:beginPass(self:scenePassDesc(self.passes[name]))
 end
 
+--- Whether there is a scene to draw into yet.
+---@return boolean
+function RenderCoreSystem:hasBuffers()
+    return self.buffers ~= nil and self.buffers[Enums.BufferName.buffer0] ~= nil
+end
+
 ---@param data EventData
 function RenderCoreSystem:render(data)
     Profiler.Begin('RenderCore.render')

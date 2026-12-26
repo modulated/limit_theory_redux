@@ -1,7 +1,22 @@
 local Component = require("Core.ECS.Component")
 
+--- What an explosion looks like (ExplosionEffectEntity): `fireball` for a mine,
+--- `burst` for one charge on a hull, `flame` for fire streaming off a piece, and
+--- the main blast of each way there is to go (Config.weapons.deathBlast).
+---@alias ExplosionKind
+---| "fireball"
+---| "burst"
+---| "flame"
+---| BlastKind
+
 ---@class (exact) ExplosionEffectComponentConfig
 ---@field seed? GameSeed|number
+---@field kind? ExplosionKind
+---@field bow? Vec3f
+---@field top? Vec3f
+---@field hull? number
+---@field extra? number
+---@field tint? Vec3f
 ---@field size? number
 ---@field duration? number
 ---@field loop? boolean
@@ -21,6 +36,13 @@ local function initExplosionEffectComponent(self, config)
     self.seed = tonumber(config.seed) or 0
     ---World-unit fireball radius (billboard half-extent).
     self.size = config.size or 10.0
+    self.kind = config.kind or "fireball"
+    -- The way what blew up faced, and its half-length in sizes
+    self.bow = config.bow or Vec3f(0, 0, -1)
+    self.top = config.top or Vec3f(0, 1, 0)
+    self.hull = config.hull or 1.0
+    self.extra = config.extra or 0.0
+    self.tint = config.tint or Vec3f(1, 1, 1)
 
     -- Lifetime state (owned by ExplosionEffectSystem).
     self.age = 0.0
@@ -37,6 +59,12 @@ end
 
 ---@class (exact) ExplosionEffectComponent: Component
 ---@field seed number
+---@field kind ExplosionKind
+---@field bow Vec3f
+---@field top Vec3f
+---@field hull number
+---@field extra number a value of the kind's own (its shader says what)
+---@field tint Vec3f
 ---@field size number
 ---@field age number
 ---@field duration number

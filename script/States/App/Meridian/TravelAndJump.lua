@@ -932,6 +932,7 @@ function Meridian:enterDeath()
     ---@type MeridianPlayerDeath
     local dead = {
         time = 0,
+        watch = require("Modules.Constructs.Systems.DeathBlasts").watchFor(ship),
         killer = killer,
         cause = cause,
         hudWasHidden = self.hudHidden,

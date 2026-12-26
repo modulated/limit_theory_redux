@@ -439,6 +439,8 @@ function StationSieges.fall(game, dock, by)
     for i = #spots, 1, -1 do
         if apart(spots[i], dock.position) < dock.radius then table.remove(spots, i) end
     end
+    -- (it may have begun with the shot that did it)
+    require("Modules.Constructs.Systems.DeathBlasts").begin(entity, "capital", 1)
     game:retireStation(entity, "Wreck of " .. name)
     require("Modules.NPC.PirateLord").seized[key] = nil
     if game.revealedHideouts then game.revealedHideouts[key] = nil end
