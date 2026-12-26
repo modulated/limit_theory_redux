@@ -96,11 +96,22 @@ local SignalTracker = require("Modules.Sensors.SignalTracker")
 ---@field ends number
 ---@field glow Entity|nil the light of its guns
 
+--- A bribed target flying to a gate before its debt or nemesis is committed.
+---@class (exact) BountyDeparting
+---@field record NpcRecord
+---@field contract BountyContract
+---@field callsign string
+---@field tier integer
+---@field hull number baseline hull fraction when the bribe was accepted
+---@field guardHulls table<NpcRecord, number> baseline hull fractions for surviving guards
+---@field outcome "debt"|"nemesis"
+
 ---@class (exact) BountyTricks
 ---@field hunts table<BountyContract, BountyHunt>
 ---@field mines BountyMine[]
 ---@field helper { record: NpcRecord, leavesAt: number }|nil someone the player let go, paying it back
 ---@field dark NpcRecord[] turrets whose owner is gone
+---@field departing BountyDeparting[] bribed targets flying to a gate
 ---@field copySerial integer
 ---@field createCopy fun(at: NpcPoint): Entity, RigidBody
 ---@field createMine fun(at: NpcPoint): Entity, RigidBody
@@ -132,6 +143,8 @@ local BountyTricks = {
     helper = nil,
     ---@type NpcRecord[]
     dark = {},
+    ---@type BountyDeparting[]
+    departing = {},
     copySerial = 0,
 }
 
@@ -947,6 +960,17 @@ local function stepBribe(game, contract, hunt, near, hull)
         contract.callsign, pay), GOLD)
 end
 
+--- Record the rolled outcome of a bribed target once it safely leaves.
+---@param entry BountyDeparting
+local function commitDeparting(entry)
+    if entry.outcome == "debt" then
+        BountyBoard.nemeses[entry.callsign] = nil
+        table.insert(BountyBoard.debts, { callsign = entry.callsign, tier = entry.tier })
+    else
+        BountyBoard:promote(entry.contract, "escaped")
+    end
+end
+
 --- The player hails a ship: if it is waiting for an answer, this is a yes.
 ---@param game Meridian
 ---@param record NpcRecord
@@ -962,18 +986,72 @@ function BountyTricks.answer(game, record)
             BountyTricks.hunts[contract] = nil
             close(game, hunt)
             BountyBoard:abandon(contract)
-            -- Nobody says which it will be
-            if math.random() < events().bribe.owes then
-                BountyBoard.nemeses[contract.callsign] = nil
-                table.insert(BountyBoard.debts, { callsign = contract.callsign, tier = contract.tier })
-            else
-                BountyBoard:promote(contract, "escaped")
+            record.bribed = true
+            ---@type table<NpcRecord, number>
+            local guardHulls = {}
+            for _, guard in ipairs(record.guards or {}) do
+                guard.bribed = true
+                if NpcLifecycle:isAlive(guard) then
+                    guardHulls[guard] = Common.hullLeft(guard.entity)
+                end
             end
+            -- Nobody says which it will be; committed only once it leaves alive
+            ---@type BountyDeparting
+            local entry = {
+                record = record,
+                contract = contract,
+                callsign = contract.callsign,
+                tier = contract.tier,
+                hull = Common.hullLeft(record.entity),
+                guardHulls = guardHulls,
+                outcome = math.random() < events().bribe.owes and "debt" or "nemesis",
+            }
+            BountyTricks.departing[#BountyTricks.departing + 1] = entry
             BountyTricks.sendAway(game, record)
             return true
         end
     end
     return false
+end
+
+--- Watch bribed targets heading for a gate: commit if they exit alive, discard
+--- if they die, and re-arm the party if the player betrays the deal.
+---@param game Meridian
+local function stepDeparting(game)
+    for i = #BountyTricks.departing, 1, -1 do
+        local entry = BountyTricks.departing[i]
+        local record = entry.record
+        if record.dead then
+            table.remove(BountyTricks.departing, i)
+        elseif record.removed then
+            table.remove(BountyTricks.departing, i)
+            commitDeparting(entry)
+        else
+            local attacked = Common.hullLeft(record.entity) < entry.hull - 0.02
+            if not attacked then
+                for guard, baseHull in pairs(entry.guardHulls) do
+                    if guard.dead or (NpcLifecycle:isAlive(guard) and Common.hullLeft(guard.entity) < baseHull - 0.02) then
+                        attacked = true
+                        break
+                    end
+                end
+            end
+            if attacked then
+                table.remove(BountyTricks.departing, i)
+                game:notify(string.format("'%s' breaks off its retreat and opens fire!", entry.callsign), WARN)
+                record.fleeing = nil
+                record.pilot:clearActions(record)
+                BountyTricks.engage(game, record)
+                for _, guard in ipairs(record.guards or {}) do
+                    if NpcLifecycle:isAlive(guard) then
+                        guard.fleeing = nil
+                        guard.pilot:clearActions(guard)
+                        BountyTricks.engage(game, guard)
+                    end
+                end
+            end
+        end
+    end
 end
 
 --- A ship and its guards stop fighting and leave through the nearest gate.
@@ -1202,11 +1280,16 @@ function BountyTricks.update(game, dt)
     end
     stepDark(game)
     stepMines(game, dt)
+    stepDeparting(game)
     stepDebts(game)
 end
 
 --- The system goes: everything that was in it goes with it.
 function BountyTricks.clear()
+    for _, entry in ipairs(BountyTricks.departing) do
+        if not entry.record.dead then commitDeparting(entry) end
+    end
+    BountyTricks.departing = {}
     for _, hunt in pairs(BountyTricks.hunts) do close(nil, hunt) end
     BountyTricks.hunts, BountyTricks.dark = {}, {}
     for i = #BountyTricks.mines, 1, -1 do removeMine(i) end
@@ -1215,6 +1298,7 @@ function BountyTricks.clear()
 end
 
 function BountyTricks.reset()
+    BountyTricks.departing = {}
     BountyTricks.clear()
     BountyTricks.copySerial = 0
 end

@@ -1116,7 +1116,7 @@ function Meridian:onCombatKill(event)
         local economy = Config.game.economy
         local contract = record and BountyBoard:claim(record)
         if contract then self:announceVoucher(contract) end
-        if record and Factions.isHostile(Factions.here(economy.bountyIssuer), record.faction) then
+        if record and not record.bribed and Factions.isHostile(Factions.here(economy.bountyIssuer), record.faction) then
             local bounty = economy.bounties[record.role] or economy.defaultBounty
             PlayerWallet:add(bounty, "Bounty (outpost defenses): " .. record.label)
             self:logMessage(string.format("Your forces destroyed %s: bounty +%s", record.label,
@@ -1141,7 +1141,7 @@ function Meridian:onCombatKill(event)
         ShipVoice.play("target_destroyed")
     end
     local economy = Config.game.economy
-    if Factions.isHostile(Factions.here(economy.bountyIssuer), record.faction) then
+    if not record.bribed and Factions.isHostile(Factions.here(economy.bountyIssuer), record.faction) then
         local baseBounty = economy.bounties[record.role] or economy.defaultBounty
         local Renown = require("Modules.NPC.Renown")
         local now = self.simTime or 0

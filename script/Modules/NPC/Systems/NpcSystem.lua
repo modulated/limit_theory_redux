@@ -143,6 +143,7 @@ end
 ---@field wake? boolean a Warpscent Tracker is on its wake
 ---@field disguise? boolean out of a rift, and pretending to be something else (RiftHunters)
 ---@field minor? boolean a drone sent at the player: no bounty, wreck or grudge (BountyTricks)
+---@field bribed boolean|nil let go for a bribe: no pirate kill bounty or Renown if destroyed (BountyTricks)
 ---@field noWarp? boolean it never warps, however far it is going (Drifter)
 ---@field mind? fun(record: NpcRecord, ctx: NpcSystem): NpcAction what decides for it, in place of Think (Encounters)
 ---@field dreaded? boolean it has faced a Dread Standard already

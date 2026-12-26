@@ -474,6 +474,11 @@ for _ = 1, 40 do
     if not BountyTricks.answer(game, record) or PlayerWallet:get() - before ~= contract.reward * events.bribe.share then
         check(false, "hailed, it pays")
     end
+    if #BountyBoard.debts ~= 0 or BountyBoard.nemeses[contract.callsign] ~= nil then
+        check(false, "not recorded until it leaves")
+    end
+    npcs:remove(record)
+    BountyTricks.update(game, 0.1)
     owed = owed + #BountyBoard.debts
     back = back + (BountyBoard.nemeses[contract.callsign] and 1 or 0)
 end
