@@ -644,8 +644,8 @@ with bind groups in S3, and S7 only deletes the dead texture-level state.
 
 **Verification gate for every step.** Run `tools/render_validation/run_all.py gl` with
 both the default and `--features immediate` builds. The supervised scenes
-are Clear, Gradient, Downsample, Upscale, ViewportScissor, UiComposite and
-the Indexed* scenes. Then `compare.py gl` against the baseline captures of
+are Gradient, Downsample, UiComposite and the Indexed* scenes. Then `compare.py gl`
+against the baseline captures of
 PlanetTest, Benchmark, SolarSystemPlayable and MoonTest at frame 120, plus
 `cargo check --features immediate` and `cargo test` (layout parity test from
 S3 on). A step is done when baseline RMSE is unchanged within tolerance and
@@ -685,9 +685,9 @@ Original plan:
   becomes a `RenderPassDesc` builder), Core/ECS/Mesh/Util/GenUtil.lua (1),
   States/App/Tests/GenTex2D.lua (1 + 2), and the validation scenes IndexedMrt
   5, IndexedPostProcess 4, Downsample 4, IndexedDepth 3, UiComposite 2,
-  IndexedCull 2, IndexedClip 2, and Upscale, IndexedTexture, IndexedMaterial,
-  IndexedGeometry, IndexedBlend, IndexedBatch, Gradient, Clear and
-  ViewportScissor at 1 each. **RP/IF:** 31 + 4 more (delete those files).
+  IndexedCull 2, IndexedClip 2, and Upscale (removed), IndexedTexture, IndexedMaterial,
+  IndexedGeometry, IndexedBlend, IndexedBatch, Gradient, Clear (removed) and
+  ViewportScissor (removed) at 1 each. **RP/IF:** 31 + 4 more (delete those files).
 - **Removal.** Delete `RenderTarget`, `RenderTargetStack`, `Tex*:push/pop/pushLevel`,
   `Draw::clear/clear_depth`, the commands `PushFramebuffer`, `PopFramebuffer`,
   `FramebufferAttach*` ×6, `SetDrawBuffers`, `BindFramebuffer`,
@@ -805,7 +805,7 @@ pass rebinds the environment maps there, so a legacy bind on unit 0 to 2 would b
 
 *Lua call sites.* 22 `ShaderVar.Push*` migrated (CameraManager 5 plus `updateCameraUbo` to `Renderer:setCamera`,
 16 `envMap`/`irMap` pushes in 8 files to `Renderer:setEnvironment`, `UI/Graph.lua` to `pass:setUiTransform`). All
-16 files in `States/App/Rendering` (the 13 supervised scenes plus Clear, Upscale, ViewportScissor) are ported;
+16 files in `States/App/Rendering` (the 13 supervised scenes plus Clear, Upscale, and ViewportScissor, since removed) are ported;
 `Application:immediateUI` and `RenderCoreSystem` lost their `Viewport` calls. `ShaderVar`, `ShaderVarMap`, the
 auto-var code in `Shader::start`, `Viewport`, `CreateCameraUBO/UpdateCameraUBO`, `Renderer:createCameraUbo/
 updateCameraUbo`, `CameraUbo*` and `script/Render/ShaderVarCache.lua` are deleted in both renderer files. The
@@ -1322,7 +1322,7 @@ level (`TEXTURE_MAX_LEVEL` is the view's level), which is every post-processing 
 and would change exposures.
 
 *Validation scenes.* The 40 `:sample()` calls in 14 files of `States/App/Rendering` (the 13 supervised scenes and
-`Upscale`) are `ProbeRead.sample(tex, x, y)` (`Rendering/ProbeRead.lua`): one `readSync` of one texel as `RGBA8`, with
+`Upscale`, since removed) are `ProbeRead.sample(tex, x, y)` (`Rendering/ProbeRead.lua`): one `readSync` of one texel as `RGBA8`, with
 the y flip `sample()` had. `TexKinds` gained 13 checks: `readSync` of a whole texture, a sub-rectangle and a mip level,
 `RGBA16F` as floats and as bytes, `R32F` as floats and as clamped bytes, cube `faceView`s, a volume `layerView`, a part of
 a 1D texture, and three `readAsync` tickets polled over the following frames.

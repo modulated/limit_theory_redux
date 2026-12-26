@@ -430,7 +430,9 @@ local hookShip = {
 hookTarget.playerShip = hookShip
 hookTarget.currentSystemId = 1
 hookTarget.simTime = 10.0
+---@return boolean
 hookTarget.isTravelGame = function() return true end
+---@return { x: number, y: number, z: number }
 hookTarget.shipPosition = function() return { x = 0, y = 0, z = 0 } end
 
 -- Seed baseline state (idle)

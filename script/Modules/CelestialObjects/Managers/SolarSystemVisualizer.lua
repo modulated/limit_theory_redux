@@ -19,6 +19,105 @@ local AsteroidMeshPool    = require("Modules.CelestialObjects.Systems.AsteroidMe
 local SpatialComponents   = require("Modules.Spatial.Components")
 local Eclipses = require("Modules.CelestialObjects.Managers.Eclipses")
 
+---@class (exact) SphereLodTier
+---@field subdiv integer
+---@field radius number
+---@field minDist number
+---@field maxDist number
+
+-- Shared analytical LodMesh chains keyed by body kind and radius/halo parameter.
+-- RenderCoreSystem queries LodMesh:get(d^2 / worldRadius^2), where worldRadius =
+-- boundOf(meshes) * scale.
+---@type table<string, LodMesh>
+local celestialLodCache = {}
+
+---@param key string
+---@param tiers SphereLodTier[]
+---@return LodMesh|nil
+local function getOrBuildSphereLodMesh(key, tiers)
+    if not LodMesh or not LodMesh.Create then return nil end
+    local cached = celestialLodCache[key]
+    if cached then return cached end
+
+    local lodMesh = LodMesh.Create()
+    for i = 1, #tiers do
+        local tier = tiers[i]
+        local tierMesh = Primitive.IcoSphere(tier.subdiv, tier.radius)
+        -- LodMesh:add takes ownership of the passed Mesh pointer (ffi.gc(mesh, nil)),
+        -- so clone the cached handle (cheap Rf refcount bump sharing GPU buffers).
+        lodMesh:add(tierMesh:clone(), tier.minDist, tier.maxDist)
+    end
+    celestialLodCache[key] = lodMesh
+    return lodMesh
+end
+
+--- Planet surface LOD chain (5 -> 4 -> 3 -> 2, unit radius).
+--- Subdivisions 5, 4, and 3 keep face inradius >= 0.99547 > rInner (0.995 in planetair.glsl);
+--- subdivision 2 engages only at >= 160 world radii where the chord dip is sub-pixel.
+---@return LodMesh|nil
+local function getPlanetSurfaceLodMesh()
+    return getOrBuildSphereLodMesh("planet_surface", {
+        { subdiv = 5, radius = 1.0, minDist = 0.0,   maxDist = 25.0 },
+        { subdiv = 4, radius = 1.0, minDist = 25.0,  maxDist = 65.0 },
+        { subdiv = 3, radius = 1.0, minDist = 65.0,  maxDist = 160.0 },
+        { subdiv = 2, radius = 1.0, minDist = 160.0, maxDist = math.huge },
+    })
+end
+
+--- Planet atmosphere shell LOD chain (5 -> 4 -> 3 -> 2).
+--- Coarse tiers scale slightly further outward so flat facet chords stay strictly
+--- outside `atmoScale` (face inradius: n=5 0.9997, n=4 0.9989, n=3 0.9955, n=2 0.9822).
+---@param atmoScale number
+---@return LodMesh|nil
+local function getPlanetAtmoLodMesh(atmoScale)
+    local key = string.format("planet_atmo:%.9g", atmoScale + 0.0)
+    return getOrBuildSphereLodMesh(key, {
+        { subdiv = 5, radius = atmoScale * 1.01,  minDist = 0.0,   maxDist = 25.0 },
+        { subdiv = 4, radius = atmoScale * 1.01,  minDist = 25.0,  maxDist = 65.0 },
+        { subdiv = 3, radius = atmoScale * 1.015, minDist = 65.0,  maxDist = 160.0 },
+        { subdiv = 2, radius = atmoScale * 1.03,  minDist = 160.0, maxDist = math.huge },
+    })
+end
+
+--- Moon surface LOD chain (4 -> 3 -> 2, unit radius).
+---@return LodMesh|nil
+local function getMoonLodMesh()
+    return getOrBuildSphereLodMesh("moon_surface", {
+        { subdiv = 4, radius = 1.0, minDist = 0.0,  maxDist = 25.0 },
+        { subdiv = 3, radius = 1.0, minDist = 25.0, maxDist = 80.0 },
+        { subdiv = 2, radius = 1.0, minDist = 80.0, maxDist = math.huge },
+    })
+end
+
+--- Star surface LOD chain (5 -> 4 -> 3 -> 2, unit radius).
+--- `boundOf(meshes)` in RenderCoreSystem returns the corona `halo` (4.0..6.0) rather
+--- than 1.0, so distance thresholds in star radii are divided by `halo`.
+---@param halo number
+---@return LodMesh|nil
+local function getStarSurfaceLodMesh(halo)
+    local h = math.max(halo, 1.0)
+    local key = string.format("star_surface:%.9g", h + 0.0)
+    return getOrBuildSphereLodMesh(key, {
+        { subdiv = 5, radius = 1.0, minDist = 0.0,         maxDist = 25.0 / h },
+        { subdiv = 4, radius = 1.0, minDist = 25.0 / h,    maxDist = 65.0 / h },
+        { subdiv = 3, radius = 1.0, minDist = 65.0 / h,    maxDist = 160.0 / h },
+        { subdiv = 2, radius = 1.0, minDist = 160.0 / h,   maxDist = math.huge },
+    })
+end
+
+--- Star corona shell LOD chain (3 -> 2, radius `halo`).
+--- World bounding radius equals `halo * starRadius`, so thresholds are direct
+--- multiples of the corona shell radius.
+---@param halo number
+---@return LodMesh|nil
+local function getStarCoronaLodMesh(halo)
+    local key = string.format("star_corona:%.9g", halo + 0.0)
+    return getOrBuildSphereLodMesh(key, {
+        { subdiv = 3, radius = halo,        minDist = 0.0,  maxDist = 25.0 },
+        { subdiv = 2, radius = halo * 1.02, minDist = 25.0, maxDist = math.huge },
+    })
+end
+
 ---@class (exact) SolarSystemVisualizer
 ---@field planetsMade integer|nil
 ---@field moonsMade integer|nil
@@ -165,9 +264,10 @@ function SolarSystemVisualizer:_materializeStar(entity, physicsWorld)
     cp.prominences = prominences
     coronaMat:commit()
 
+    ---@type MeshWithMaterial[]
     local meshes = {
-        { mesh = mesh, material = material },
-        { mesh = coronaMesh, material = coronaMat },
+        { mesh = mesh, lodMesh = getStarSurfaceLodMesh(halo), material = material },
+        { mesh = coronaMesh, lodMesh = getStarCoronaLodMesh(halo), material = coronaMat },
     }
 
     local renderCmp = entity:get(RenderComp)
@@ -232,11 +332,18 @@ function SolarSystemVisualizer:_materializePlanet(entity, physicsWorld)
     end
 
     -- Set meshes on existing RenderComponent or add one
-    local meshes = { { mesh = mesh, material = matPlanet } }
+    ---@type MeshWithMaterial[]
+    local meshes = {
+        { mesh = mesh, lodMesh = getPlanetSurfaceLodMesh(), material = matPlanet },
+    }
     if matAtmo then
         -- 1% margin keeps icosphere facet chords strictly outside the analytical atmoScale sphere
         local meshAtmo = Primitive.IcoSphere(5, atmoScale * 1.01)
-        meshes[#meshes + 1] = { mesh = meshAtmo, material = matAtmo }
+        meshes[#meshes + 1] = {
+            mesh = meshAtmo,
+            lodMesh = getPlanetAtmoLodMesh(atmoScale),
+            material = matAtmo,
+        }
     end
     local renderCmp = entity:get(RenderComp)
     if renderCmp then
@@ -288,11 +395,15 @@ function SolarSystemVisualizer:_materializeMoon(entity, physicsWorld)
     local matMoon = Materials.PlanetBaked:instance()
     PlanetMaterials.baked(matMoon, nil, maps, recipe.look, 1.03, true)
 
+    ---@type MeshWithMaterial[]
+    local meshes = {
+        { mesh = mesh, lodMesh = getMoonLodMesh(), material = matMoon },
+    }
     local renderCmp = entity:get(RenderComp)
     if renderCmp then
-        renderCmp:setMeshes({ { mesh = mesh, material = matMoon } })
+        renderCmp:setMeshes(meshes)
     else
-        entity:add(RenderComp({ { mesh = mesh, material = matMoon } }))
+        entity:add(RenderComp(meshes))
     end
 
     -- Setup physics rigid body

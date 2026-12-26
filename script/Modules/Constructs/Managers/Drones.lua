@@ -174,6 +174,7 @@ function Drones.toggle(game, kind)
             record.carried = true
             ---@type Drone
             local drone = { kind = kind, record = record, slot = i, thinkAt = 0, fed = 0, laden = 0 }
+            ---@return NpcAction
             record.mind = function() return job(drone, game) end
             if spec.launched then spec.launched(drone) end
             Drones.out[#Drones.out + 1] = drone

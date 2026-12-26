@@ -359,12 +359,6 @@ impl Renderer {
     pub fn get_main_thread_wait_us(&self) -> u64 {
         self.main_thread_wait_us
     }
-
-    /// Get total texture binds skipped due to caching
-    pub fn get_texture_binds_skipped(&mut self) -> u64 {
-        self.refresh_stats();
-        self.last_stats.texture_binds_skipped_cumulative
-    }
 }
 
 impl Drop for Renderer {

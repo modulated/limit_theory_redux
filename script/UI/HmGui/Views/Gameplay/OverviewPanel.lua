@@ -361,7 +361,7 @@ local function actionsFor(entry)
         add("Stop autopilot", function()
             local AutoPilotSystem = require("Modules.Constructs.Systems.AutoPilotSystem")
             AutoPilotSystem:disengage(game.playerShip)
-            game.arrivalAction = nil
+            game:clearArrivalAction()
         end, true, APPROACH)
     else
         local more = goes or entry.dock ~= nil or entry.gate ~= nil or entry.anomaly ~= nil

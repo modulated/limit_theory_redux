@@ -170,6 +170,8 @@ function onDef_EventBus_t(_t, mt)
         libphx.EventBus_Send(self, event, entityIdPtr, PayloadConverter:valueToPayload(payload, rustPayload))
     end
 
+    ---@return EventData|nil
+    ---@return PayloadValue|nil
     mt.__index.nextEvent = function(self)
         local eventData = Core.ManagedObject(libphx.EventBus_NextEvent(self), libphx.EventData_Free)
         if eventData == nil then

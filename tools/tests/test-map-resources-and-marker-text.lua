@@ -174,6 +174,7 @@ do
     local NpcWarp = require("Modules.NPC.Managers.NpcWarp")
     HeadlessEnv.setPreload("UI.BountyBadge", function() return { of = function() return nil end } end)
     local atWarp = false
+    ---@return boolean
     NpcWarp.lostInRift = function() return atWarp end
     ---@class (exact) LabelRecordMock : NpcRecord
     ---@field __index? LabelRecordMock

@@ -934,7 +934,7 @@ function StationTabs.market(station, W, H)
 
     -- The view takes what the rest leaves: the header, prices and tabs
     -- above (~190), the steppers, totals and both buttons below (~470)
-    local viewH = math.max(110, math.min(260, H - 700 - (#news > 0 and 28 or 0)
+    local viewH = math.max(84, math.min(260, H - 700 - (#news > 0 and 28 or 0)
         - ((not buying and inC > 0) and 42 or 0)))
     Gui:beginVerticalContainer()
     Gui:setFixedSize(px(tradeW), px(viewH))
@@ -1186,7 +1186,7 @@ function StationTabs.market(station, W, H)
                 math.floor(left / 60), math.floor(left % 60))
         end
         StationFrame.para(tradeW, text, 12, C.WARN)
-    else
+    elseif H >= 784 then -- (no room for it with the log open: below that the view above is at its least)
         StationFrame.para(tradeW, buying
             and "Bought goods go to your storage here. Credits for an order are held until it fills, is canceled or lapses."
             or "Sells from station storage and your ship's hold. Goods for an order are held until it fills.",

@@ -174,12 +174,7 @@ recording.
 ### 2.6 Stats dashboard (from code at HEAD; not run)
 
 - `RenderStats` fields that nothing writes any more show a constant 0 on the dashboard:
-  - both executors: `uniform_cache_hits`, `uniform_cache_misses`, `texture_cache_invalidations`,
-    `texture_invalidations_on_shader_bind`, `texture_invalidations_on_shader_unbind`. The legacy
-    uniform/shader-bind paths that set them were removed in S3/S6, and `uniform_dedup_skips` went
-    entirely.
-  - wgpu only: `texture_bind_calls`, `texture_binds_skipped(_cumulative)`, `category_counts`,
-    `category_time_us` (gap 17).
+  - wgpu: `category_counts`, `category_time_us` (gap 17).
 - The newer counters `passes`, `pipeline_switches`, `bind_group_switches`, `imm_vertices` and the cache
   sizes have Lua getters but no dashboard panel.
 - The other agent is editing the stats right now, so re-check after that lands.

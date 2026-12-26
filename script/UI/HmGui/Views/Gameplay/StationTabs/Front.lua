@@ -6,10 +6,11 @@ local EconomyComponents = require("Modules.Economy.Components")
 
 ------------------------------------------------------------------------------
 -- THE FRONT PAGE: what docking opens. The station's name over the view of its
--- inside (UI/StationScene), the places most visits are for with a line on
--- what waits in each, the rest as small buttons under them, and the way out.
+-- inside (UI/StationScene), and on both sides of it where to go: two groups on
+-- each side, across from each other, every place with its icon and a line on
+-- what waits there.
 
---- A place on the list: a tab with a line about it.
+--- A place: a tab with a line about it.
 ---@class (exact) StationPlace
 ---@field id string the tab
 ---@field label string
@@ -21,13 +22,32 @@ local EconomyComponents = require("Modules.Economy.Components")
 ---@field tabs UIStationTabEntry[] every tab here, in the strip's order
 ---@field onTab fun(id: string)
 ---@field actions UIStationTabAction[] what can be done at once (repairs, ammunition)
----@field undockKey string|nil
----@field undockHeld number|nil
----@field onUndock fun()
+---@field header UIStationHeaderArgs
 
-local PLACE_H = 66     -- a place's row
-local LIST_W = 440
-local PER_ROW = 4      -- small buttons in a row
+---@class (exact) StationPlaceGroup
+---@field label string
+---@field places StationPlace[]
+
+local StationIcon = require("UI.HmGui.Views.Gameplay.StationTabs.StationIcon")
+
+local PLACE_H = 64     -- a place's row
+local HEAD_H = 34      -- a group's name
+local GROUP_GAP = 30   -- between a side's two groups
+local LIST_W = 380
+local ROW_PAD = 12
+local ICON = 36
+local TOP, BOTTOM = 176, 24 -- the station's name above, and room under the lists
+
+--- Which places are together, in their order. The first two are the upper
+--- groups, left and right, the others the lower ones: each pair has as many
+--- places at most stations, and starts level at all of them.
+---@type { label: string, tabs: string[] }[]
+local GROUPS = {
+    { label = "Trade", tabs = { "market", "fence", "nearby", "storage" } },
+    { label = "Ship", tabs = { "hangar", "refit", "crew" } },
+    { label = "Work", tabs = { "contracts", "bounties", "cartographics", "academy" } },
+    { label = "Station", tabs = { "factory", "logistics", "research", "equity", "factions", "relief" } },
+}
 
 --- The goods with someone selling, counted once for each state of the book.
 ---@class (exact) StationGoodsCount
@@ -54,8 +74,7 @@ local function goodsOnSale(station)
     return counted.goods
 end
 
---- The line under each place, by its tab. A tab with none here is among the
---- small buttons instead.
+--- The line under each place, by its tab.
 ---@type table<string, fun(station: Entity, dock: StationDock, g: Meridian): string>
 local NOTES = {
     market = function(station)
@@ -96,91 +115,153 @@ local NOTES = {
         return running == 0 and "No jobs running" or StationFrame.plural(running, "job") .. " running"
     end,
     academy = function() return "Lessons still to finish" end,
+    nearby = function() return "Markets and prices in reach" end,
+    crew = function(_, dock)
+        local berths = S.PlayerForces.maxPerBase()
+        return string.format("%d of %s taken", berths - S.PlayerForces:room(dock.key), StationFrame.plural(berths, "berth"))
+    end,
+    cartographics = function() return "Sell what you have charted" end,
+    storage = function(_, dock)
+        local store = S.PlayerFactories:hangar(dock.key)
+        ---@type integer
+        local stacks = 0
+        for _, row in ipairs(store and store:list() or {}) do
+            if not store:isBerthed(row.item.id) then stacks = stacks + 1 end
+        end
+        return stacks == 0 and "Nothing stored" or StationFrame.plural(stacks, "stack") .. " stored"
+    end,
+    logistics = function() return "What your lines need" end,
+    research = function() return "Your faction's projects" end,
+    equity = function(_, dock)
+        local held = require("Modules.Economy.Managers.StationEquity"):sharesIn(dock.key)
+        return held > 0 and string.format("%.0f of 100 shares yours", held) or "Buy a share of the station"
+    end,
+    factions = function() return "Ranks, gear and standing" end,
+    relief = function()
+        local open = #require("Modules.Economy.Managers.Relief"):board()
+        return open == 0 and "No appeals just now" or StationFrame.plural(open, "appeal") .. " open"
+    end,
 }
 
---- The tabs here, parted into the places on the list and the rest.
+--- The places here, in their groups (one with none in it is left empty).
 ---@param tabs UIStationTabEntry[]
 ---@param station Entity
 ---@param dock StationDock
 ---@param g Meridian
----@return StationPlace[] places, UIStationTabEntry[] rest
-local function parted(tabs, station, dock, g)
-    ---@type StationPlace[]
-    local places = {}
-    ---@type UIStationTabEntry[]
-    local rest = {}
-    for _, tab in ipairs(tabs) do
-        local note = NOTES[tab.id]
-        if note then
-            places[#places + 1] = { id = tab.id, label = tab.label, note = note(station, dock, g) }
-        elseif tab.id ~= "front" then
-            rest[#rest + 1] = tab
+---@return StationPlaceGroup[] groups as many as GROUPS, in its order
+local function grouped(tabs, station, dock, g)
+    ---@type table<string, UIStationTabEntry>
+    local here = {}
+    for _, tab in ipairs(tabs) do here[tab.id] = tab end
+    ---@type StationPlaceGroup[]
+    local groups = {}
+    for i, group in ipairs(GROUPS) do
+        ---@type StationPlace[]
+        local places = {}
+        for _, id in ipairs(group.tabs) do
+            local tab = here[id]
+            if tab then places[#places + 1] = { id = id, label = tab.label, note = NOTES[id](station, dock, g) } end
         end
+        groups[i] = { label = group.label, places = places }
     end
-    return places, rest
+    return groups
+end
+
+--- One side's two groups. The right one is the left one's mirror image.
+---@param id string
+---@param upper StationPlaceGroup
+---@param lower StationPlaceGroup
+---@param upperRows integer how many rows high the upper group stands, on both sides
+---@param y number how far down it starts
+---@param right boolean
+---@param args StationFrontArgs
+---@param key string
+local function side(id, upper, lower, upperRows, y, right, args, key)
+    local align = right and AlignHorizontal.Right or AlignHorizontal.Left
+    Gui:beginVerticalContainer()
+    Gui:setAlignment(align, AlignVertical.Top)
+    Gui:setFixedWidth(px(LIST_W))
+    -- (the rows' own margin hangs out, so their icons line up with the
+    -- station's name and the way out)
+    Gui:setMarginEx(right and 0 or px(-ROW_PAD), px(y), right and px(-ROW_PAD) or 0, 0)
+    local total = #upper.places + #lower.places
+    -- (as high as the names and the gap make it, too)
+    local extra = 2 * HEAD_H + GROUP_GAP + (upperRows - #upper.places) * PLACE_H
+    StationFrame.list(id, total, total, total > 0 and PLACE_H + extra / total or 0, key)
+    for at, group in ipairs({ upper, lower }) do
+        if #group.places > 0 then
+            Gui:beginStackContainer()
+            Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top)
+            Gui:setFixedHeight(px(HEAD_H))
+            Gui:setPadding(px(ROW_PAD), 0)
+            txt(group.label, F.BODY_SEMI, 15, C.ACCENT)
+            Gui:setAlignment(align, AlignVertical.Center)
+            Gui:endContainer()
+            StationFrame.rule(C.RULE)
+        end
+        for _, place in ipairs(group.places) do
+            local hover, picked = StationFrame.row(PLACE_H - 1, false, ROW_PAD)
+            Gui:beginHorizontalContainer()
+            Gui:setFixedWidth(px(LIST_W - 2 * ROW_PAD))
+            Gui:setChildrenAlignment(align, AlignVertical.Center)
+            Gui:setSpacing(px(16))
+            local color = hover and C.ACCENT_HI or C.TEXT
+            local function icon() StationIcon.draw(place.id, px(ICON), color, hover, "front." .. place.id) end
+            if not right then icon() end
+            Gui:beginVerticalContainer()
+            Gui:setChildrenAlignment(align, AlignVertical.Top)
+            Gui:setSpacing(px(2))
+            txt(place.label, F.HEAD, 20, color)
+            txt(place.note, F.BODY, 14, C.SUB)
+            Gui:endContainer()
+            if right then icon() end
+            Gui:endContainer()
+            StationFrame.endRow()
+            if picked then args.onTab(place.id) end
+        end
+        if at == 1 then StationFrame.gap(1, (upperRows - #group.places) * PLACE_H + GROUP_GAP) end
+    end
+    StationFrame.endList()
+    Gui:endContainer()
 end
 
 ---@param station Entity
 ---@param dock StationDock
 ---@param args StationFrontArgs
 local function front(station, dock, args)
-    local places, rest = parted(args.tabs, station, dock, Meridian)
+    local groups = grouped(args.tabs, station, dock, Meridian)
 
-    -- Top: where
+    -- Top: where, and what the pilot has
     Gui:beginVerticalContainer()
     Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Top)
+    Gui:setMarginEx(0, px(30), 0, 0)
     Gui:setSpacing(px(4))
     txt("Docked", F.BODY_SEMI, 14, C.ACCENT)
-    txt(StationFrame.truncate(args.title, 1100, F.HEAD, 46), F.HEAD, 46, C.TEXT)
+    txt(StationFrame.truncate(args.title, 1000, F.HEAD, 44), F.HEAD, 44, C.TEXT)
     txt(args.kind, F.BODY, 18, C.SUB)
-    StationFrame.gap(1, 28)
-
-    -- The places
-    Gui:beginVerticalContainer()
-    Gui:setFixedWidth(px(LIST_W))
-    local first, last = StationFrame.list("front", #places, #places, PLACE_H, dock.key)
-    for i = first, last do
-        local place = places[i]
-        local _, picked = StationFrame.row(PLACE_H, false, 16)
-        Gui:beginVerticalContainer()
-        Gui:setSpacing(px(3))
-        txt(place.label, F.HEAD, 22, C.TEXT)
-        txt(place.note, F.BODY, 14, C.SUB)
-        Gui:endContainer()
-        StationFrame.endRow()
-        if picked then args.onTab(place.id) end
-    end
-    StationFrame.endList()
     Gui:endContainer()
+    StationFrame.headerRight(args.header)
 
-    -- And the rest
-    StationFrame.gap(1, 14)
-    for from = 1, #rest, PER_ROW do
-        Gui:beginHorizontalContainer()
-        Gui:setSpacing(px(8))
-        for i = from, math.min(#rest, from + PER_ROW - 1) do
-            if button(rest[i].label, { height = 30, size = 13 }) then args.onTab(rest[i].id) end
-        end
-        Gui:endContainer()
-        StationFrame.gap(1, 4)
-    end
-    Gui:endContainer()
+    -- Both sides, as far down as leaves the same above and below
+    local upperRows = math.max(#groups[1].places, #groups[2].places)
+    local lowerRows = math.max(#groups[3].places, #groups[4].places)
+    local high = 2 * HEAD_H + GROUP_GAP + (upperRows + lowerRows) * PLACE_H
+    local room = Window:height() / StationFrame.scale() - StationFrame.logHeight() - TOP - BOTTOM
+    local y = TOP + math.max(0, math.floor((room - high) / 2))
+    StationFrame.linkSides("front.left", "front.right")
+    side("front.left", groups[1], groups[3], upperRows, y, false, args, dock.key)
+    side("front.right", groups[2], groups[4], upperRows, y, true, args, dock.key)
 
-    -- Bottom right (the message log has the left): what the ship needs, and
-    -- the way out
+    -- Between them, at the foot: what the ship needs
     Gui:beginHorizontalContainer()
-    Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Bottom)
-    Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
+    Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Bottom)
+    Gui:setMarginEx(0, 0, 0, px(BOTTOM))
     Gui:setSpacing(px(12))
     for _, action in ipairs(args.actions) do
         if action.enabled and button(action.label, { height = 44, size = 15, pad = 18, key = action.key })
             and action.callback then
             action.callback()
         end
-    end
-    if button("UNDOCK", { kind = "primary", height = 44, size = 17, pad = 22, hold = true, popupHold = true,
-        key = args.undockKey, keyHeld = args.undockHeld }) then
-        args.onUndock()
     end
     Gui:endContainer()
 end

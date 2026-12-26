@@ -303,7 +303,7 @@ local function buildOverlayRegistry()
             isOpen = function(self)
                 local MessageLogPanel = require("UI.HmGui.Views.Gameplay.MessageLogPanel")
                 local game = self.game
-                return MessageLogPanel.shown == true
+                return MessageLogPanel.isOpen()
                     and game.playerShip ~= nil
                     and game:isTravelGame()
                     and not game.hudHidden
@@ -315,7 +315,7 @@ local function buildOverlayRegistry()
             close = function(self)
                 local MessageLogPanel = require("UI.HmGui.Views.Gameplay.MessageLogPanel")
                 local game = self.game
-                if not (MessageLogPanel.shown == true
+                if not (MessageLogPanel.isOpen()
                     and game.playerShip ~= nil
                     and game:isTravelGame()
                     and not game.hudHidden
@@ -323,7 +323,7 @@ local function buildOverlayRegistry()
                     and not self:isPaused()) then
                     return false
                 end
-                MessageLogPanel.shown = false
+                MessageLogPanel.setOpen(false)
                 return true
             end,
             ---@param _self UiOverlayCoordinator
@@ -795,6 +795,7 @@ function UiOverlayCoordinator:reset()
     local MessageLogPanel = require("UI.HmGui.Views.Gameplay.MessageLogPanel")
     MessageLogPanel.shown = true
     MessageLogPanel.expanded = false
+    require("UI.HmGui.Views.Gameplay.StationFrame.State").state.logOpen = false
 
     self.fsm:reset(Mode.Flight)
     self._cursorHeld = false
