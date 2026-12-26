@@ -704,8 +704,9 @@ function StationModels.generate(seed, config)
 
     if archetype == "hideout" or archetype == "miningOutpost" then
         local AsteroidBaseModels = require("Shared.Gen.Models.AsteroidBaseModels")
+        ---@type boolean, AsteroidBaseModelResult|string
         local ok, result = pcall(AsteroidBaseModels.generate, seed, archetype, config)
-        if ok and result then return result end
+        if ok and type(result) == "table" then return result end
     end
 
     local family = FAMILIES[config.family or ""] or FAMILIES[FAMILY_OF[archetype]]

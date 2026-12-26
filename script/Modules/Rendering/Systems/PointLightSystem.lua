@@ -13,13 +13,19 @@ local SceneDepth = require("Render.SceneDepth")
 local Units = require("Shared.Units")
 local Primitive = require("Shared.Gen.Primitive")
 
-local okClear, clearTable = pcall(require, "table.clear")
-if not okClear or type(clearTable) ~= "function" then
-    ---@generic T
-    ---@param t T[]
-    clearTable = function(t)
-        for i = #t, 1, -1 do
-            t[i] = nil
+---@type fun(t: PointLightData[]|Entity[])
+local clearTable
+do
+    ---@type boolean, (fun(t: PointLightData[]|Entity[]))|string
+    local okClear, mod = pcall(require, "table.clear")
+    if okClear and type(mod) == "function" then
+        clearTable = mod
+    else
+        ---@param t PointLightData[]|Entity[]
+        clearTable = function(t)
+            for i = #t, 1, -1 do
+                t[i] = nil
+            end
         end
     end
 end

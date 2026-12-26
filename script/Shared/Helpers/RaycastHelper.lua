@@ -24,8 +24,10 @@ local function isNullBody(body)
     end
     if not nullRigidBodyChecked then
         nullRigidBodyChecked = true
+        ---@type boolean, ffi.cdata*|string
         local ok, nullBody = pcall(ffi.cast, "RigidBody*", nil)
         if ok then
+            ---@cast nullBody -string
             NULL_RIGID_BODY = nullBody
             hasNullRigidBody = true
         end

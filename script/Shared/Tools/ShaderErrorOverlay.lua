@@ -74,6 +74,7 @@ end
 ---@return string
 local function safeString(ptr, default)
     if ptr == nil then return default end
+    ---@type boolean, string
     local ok, result = pcall(ffi.string, ptr)
     if ok and type(result) == "string" then return result end
     return default

@@ -365,10 +365,12 @@ function Comms.context(game, opts)
     if not rankTitle or rankTitle == "" then
         local FactionRanks = Loaded.get("Modules.NPC.FactionRanks")
         if not FactionRanks then
+            ---@type boolean, FactionRanks|string
             local ok, mod = pcall(require, "Modules.NPC.FactionRanks")
-            if ok then FactionRanks = mod end
+            if ok and type(mod) == "table" then FactionRanks = mod end
         end
         if FactionRanks and FactionRanks.title and speakerFaction then
+            ---@type boolean, string|nil
             local ok, title = pcall(FactionRanks.title, FactionRanks, speakerFaction)
             if ok and type(title) == "string" and title ~= "" then
                 rankTitle = title

@@ -47,11 +47,13 @@ for i = 1, #args do
     end
 end
 
+---@type boolean, { Items: Items, Productions: Productions, Fittings: Fittings, Hulls: Hulls }|string
 local ok, reg = pcall(require, "Shared.Definitions")
 if not ok then
     io.stderr:write(tostring(reg) .. "\n")
     os.exit(1)
 end
+---@cast reg -string
 local OreData = require("Shared.Data.OreData")
 local LootData = require("Shared.Data.LootData")
 local okLoot, lootErr = pcall(LootData.roles)
@@ -60,11 +62,13 @@ if not okLoot then
     os.exit(1)
 end
 local PolityDoctrines = require("Modules.NPC.PolityDoctrines")
+---@type boolean, PolityDoctrinesConfig|string
 local okDoctrines, doctrines = pcall(PolityDoctrines.all)
 if not okDoctrines then
     io.stderr:write(tostring(doctrines) .. "\n")
     os.exit(1)
 end
+---@cast doctrines -string
 local CommsData = require("Shared.Data.CommsData")
 local okComms, commsErr = pcall(CommsData.load)
 if not okComms then
@@ -77,17 +81,21 @@ if not okLore then
     os.exit(1)
 end
 local ExplorationData = require("Shared.Data.ExplorationData")
+---@type boolean, SalvageConfig|string
 local okSalvage, salvageCfg = pcall(ExplorationData.salvage)
 if not okSalvage then
     io.stderr:write(tostring(salvageCfg) .. "\n")
     os.exit(1)
 end
+---@cast salvageCfg -string
 local BalanceData = require("Shared.Data.BalanceData")
+---@type boolean, NpcBalanceData|string
 local okNpcs, npcsData = pcall(BalanceData.npcs)
 if not okNpcs then
     io.stderr:write(tostring(npcsData) .. "\n")
     os.exit(1)
 end
+---@cast npcsData -string
 local Items, Productions, Fittings, Hulls = reg.Items, reg.Productions, reg.Fittings, reg.Hulls
 
 --- Every item, by id.
@@ -216,6 +224,7 @@ end
 -- Gas clouds & radiation anomalies are harvestable sources too (res/data/zones.toml)
 ---@type table<integer, boolean>
 local harvested = {}
+---@type boolean, TomlTable|string
 local okZones, zonesRaw = pcall(require("Shared.Data.Toml").load, "zones.toml")
 if okZones and type(zonesRaw) == "table" then
     ---@param group TomlValue|nil

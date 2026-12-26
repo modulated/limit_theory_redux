@@ -266,8 +266,9 @@ end
 ---@return MeshWithMaterial[] meshes { mesh, material } each
 local function buildHulkMesh(wreckStyle, seed)
     local PropModels = require("Shared.Gen.Models.PropModels")
+    ---@type boolean, MeshWithMaterial[]|string
     local ok, meshes = pcall(PropModels.buildWreck, wreckStyle, seed)
-    if ok and meshes and #meshes > 0 then
+    if ok and type(meshes) == "table" and #meshes > 0 then
         return meshes
     end
     local Materials = require("Shared.Registries.Materials")

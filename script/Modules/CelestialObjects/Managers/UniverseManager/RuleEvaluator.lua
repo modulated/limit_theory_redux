@@ -342,6 +342,7 @@ function RuleEvaluator.evaluate(rng, rule, context, ruleLabel)
         return values
     elseif rule.type == Enums.Gen.Rule.Custom then
         if rule.fn then
+            ---@type boolean, RuleValue|nil
             local ok, result = pcall(rule.fn, rng, rule, context)
             if ok then return result end
             Log.Error("Custom rule failed: %s", result)

@@ -33,13 +33,15 @@ local function playerVanguardDamageMult(sourceShip)
     local targetable = sourceShip:get(getConstructComponents().Targetable)
     if not targetable or not targetable.getTeam then return 1.0 end
     if cachedPlayerTeam == nil then
+        ---@type boolean, Factions|string
         local okF, Factions = pcall(require, "Modules.NPC.Factions")
-        cachedPlayerTeam = (okF and Factions and Factions.Player) or "player"
+        cachedPlayerTeam = (okF and type(Factions) == "table" and Factions.Player) or "player"
     end
     if targetable:getTeam() ~= cachedPlayerTeam then return 1.0 end
     if cachedProfessionTracks == nil then
+        ---@type boolean, ProfessionTracks|string
         local okP, ProfessionTracks = pcall(require, "Modules.Progression.ProfessionTracks")
-        cachedProfessionTracks = (okP and ProfessionTracks and ProfessionTracks.multiplier) and ProfessionTracks or false
+        cachedProfessionTracks = (okP and type(ProfessionTracks) == "table" and ProfessionTracks.multiplier) and ProfessionTracks or false
     end
     if cachedProfessionTracks then
         return cachedProfessionTracks:multiplier("vanguard")
@@ -192,9 +194,11 @@ local function getFlakImpactVisual()
     if cachedFlakVisual then
         return cachedFlakVisual
     end
+    ---@type boolean, ProjectileRegistry|string
     local okReg, ProjectileRegistry = pcall(require, "Shared.Registries.ProjectileRegistry")
     local flakId = Enums and Enums.Weapon and Enums.Weapon.Projectile and Enums.Weapon.Projectile.Flak
     if okReg and ProjectileRegistry and flakId then
+        ---@cast ProjectileRegistry -string
         local def = ProjectileRegistry:get(flakId)
         if def and def.visual and def.visual.impact then
             cachedFlakVisual = def.visual

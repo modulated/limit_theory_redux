@@ -17,9 +17,25 @@ local PayloadConverter = {
 }
 PayloadConverter.__index = PayloadConverter
 
-local hasNewTable, newTable = pcall(require, 'table.new')
-if not hasNewTable then
-    newTable = function() return {} end
+---@alias PayloadArray (string|boolean|number)[]
+
+---@type fun(narr: integer, nrec: integer): PayloadArray
+local newTable
+do
+    ---@type boolean, (fun(narr: integer, nrec: integer): PayloadArray)|string
+    local hasNewTable, mod = pcall(require, 'table.new')
+    if hasNewTable and type(mod) == "function" then
+        newTable = mod
+    else
+        ---@param _narr integer
+        ---@param _nrec integer
+        ---@return PayloadArray
+        newTable = function(_narr, _nrec)
+            ---@type PayloadArray
+            local out = {}
+            return out
+        end
+    end
 end
 
 -- payload type -> element access description (built lazily: PayloadType is a runtime global)

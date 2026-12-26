@@ -31,6 +31,9 @@ function io.islink(path)
     return mode ~= nil and mode ~= lfs.symlinkattributes(path, 'mode')
 end
 
+---@class (exact) LfsDirObject
+---@field close fun(self: LfsDirObject)
+
 ---@param root string
 ---@param recurse boolean?
 ---@return string[]
@@ -38,8 +41,11 @@ function io.listdir(root, recurse)
     root = root:gsub('/$', '')
     ---@type string[]
     local files = {}
+    ---@type boolean, (fun(dir: LfsDirObject): string|nil)|string, LfsDirObject|ffi.cdata*
     local ok, iter, dir_obj = pcall(lfs.dir, root)
     if not ok then return files end
+    ---@cast iter -string
+    ---@cast dir_obj -ffi.cdata*
     for file in iter, dir_obj do
         if file ~= '.' and file ~= '..' then
             local path = root .. '/' .. file
@@ -66,8 +72,11 @@ function io.listdirex(root)
     root = root:gsub('/$', '')
     ---@type string[], string[]
     local files, dirs = {}, {}
+    ---@type boolean, (fun(dir: LfsDirObject): string|nil)|string, LfsDirObject|ffi.cdata*
     local result, iter, dir_obj = pcall(lfs.dir, root)
     if not result then return files, dirs end
+    ---@cast iter -string
+    ---@cast dir_obj -ffi.cdata*
     for file in iter, dir_obj do
         if file ~= '.' and file ~= '..' then
             local path = root .. '/' .. file

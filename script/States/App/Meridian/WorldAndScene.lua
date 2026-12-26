@@ -982,6 +982,7 @@ function Meridian:buildPlayerGunship(position, seed)
     local hull = PlayerFleet.hullOf(PlayerFleet:active())
     local stats = hull and PlayerFleet:stats()
         or { maxHealth = cfg.maxHealth, maxShield = cfg.maxShield, shieldRegen = cfg.shieldRegen }
+    ---@type boolean, ArmedShipConstruction|string
     local ok, result = pcall(function()
         return ArmedShipBuilder:build(GunshipRecipe.build(seed, Factions.Player, stats, hull), {
             constructManager = self.constructManager,
@@ -996,6 +997,7 @@ function Meridian:buildPlayerGunship(position, seed)
         Log.Warn("Player gunship could not be built, flying the plain ship: %s", tostring(result))
         return nil
     end
+    ---@cast result -string
     result.shipBody:setCollidable(true)
     return result
 end
@@ -1097,8 +1099,9 @@ function Meridian:attachStationWeaponBattery(station, stationLabel, hostilityIdx
 
     local TurretEntity = require("Modules.Constructs.Entities.TurretEntity")
     local WeaponModels = require("Shared.Gen.Models.WeaponModels")
+    ---@type boolean, MeshWithMaterial[]|string
     local okMesh, turretMeshes = pcall(WeaponModels.getTurretMeshes, weapon)
-    local meshes = okMesh and turretMeshes or {}
+    local meshes = okMesh and type(turretMeshes) == "table" and turretMeshes or {}
     local identityRot = Quat and Quat.Identity and Quat.Identity() or { x = 0, y = 0, z = 0, w = 1 }
     ---@param surfaceNormal Vec3f|nil
     ---@return Quat

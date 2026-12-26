@@ -141,8 +141,10 @@ end
 ---@param subkey string|nil
 ---@return string[]
 function CommsData.bucket(section, key, subkey)
+    ---@type boolean, CommsTable|string
     local ok, data = pcall(CommsData.load)
     if not ok or type(data) ~= "table" then return {} end
+    ---@cast data -string
     local node = data[section]
     if type(node) ~= "table" then return {} end
     local subNode = node[key]
@@ -177,6 +179,7 @@ local VOICE_CATEGORIES = {
 function CommsData.voicedBucket(voiceTag, section, key, subkey, voiceCategory)
     local base = CommsData.bucket(section, key, subkey)
     if type(voiceTag) == "string" and voiceTag ~= "" then
+        ---@type boolean, CommsTable|string
         local ok, data = pcall(CommsData.load)
         if ok and type(data) == "table" and type(data.voice) == "table" then
             local vNode = data.voice[voiceTag]

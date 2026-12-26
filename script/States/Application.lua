@@ -546,8 +546,9 @@ function Application:captureSave(path)
     local tex = Tex2D.ScreenCapture()
     Window:endDraw()
     tex:save(path)
+    ---@type boolean, RenderCoreSystem|string
     local ok, rcs = pcall(require, 'Modules.Rendering.Systems.RenderCoreSystem')
-    local cs = ok and rcs.getCullStats and rcs:getCullStats()
+    local cs = ok and type(rcs) == "table" and rcs.getCullStats and rcs:getCullStats()
     if cs then
         Log.Info('CAPTURE_CULL frame=%d submitted=%d culled=%d visible=%d window=%dx%d physical=%dx%d scale=%.2f path=%s',
             self.frameCount, cs.submitted or -1, cs.culled or -1, cs.visible or -1, Window:width(), Window:height(),

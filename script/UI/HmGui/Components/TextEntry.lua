@@ -151,6 +151,7 @@ function TextEntry.text(id, value, opts, onTyped)
     if f and f.value ~= str then f = nil end
     if f then
         local current = str
+        ---@type boolean, string
         local ok, typed = pcall(function() return require("ffi").string(f.view.state.textData():text()) end)
         if ok and typed and typed ~= f.value then
             current = typed

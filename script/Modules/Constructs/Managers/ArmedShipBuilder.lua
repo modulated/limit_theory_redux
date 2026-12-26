@@ -256,6 +256,7 @@ function ArmedShipBuilder:build(recipe, options)
     ---@type ConstructHandle|nil
     local shipHandle
 
+    ---@type boolean, ArmedShipConstruction|string
     local succeeded, result = xpcall(function()
         local shipSpec = copyTable(recipe.ship or {})
         shipSpec.config = shipSpec.config or {}
@@ -347,6 +348,7 @@ function ArmedShipBuilder:build(recipe, options)
         end
         error(result, 0)
     end
+    ---@cast result -string
     return result
 end
 

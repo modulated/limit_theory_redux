@@ -1127,8 +1127,9 @@ function Meridian:demandCargo()
         ---@type table<integer, integer>
         local byId = {}
         for _ = 1, cfg.rolls do
+            ---@type boolean, ItemStack[]|string
             local ok, rolled = pcall(LootData.roll, record.role, self.lawRng)
-            for _, e in ipairs(ok and rolled or {}) do
+            for _, e in ipairs(ok and type(rolled) == "table" and rolled or {}) do
                 if not leave[e.id] then byId[e.id] = (byId[e.id] or 0) + e.units end
             end
         end

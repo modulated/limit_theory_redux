@@ -176,8 +176,10 @@ function AutoPilotSystem:optimalOrbitRange(shipEntity, targetEntity, battery)
         local WeaponSystem = getWeaponSystem()
         for _, mount in ipairs(battery.turrets) do
             if mount.component then
+                ---@type boolean, WeaponDefinition|string
                 local ok, spec = pcall(WeaponSystem.resolveWeapon, WeaponSystem, mount.component)
                 if ok and spec then
+                    ---@cast spec -string
                     local prof = WeaponClassData.forWeapon(spec)
                     local r = prof and prof.optimal and (prof.optimal * rangeScale)
                         or (spec.range and spec.range > 0 and spec.range or nil)

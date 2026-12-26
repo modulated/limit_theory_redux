@@ -603,6 +603,7 @@ do
         local item = table.remove(mockQueue, 1)
         if not item then return false end
         local decoded = decodeMockPayload(item.payload)
+        ---@type boolean, string|nil
         local ok, res = pcall(assert(capturedProcessSave), decoded)
         if ok then
             mockResults[#mockResults + 1] = { id = item.id, result = type(res) == "string" and res or nil, err = nil }
