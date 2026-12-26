@@ -63,6 +63,7 @@ function Meridian:buildOutpostDefense(entry)
         sizeClass = cfg.sizeClass,
         archetype = "defensePlatform",
     }
+    ---@type boolean, ArmedShipConstruction|string
     local ok, construction = pcall(function()
         return ArmedShipBuilder:build(GunshipRecipe.build(1000003 * record.id + 29, Factions.Player, defenseStats), {
             constructManager = self.constructManager,
@@ -73,6 +74,7 @@ function Meridian:buildOutpostDefense(entry)
         Log.Error("Outpost %s: its defences could not be built: %s", record.name, tostring(construction))
         return
     end
+    ---@cast construction -string
     construction.shipBody:setCollidable(true)
     local ship = construction.ship
     ship:add(ConstructComponents.Targetable(Factions.Player,
@@ -820,11 +822,13 @@ function Meridian:onNpcDestroyed(record)
             require("Modules.Progression.Academy"):note("killPirate")
         end
     end
+    ---@type boolean, ItemStack[]|string
     local ok, contents = pcall(LootData.roll, record.role, self.lootRng)
     if not ok then
         Log.Error("Loot: %s", tostring(contents))
         return
     end
+    ---@cast contents -string
     -- A ship of a faction with a gear line may leave one of its fittings,
     -- better the tougher it was
     if record.killedByPlayer then

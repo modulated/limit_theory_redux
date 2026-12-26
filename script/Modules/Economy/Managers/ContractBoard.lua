@@ -679,8 +679,9 @@ end
 ---@return integer
 local function hostilityOf(game, systemId)
     if systemId then
+        ---@type boolean, Polities|string
         local okPol, Polities = pcall(require, "Modules.NPC.Polities")
-        if okPol and Polities and Polities.hostilityOf and Polities.hold and Polities.hold[systemId] then
+        if okPol and type(Polities) == "table" and Polities.hostilityOf and Polities.hold and Polities.hold[systemId] then
             local h = Polities:hostilityOf(systemId)
             if type(h) == "number" then return h end
         end
@@ -697,8 +698,9 @@ end
 ---@return PolityWarContext
 local function warContextOf(systemId)
     if systemId then
+        ---@type boolean, Polities|string
         local okPol, Polities = pcall(require, "Modules.NPC.Polities")
-        if okPol and Polities and Polities.getWarContext then
+        if okPol and type(Polities) == "table" and Polities.getWarContext then
             return Polities:getWarContext(systemId)
         end
     end
@@ -715,10 +717,12 @@ local function isHideoutTrucedWithLocal(game, dock)
     if not dock or not dock.hideout or not dock.faction or not game or not game.currentSystemId then
         return false
     end
+    ---@type boolean, Polities|string
     local okPol, Polities = pcall(require, "Modules.NPC.Polities")
-    if not okPol or not Polities or not Polities.ownerOf or not Polities.isTruce then
+    if not okPol or type(Polities) ~= "table" or not Polities.ownerOf or not Polities.isTruce then
         return false
     end
+    ---@cast Polities -string
     local localOwner = Polities:ownerOf(game.currentSystemId)
     if not localOwner or not localOwner.id or localOwner.id == dock.faction then
         return false
@@ -752,8 +756,10 @@ end
 ---@param systemId integer
 ---@return integer
 local function surveyDiscoveryCount(systemId)
+    ---@type boolean, SystemSurveyLog|string
     local okLog, SystemSurveyLog = pcall(require, "Modules.Exploration.Managers.SystemSurveyLog")
-    if not okLog or not SystemSurveyLog or not SystemSurveyLog.get then return 0 end
+    if not okLog or type(SystemSurveyLog) ~= "table" or not SystemSurveyLog.get then return 0 end
+    ---@cast SystemSurveyLog -string
     ---@type SystemSurveyRecord|nil
     local rec = SystemSurveyLog:get(systemId)
     if not rec then return 0 end
@@ -790,8 +796,9 @@ local function guaranteedDiscoverables(game, sysId)
         end
     end
     local minSalvage = 3
+    ---@type boolean, ExplorationData|string
     local okExp, ExplorationData = pcall(require, "Shared.Data.ExplorationData")
-    if okExp and ExplorationData and ExplorationData.salvage then
+    if okExp and type(ExplorationData) == "table" and ExplorationData.salvage then
         local sc = ExplorationData.salvage()
         if sc and type(sc.sitesPerSystem) == "table" and tonumber(sc.sitesPerSystem[1]) then
             minSalvage = math.max(0, math.floor(tonumber(sc.sitesPerSystem[1]) or 3))
@@ -961,8 +968,9 @@ function ContractBoard:draw(game, dock, kind, tierOverride)
     local warPayMult = dock.hideout and 1.0 or warRewardMult(warCtx, kind)
     local playerRank = 0
     if dock.faction then
+        ---@type boolean, FactionRanks|string
         local okRank, FactionRanks = pcall(require, "Modules.NPC.FactionRanks")
-        if okRank and FactionRanks and FactionRanks.rankOf then
+        if okRank and type(FactionRanks) == "table" and FactionRanks.rankOf then
             playerRank = FactionRanks:rankOf(dock.faction) or 0
         end
     end

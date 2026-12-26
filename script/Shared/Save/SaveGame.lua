@@ -804,16 +804,20 @@ end
 ---@return string|nil problem
 ---@return SaveErrorCode|nil code
 function SaveGame.saveAsync(game, slot)
+    ---@type boolean, SaveGameState|SaveDataTable|string
     local okCapture, state = pcall(SaveGame.capture, game)
     if not okCapture then
         return false, "could not gather the game: " .. tostring(state), SaveError.Code.CaptureFailed
     end
+    ---@cast state -string
     local meta = SaveGame.summary(game, slot)
     local path = SaveGame.path(slot)
     SaveGame.invalidate()
 
+    ---@type boolean, string
     local okMeta, metaBytes = pcall(SaveCodec.encode, meta or {})
     if not okMeta then return false, tostring(metaBytes), SaveError.Code.EncodeFailed end
+    ---@type boolean, string
     local okRaw, raw = pcall(SaveCodec.encode, state)
     if not okRaw then return false, tostring(raw), SaveError.Code.EncodeFailed end
 
@@ -844,10 +848,12 @@ end
 ---@return SaveErrorCode|nil code
 function SaveGame.save(game, slot)
     SaveGame.flushAsync()
+    ---@type boolean, SaveGameState|SaveDataTable|string
     local okCapture, state = pcall(SaveGame.capture, game)
     if not okCapture then
         return false, "could not gather the game: " .. tostring(state), SaveError.Code.CaptureFailed
     end
+    ---@cast state -string
     SaveGame.invalidate()
     return SaveFile.write(SaveGame.path(slot), SaveGame.summary(game, slot), state)
 end

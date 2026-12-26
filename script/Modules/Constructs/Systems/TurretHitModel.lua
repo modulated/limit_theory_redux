@@ -258,8 +258,10 @@ function TurretHitModel.bestChance(attackerShip, turrets, defenderShip)
     ---@type number|nil
     local best
     for _, turret in ipairs(turrets) do
+        ---@type boolean, WeaponDefinition|string
         local ok, weapon = pcall(WeaponSystem.resolveWeapon, WeaponSystem, turret)
         if ok and weapon then
+            ---@cast weapon -string
             local chance = TurretHitModel.hitChance(attackerShip, defenderShip, weapon.range, nil,
                 WeaponClassData.forWeapon(weapon))
             if not best or chance > best then best = chance end

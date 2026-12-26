@@ -94,8 +94,9 @@ local cachedPolities
 ---@return BountyBoard|nil
 local function getBountyBoard()
     if cachedBountyBoard == nil then
+        ---@type boolean, BountyBoard|string
         local ok, mod = pcall(require, "Modules.Economy.Managers.BountyBoard")
-        cachedBountyBoard = (ok and mod) or false
+        cachedBountyBoard = (ok and type(mod) == "table" and mod) or false
     end
     return cachedBountyBoard or nil
 end
@@ -111,8 +112,9 @@ end
 ---@return Polities|nil
 local function getPolities()
     if cachedPolities == nil then
+        ---@type boolean, Polities|string
         local ok, mod = pcall(require, "Modules.NPC.Polities")
-        cachedPolities = (ok and mod) or false
+        cachedPolities = (ok and type(mod) == "table" and mod) or false
     end
     return cachedPolities or nil
 end
@@ -245,8 +247,9 @@ function SystemSurveyLog:recordSystemVisit(game)
         end
     end
     bumpVersion(self)
+    ---@type boolean, ContractBoard|string
     local okCb, ContractBoard = pcall(require, "Modules.Economy.Managers.ContractBoard")
-    if okCb and ContractBoard and ContractBoard.onSystemSurveyed then
+    if okCb and type(ContractBoard) == "table" and ContractBoard.onSystemSurveyed then
         ContractBoard:onSystemSurveyed(game, sysId)
     end
 end
@@ -274,8 +277,9 @@ function SystemSurveyLog:recordSalvageSite(systemId, site, game)
         firstSeen = (existing and existing.firstSeen) or (game and game.simTime or 0),
     }
     bumpVersion(self)
+    ---@type boolean, ContractBoard|string
     local okCb, ContractBoard = pcall(require, "Modules.Economy.Managers.ContractBoard")
-    if okCb and ContractBoard and ContractBoard.onSystemSurveyed then
+    if okCb and type(ContractBoard) == "table" and ContractBoard.onSystemSurveyed then
         ContractBoard:onSystemSurveyed(game, systemId)
     end
     return isNew
@@ -300,8 +304,9 @@ function SystemSurveyLog:recordAnomaly(systemId, anom, game)
         firstSeen = (rec.anomalies[key] and rec.anomalies[key].firstSeen) or (game and game.simTime or 0),
     }
     bumpVersion(self)
+    ---@type boolean, ContractBoard|string
     local okCb, ContractBoard = pcall(require, "Modules.Economy.Managers.ContractBoard")
-    if okCb and ContractBoard and ContractBoard.onSystemSurveyed then
+    if okCb and type(ContractBoard) == "table" and ContractBoard.onSystemSurveyed then
         ContractBoard:onSystemSurveyed(game, systemId)
     end
     return isNew
@@ -367,8 +372,9 @@ function SystemSurveyLog:recordResource(systemId, itemId, kind, units, game)
                 def.displayName, sys and sys.name or "this system"), { 0.45, 0.88, 0.92 })
         end
     end
+    ---@type boolean, ContractBoard|string
     local okCb, ContractBoard = pcall(require, "Modules.Economy.Managers.ContractBoard")
-    if okCb and ContractBoard and ContractBoard.onSystemSurveyed then
+    if okCb and type(ContractBoard) == "table" and ContractBoard.onSystemSurveyed then
         ContractBoard:onSystemSurveyed(game, systemId)
     end
     return isNew
@@ -693,8 +699,9 @@ function SystemSurveyLog:sellTo(game, systemId, buyerFaction)
     if info.merit > 0 then
         require("Modules.NPC.FactionRanks"):addMerit(buyerFaction, info.merit)
     end
+    ---@type boolean, ProfessionTracks|string
     local okProf, ProfessionTracks = pcall(require, "Modules.Progression.ProfessionTracks")
-    if okProf and ProfessionTracks and ProfessionTracks.addXp then
+    if okProf and type(ProfessionTracks) == "table" and ProfessionTracks.addXp then
         ProfessionTracks:addXp("explorer", math.max(10, math.floor(info.credits / 150)), game)
     end
     return true, info

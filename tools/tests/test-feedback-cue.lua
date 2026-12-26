@@ -337,12 +337,14 @@ end
 -- 4. Unknown events log a warning and return safely without raising errors
 --------------------------------------------------------------------------------
 resetState(500.0)
+---@type boolean, boolean|string, number|nil
 local pcallOk, emittedUnknown, traumaUnknown = pcall(FeedbackCue.emit, "definitely_unknown_cue")
 check("unknown event does not throw", pcallOk == true)
 check("unknown event returns false, 0", emittedUnknown == false and traumaUnknown == 0)
 check("unknown event logs warning", #warnMessages == 1 and warnMessages[1]:find("definitely_unknown_cue", 1, true) ~= nil)
 check("unknown event plays no audio and adds no trauma", #playedSfx == 0 and mockShake.trauma == 0)
 
+---@type boolean, boolean|string, number|nil
 local pcallNilOk, emittedNil, traumaNil = pcall(FeedbackCue.emit, nil)
 check("nil event does not throw", pcallNilOk == true and emittedNil == false and traumaNil == 0)
 check("nil event logs warning", #warnMessages == 2)

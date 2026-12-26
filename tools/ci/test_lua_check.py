@@ -332,6 +332,22 @@ class MissingRequires(unittest.TestCase):
             ],
         )
 
+    def test_flags_nonexistent_pcall_requires(self):
+        text = "\n".join([
+            'local ok1, m1 = pcall(require, "Shared.Registries.Productions")',
+            "local ok2, m2 = pcall(require, 'Does.Not.Exist')",
+            'local ok3, m3 = pcall(require, "table.new")',
+            'local ok4, m4 = pcall(require, "table.clear")',
+            "local ok5, m5 = pcall(require, 'compat53.module')",
+            "local ok6, m6 = pcall(require, 'States.App.' .. app)",
+            'local badDirect = require("compat53.module")',
+            'local ok7, m7 = obj:pcall(require, "Also.Ignored")',
+        ])
+        hits = self.found(text)
+        self.assertEqual([line for line, _ in hits], [2, 7])
+        self.assertIn("Does.Not.Exist", hits[0][1])
+        self.assertIn("compat53.module", hits[1][1])
+
     def test_tree_has_none(self):
         self.assertEqual(lc.check_requires(None), [])
 
@@ -1262,6 +1278,7 @@ class NoUnknown(unittest.TestCase):
                 "check_bare_functions",
                 "check_exact_classes",
                 "check_runtime_casts",
+                "check_pcall_captures",
                 "check_luarc_globals",
                 "check_namespace_sync",
                 "check_libphx_stub_sync",
@@ -1301,6 +1318,7 @@ class NoUnknown(unittest.TestCase):
                 "check_bare_functions",
                 "check_exact_classes",
                 "check_runtime_casts",
+                "check_pcall_captures",
                 "check_luarc_globals",
                 "check_namespace_sync",
                 "check_libphx_stub_sync",
@@ -1333,6 +1351,7 @@ class NoUnknown(unittest.TestCase):
                     "check_bare_functions",
                     "check_exact_classes",
                     "check_runtime_casts",
+                    "check_pcall_captures",
                     "check_luarc_globals",
                     "check_namespace_sync",
                     "check_libphx_stub_sync",
@@ -1662,6 +1681,51 @@ class RuntimeCasts(unittest.TestCase):
         self.assertEqual([(d.file, d.line, d.code) for d in scoped], [
             ("script/B.lua", 1, "runtime-cast"),
         ])
+
+
+class PcallCaptures(unittest.TestCase):
+    def test_scans_unannotated_captures_and_ignores_annotated_or_discarded(self):
+        src = "\n".join([
+            "pcall(foo)",
+            "local ok = pcall(foo)",
+            "local ok2, _ = pcall(foo)",
+            "local ok3, _err = xpcall(foo, handler)",
+            "---@type boolean, Foo|string",
+            "local ok4, val = pcall(foo)",
+            "---@type boolean",
+            "local ok5, untyped = pcall(foo)",
+            "local ok6, a, b = xpcall(bar, handler)",
+            "ok7, c = pcall(baz)",
+            "local ok8, d = obj:pcall(foo)",
+        ])
+        self.assertEqual(
+            [(h.line, h.call, h.vars) for h in lc.pcall_captures.scan(src)],
+            [
+                (8, "pcall", ("untyped",)),
+                (9, "xpcall", ("a", "b")),
+                (10, "pcall", ("c",)),
+            ],
+        )
+
+    def test_check_pcall_captures_enforces_ratchet_and_scope(self):
+        hit = lc.pcall_captures.UnannotatedPcallCapture(10, 5, "pcall", ("res",))
+        findings = {
+            "script/Over.lua": [hit, hit],
+            "script/Equal.lua": [hit],
+        }
+        baseline = {
+            "script/Over.lua": 1,
+            "script/Equal.lua": 1,
+            "script/Stale.lua": 1,
+        }
+        diags = lc.check_pcall_captures(None, found=findings, baseline=baseline)
+        self.assertEqual([(d.file, d.code) for d in diags], [
+            ("script/Over.lua", "pcall-capture"),
+            ("script/Over.lua", "pcall-capture"),
+            ("script/Stale.lua", "pcall-capture-baseline"),
+        ])
+        scoped = lc.check_pcall_captures({"script/Equal.lua"}, found=findings, baseline=baseline)
+        self.assertEqual(scoped, [])
 
 
 if __name__ == "__main__":

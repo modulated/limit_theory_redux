@@ -490,8 +490,9 @@ end
 function WeaponBattery:weaponName(mountId)
     local mount = self.turretsById and self.turretsById[mountId]
     if not mount then return nil end
+    ---@type boolean, WeaponDefinition|string
     local ok, weapon = pcall(WeaponSystem.resolveWeapon, WeaponSystem, mount.component)
-    return ok and weapon and weapon.name or nil
+    return ok and type(weapon) == "table" and weapon.name or nil
 end
 
 ---False once the ship is gone (its construct was destroyed).

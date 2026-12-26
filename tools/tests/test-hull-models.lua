@@ -130,11 +130,12 @@ for _, hull in ipairs(Hulls:getAll()) do
     local generated = CapitalHullGenerator:generate(1, recipe.ship.config.generation)
     local found = assert(recipe.mountDiscovery and recipe.mountDiscovery.options)
     local sockets = assert(generated.sockets)
+    ---@type boolean, DiscoveredHullMount[]|string
     local ok, mounts = pcall(HullMountDiscovery.discover, HullMountDiscovery, generated.mesh, 1, nil, {
         minNormalDot = found.minNormalDot, mirrorTolerance = found.mirrorTolerance,
         requireStructuralSockets = found.requireStructuralSockets, structuralSockets = sockets,
     })
-    if ok and #mounts == #sockets then
+    if ok and type(mounts) == "table" and #mounts == #sockets then
         passed = passed + 1
         print("  PASS  " .. hull.name .. " takes its guns")
     else

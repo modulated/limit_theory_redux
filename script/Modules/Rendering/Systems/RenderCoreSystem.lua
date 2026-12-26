@@ -1774,9 +1774,11 @@ function RenderCoreSystem:colorLut(file)
     ---@type ColorLutEntry|nil
     local entry
     if key ~= "" then
+        ---@type boolean, Tex2D|string
         local ok, src = pcall(Tex2D.Load, "./res/lut/" .. key .. ".png")
-        local size = ok and src and src:getSize() or nil
+        local size = ok and src and type(src) ~= "string" and src:getSize() or nil
         if size and size.x >= 2 and size.y == size.x * size.x then
+            ---@cast src -string
             local n = math.floor(size.x)
             local tex = Tex3D.Create(n, n, n, TexFormat.RGBA8)
             tex:setDataBytes(src:getDataBytes(PixelFormat.RGBA, DataFormat.U8), PixelFormat.RGBA, DataFormat.U8)

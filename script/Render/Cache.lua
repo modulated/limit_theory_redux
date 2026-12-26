@@ -90,10 +90,12 @@ function Cache.ReloadShader(key)
     ---@type table<string, boolean>
     local handled = {}
     for _, hook in ipairs(reloadHooks) do
+        ---@type boolean, table<string, boolean>|string|nil
         local ok, result = pcall(hook, shader, changed)
         if not ok then
             Log.Warn("Shader '%s' reloaded, but a reload hook failed: %s", key, tostring(result))
         elseif result then
+            ---@cast result -string
             for name in pairs(result) do handled[name] = true end
         end
     end

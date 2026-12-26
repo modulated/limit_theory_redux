@@ -159,8 +159,10 @@ local function loadClip(key)
         return nil
     end
     local path = voiceDir() .. key .. ".ogg"
+    ---@type boolean, Sound|string|nil
     local ok, sound = pcall(Sound.Load, path, false)
     if ok and sound then
+        ---@cast sound -string
         soundCache[key] = sound
         return sound
     end
@@ -180,11 +182,13 @@ local function startClip(key, prio)
     local sound = loadClip(key)
     if not sound then return false end
 
+    ---@type boolean, SoundInstance|string
     local ok, instance = pcall(manager.play, manager, sound, vol, 0)
     if not ok or not instance then
         Log.Warn("ShipVoice: play failed for '%s': %s", key, tostring(instance))
         return false
     end
+    ---@cast instance -string
     current = { key = key, prio = prio, instance = instance }
     lastPlayed[key] = clock
     return true
@@ -201,6 +205,7 @@ end
 ---@return boolean
 local function isCurrentPlaying()
     if not current or not current.instance then return false end
+    ---@type boolean, boolean|string
     local ok, playing = pcall(current.instance.isPlaying, current.instance)
     return ok and playing == true
 end

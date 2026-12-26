@@ -279,6 +279,7 @@ function SaveFile.unpackMeta(bytes)
     if SaveFile.crc32(metaBytes) ~= h.metaCrc then
         return nil, "damaged (the summary's checksum)", Code.CorruptPayload
     end
+    ---@type boolean, SaveDataValue|nil
     local ok, meta = pcall(SaveCodec.decode, metaBytes)
     if not ok then return nil, "damaged (" .. tostring(meta) .. ")", Code.CorruptPayload end
     if meta == nil then return nil end
@@ -316,6 +317,7 @@ function SaveFile.unpack(bytes)
     end
     local raw = payload
     if bit.band(h.flags, FLAG_COMPRESSED) ~= 0 then
+        ---@type boolean, string|nil
         local ok, unpacked = pcall(SaveFile.decompress, payload, h.rawLength)
         if not ok or not unpacked then return nil, "could not be decompressed", Code.DecompressFailed end
         raw = unpacked
@@ -324,6 +326,7 @@ function SaveFile.unpack(bytes)
         return nil, string.format("damaged: %d bytes unpacked where %d were saved", #raw, h.rawLength),
             Code.CorruptPayload
     end
+    ---@type boolean, SaveDataValue|nil
     local ok, state = pcall(SaveCodec.decode, raw)
     if not ok then return nil, "damaged (" .. tostring(state) .. ")", Code.CorruptPayload end
     if state == nil then return meta, nil end
@@ -414,6 +417,7 @@ end
 ---@return string|nil problem
 ---@return SaveErrorCode|nil code
 function SaveFile.writeEncoded(path, metaBytes, raw)
+    ---@type boolean, string
     local okPack, bytes = pcall(SaveFile.packEncoded, metaBytes, raw)
     if not okPack then return false, tostring(bytes), Code.EncodeFailed end
     return SaveFile.writeBytes(path, bytes)
@@ -427,6 +431,7 @@ end
 ---@return string|nil problem
 ---@return SaveErrorCode|nil code
 function SaveFile.write(path, meta, state)
+    ---@type boolean, string
     local okPack, bytes = pcall(SaveFile.pack, meta, state)
     if not okPack then return false, tostring(bytes), Code.EncodeFailed end
     return SaveFile.writeBytes(path, bytes)

@@ -39,6 +39,7 @@ local clearFinished
 ---@type fun(t: table<integer, boolean>)
 local clearDownstream
 do
+    ---@type boolean, fun(t: table<ProductionLine, boolean>|table<integer, boolean>)|string
     local okClear, mod = pcall(require, "table.clear")
     if okClear and type(mod) == "function" then
         clearFinished = mod

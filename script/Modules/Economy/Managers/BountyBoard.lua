@@ -480,8 +480,9 @@ local function warContextOf(systemId)
         payoutMult = 1.0,
     }
     if not systemId then return ctx end
+    ---@type boolean, Polities|string
     local okPol, Polities = pcall(require, "Modules.NPC.Polities")
-    if okPol and Polities and Polities.getWarContext then
+    if okPol and type(Polities) == "table" and Polities.getWarContext then
         local base = Polities:getWarContext(systemId)
         if base then
             ctx.tag = base.tag
@@ -938,8 +939,9 @@ function BountyBoard:cash(game)
     require("Modules.NPC.Influence").bounties(tiers)
     require("Modules.NPC.Renown"):vouchers(tiers)
     if totalXp > 0 then
+        ---@type boolean, ProfessionTracks|string
         local okProf, ProfessionTracks = pcall(require, "Modules.Progression.ProfessionTracks")
-        if okProf and ProfessionTracks and ProfessionTracks.addXp then
+        if okProf and type(ProfessionTracks) == "table" and ProfessionTracks.addXp then
             ProfessionTracks:addXp("vanguard", totalXp, game)
         end
     end

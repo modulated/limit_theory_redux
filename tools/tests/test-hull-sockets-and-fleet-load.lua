@@ -271,6 +271,7 @@ do
             end
         end
 
+        ---@type boolean, { resolvedLoadout?: { mountId: string, weapon: { mountSizeClass: string } }[] }|string
         local ok, resultOrErr = pcall(function()
             ---@param entry { generatedKey: string }
             ---@return { id: integer, ref: string, mountSizeClass: string }
@@ -283,8 +284,7 @@ do
         end)
         check(ok, string.format("GunshipRecipe + LoadoutGenerator succeeded for %s (%s)",
             hullName, ok and "ok" or tostring(resultOrErr)))
-        if ok and resultOrErr then
-            ---@type { resolvedLoadout?: { mountId: string, weapon: { mountSizeClass: string } }[] }
+        if ok and type(resultOrErr) == "table" then
             local result = resultOrErr
             local allFit = true
             for _, resolved in ipairs(result.resolvedLoadout or {}) do

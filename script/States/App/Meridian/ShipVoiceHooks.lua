@@ -31,8 +31,9 @@ return function(MeridianClass, D)
         local best = 0
         for _, mount in ipairs(battery.turrets) do
             if mount.component then
+                ---@type boolean, WeaponDefinition|string
                 local ok, spec = pcall(WeaponSystem.resolveWeapon, WeaponSystem, mount.component)
-                if ok and spec and spec.range and spec.range > best then
+                if ok and type(spec) == "table" and spec.range and spec.range > best then
                     best = spec.range
                 end
             end

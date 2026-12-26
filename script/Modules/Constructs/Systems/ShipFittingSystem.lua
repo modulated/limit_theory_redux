@@ -217,8 +217,10 @@ function ShipFittingSystem:apply(ship)
             if rend and turret then
                 local toolKind = def and def.tool and def.tool.kind or nil
                 local weaponDef = WeaponRegistry:resolveIdentity(turret.weaponId, turret.weaponRef)
+                ---@type boolean, MeshWithMaterial[]|string
                 local ok, meshes = pcall(WeaponModels.getTurretMeshes, weaponDef, toolKind)
                 if ok and meshes then
+                    ---@cast meshes -string
                     rend:setMeshes(meshes)
                 end
                 if mount.body and weaponDef and weaponDef.turretScale and not toolKind then
@@ -248,6 +250,7 @@ function ShipFittingSystem:apply(ship)
             local meta = shipData and shipData:getGenerationMetadata()
             local dims = meta and meta.dimensions or nil
             local ModuleModels = require("Shared.Gen.Models.ModuleModels")
+            ---@type boolean, MeshWithMaterial[]|string
             local ok, modMeshes = pcall(ModuleModels.buildForLoadout, loadout, dims)
             ---@type MeshWithMaterial[]
             local combined = {}
@@ -255,6 +258,7 @@ function ShipFittingSystem:apply(ship)
                 combined[#combined + 1] = ship._baseRenderMeshes[i]
             end
             if ok and modMeshes then
+                ---@cast modMeshes -string
                 for i = 1, #modMeshes do
                     combined[#combined + 1] = modMeshes[i]
                 end

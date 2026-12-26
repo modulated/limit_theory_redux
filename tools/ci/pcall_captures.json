@@ -1,0 +1,27 @@
+{
+  "_comment": "Unannotated `pcall`/`xpcall` result captures per file, from before the rule (tools/ci/pcall_captures.py). Counts only go down: add `---@type boolean, <Type>` above the capture, then run python3 tools/ci/lua_check.py --update-pcall-captures-baseline",
+  "files": {
+    "script/Core/Util/InitFiles.lua": 1,
+    "script/Core/Util/Inspect.lua": 1,
+    "script/Init.lua": 2,
+    "script/Main.lua": 5,
+    "script/Modules/Profiling/MemoryReporter.lua": 1,
+    "script/Shared/Helpers/MeshIndexData.lua": 1,
+    "script/States/App/Meridian/SaveAndLifecycle.lua": 2,
+    "script/States/App/Tests/Gen/SolarSystemGen.lua": 1,
+    "script/States/Application.lua": 1,
+    "script/UI/HmGui/Styles/EdgeStyle.lua": 1,
+    "tools/data-check.lua": 3,
+    "tools/economy-sim.lua": 1,
+    "tools/polity-sim.lua": 1,
+    "tools/tests/save-worker-test.lua": 4,
+    "tools/tests/test-hitch-recorder.lua": 1,
+    "tools/tests/test-hud-lanes.lua": 1,
+    "tools/tests/test-market-tab-cache.lua": 2,
+    "tools/tests/test-order-book-expiry.lua": 1,
+    "tools/tests/test-projectile-pd-pooling.lua": 3,
+    "tools/tests/test-sensor-model.lua": 1,
+    "tools/tests/test-station-tabs.lua": 2,
+    "tools/tests/test-weapon-los-gating.lua": 1
+  }
+}

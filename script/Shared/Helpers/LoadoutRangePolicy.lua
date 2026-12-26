@@ -61,8 +61,9 @@ function LoadoutRangePolicy.batteryMaxRange(battery)
                     if not weaponSystem then
                         weaponSystem = require("Modules.Constructs.Systems.WeaponSystem")
                     end
+                    ---@type boolean, WeaponDefinition|string
                     local ok, resolved = pcall(weaponSystem.resolveWeapon, weaponSystem, mount.component)
-                    if ok then weapon = resolved end
+                    if ok and type(resolved) == "table" then weapon = resolved end
                 end
                 local r = LoadoutRangePolicy.effectiveWeaponRange(weapon)
                 if r > maxRange then maxRange = r end
@@ -129,8 +130,9 @@ function LoadoutRangePolicy.collectBatteryWeapons(battery)
         local WeaponSystem = require("Modules.Constructs.Systems.WeaponSystem")
         for _, mount in ipairs(battery.turrets) do
             if mount.component then
+                ---@type boolean, WeaponDefinition|string
                 local ok, spec = pcall(WeaponSystem.resolveWeapon, WeaponSystem, mount.component)
-                if ok and spec then
+                if ok and type(spec) == "table" then
                     weapons[#weapons + 1] = spec
                 end
             end

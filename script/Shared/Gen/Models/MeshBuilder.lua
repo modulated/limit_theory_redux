@@ -1343,10 +1343,16 @@ local function applyMetalTextureSet(mat, texSet)
         if ok and type(mod) == "table" and mod.Texture then texCache = mod end
     end
     if not texCache or not texCache.Texture then return false end
+    ---@type boolean, Tex2D|string
     local okD, td = pcall(texCache.Texture, set.d, false, true)
+    ---@type boolean, Tex2D|string
     local okN, tn = pcall(texCache.Texture, set.n, false, false, true)
+    ---@type boolean, Tex2D|string
     local okS, ts = pcall(texCache.Texture, set.s)
     if okD and okN and okS and td and tn and ts then
+        ---@cast td -string
+        ---@cast tn -string
+        ---@cast ts -string
         mat:setTexture("texDiffuse", td)
         mat:setTexture("texNormal", tn)
         mat:setTexture("texSpec", ts)

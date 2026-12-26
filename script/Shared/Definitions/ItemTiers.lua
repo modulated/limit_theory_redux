@@ -533,11 +533,15 @@ function ItemTiers.describe(itemOrId)
     end
 
     -- Build List / Shopping List requirement callout when hovering a needed item
+    ---@type boolean, ShoppingList|string
     local okSL, ShoppingList = pcall(require, "Modules.Economy.Managers.ShoppingList")
-    if okSL and ShoppingList and not ShoppingList:isEmpty() then
+    if okSL and type(ShoppingList) == "table" and not ShoppingList:isEmpty() then
+        ---@type string|nil
         local dockedKey = nil
+        ---@type boolean, { stationKey?: fun(): string|nil }|string
         local okSt, Shared = pcall(require, "UI.HmGui.Views.Gameplay.StationTabs.Shared")
-        if okSt and Shared and Shared.stationKey then
+        if okSt and type(Shared) == "table" and Shared.stationKey then
+            ---@type boolean, string|nil
             local okK, k = pcall(Shared.stationKey)
             if okK then dockedKey = k end
         end

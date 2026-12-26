@@ -1236,6 +1236,7 @@ function NpcSystem:spawn(role, position, seed, overrides)
     -- thread (ShipGenerator); the loading screen can wait for it
     local deferShape = not self.populating
 
+    ---@type boolean, NpcRecord|string
     local ok, result = pcall(function()
         -- How tough it is as spawned (a bounty target's or warlord's
         -- overrides included): what its wreck may hold depends on it
@@ -1334,6 +1335,7 @@ function NpcSystem:spawn(role, position, seed, overrides)
         return nil
     end
 
+    ---@cast result -string
     local record = result
     self.spawnCount = self.spawnCount + 1
     table.insert(game.labeledEntities, record.labelEntry)

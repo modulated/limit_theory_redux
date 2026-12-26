@@ -339,6 +339,7 @@ end
 ---@param view UIComponentTextView a TextView
 ---@return integer|nil
 function TextView.number(view)
+    ---@type boolean, string
     local ok, typed = pcall(function() return require("ffi").string(view.state.textData():text()) end)
     if not ok or not typed then return nil end
     local rejected = typed:find("[^%d,]") ~= nil

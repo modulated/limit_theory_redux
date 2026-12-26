@@ -52,6 +52,7 @@ import libphx_stub  # noqa: E402
 import loose_tables  # noqa: E402
 import missing_returns  # noqa: E402
 import no_unknown  # noqa: E402
+import pcall_captures  # noqa: E402
 import runtime_casts  # noqa: E402
 import untyped_params  # noqa: E402
 
@@ -225,8 +226,15 @@ BUILTIN_LUA_MODULES = frozenset({
     "package", "coroutine", "lfs", "jit.opt", "jit.util", "jit.v", "jit.dump",
     "jit.p", "jit.zone", "jit.bc", "table.new", "table.clear",
 })
+# Optional compatibility modules allowed only inside `pcall(require, "...")`.
+OPTIONAL_LUA_MODULES = frozenset({
+    "compat53.module",
+})
 REQUIRE_LITERAL_RE = re.compile(
     r"""(?<![.\w:])require\s*(?:\(\s*(["'])([^"']+)\1\s*\)|(["'])([^"']+)\3(?!\s*\.\.))"""
+)
+PCALL_REQUIRE_LITERAL_RE = re.compile(
+    r"""(?<![.\w:])pcall\s*\(\s*require\s*,\s*(["'])([^"']+)\1\s*\)"""
 )
 BLOCK_COMMENT_RE = re.compile(r"--\[(=*)\[.*?\]\1\]", re.DOTALL)
 
@@ -239,13 +247,27 @@ def module_exists(module_name: str, repo_root: Path = REPO_ROOT) -> bool:
 
 
 def find_missing_requires(rel_path: str, text: str, repo_root: Path = REPO_ROOT) -> list[Diagnostic]:
-    """Every literal `require(...)` whose target module does not exist on disk."""
+    """Every literal `require(...)` or `pcall(require, ...)` whose target module does not exist on disk."""
     stripped = BLOCK_COMMENT_RE.sub(lambda m: "\n" * m.group(0).count("\n"), text)
     found: list[Diagnostic] = []
     for number, line in enumerate(stripped.splitlines(), start=1):
         code = re.sub(r"--.*$", "", line)
         for match in REQUIRE_LITERAL_RE.finditer(code):
             module_name = match.group(2) if match.group(2) is not None else match.group(4)
+            if not module_exists(module_name, repo_root):
+                found.append(Diagnostic(
+                    "require-check",
+                    rel_path,
+                    number,
+                    match.start() + 1,
+                    "error",
+                    "missing-require",
+                    f"module '{module_name}' not found on Lua search path",
+                ))
+        for match in PCALL_REQUIRE_LITERAL_RE.finditer(code):
+            module_name = match.group(2)
+            if module_name in OPTIONAL_LUA_MODULES:
+                continue
             if not module_exists(module_name, repo_root):
                 found.append(Diagnostic(
                     "require-check",
@@ -672,6 +694,69 @@ def check_runtime_casts(
                 desc = "unchecked `--[[@as ...]]` cast bypasses LuaLS type checks (fix upstream types instead)"
             diags.append(Diagnostic("runtime-casts", rel, hit.line, hit.col, "error", "runtime-cast", desc))
     return diags
+
+
+# --------------------------------------------------------------------------- pcall captures
+
+
+def scan_pcall_captures() -> dict[str, list[pcall_captures.UnannotatedPcallCapture]]:
+    """Every non-meta Lua file's unannotated `pcall`/`xpcall` result captures."""
+    found: dict[str, list[pcall_captures.UnannotatedPcallCapture]] = {}
+    for path in list_checked_lua_files():
+        rel = normalize_rel_path(path)
+        hits = pcall_captures.scan(path.read_text(encoding="utf-8", errors="replace"))
+        if hits:
+            found[rel] = hits
+    return found
+
+
+def check_pcall_captures(
+    target_set: set[str] | None,
+    found: dict[str, list[pcall_captures.UnannotatedPcallCapture]] | None = None,
+    baseline: dict[str, int] | None = None,
+) -> list[Diagnostic]:
+    """The ratchet (pcall_captures.py): a file over its allowance fails with
+    its findings; a file under it fails until the allowance is lowered."""
+    hits_by_file = scan_pcall_captures() if found is None else found
+    counts = pcall_captures.count_by_file(hits_by_file)
+    base = pcall_captures.load_baseline() if baseline is None else baseline
+    result = pcall_captures.ratchet(counts, base, target_set)
+    diags: list[Diagnostic] = []
+    for rel, (n, allowed) in result.over.items():
+        for hit in hits_by_file.get(rel, []):
+            var_list = ", ".join(f"`{v}`" for v in hit.vars)
+            diags.append(Diagnostic(
+                "pcall-captures", rel, hit.line, hit.col, "error", "pcall-capture",
+                f"`{hit.call}` capture {var_list} omits `---@type` (implicit `any`); "
+                f"this file may have {allowed} such, it has {n}"))
+    for rel, (n, allowed) in result.stale.items():
+        diags.append(Diagnostic(
+            "pcall-captures", rel, 1, 1, "error", "pcall-capture-baseline",
+            f"{n} unannotated `pcall`/`xpcall` capture(s), down from {allowed}: lower the allowance with "
+            "`python3 tools/ci/lua_check.py --update-pcall-captures-baseline`"))
+    return diags
+
+
+def update_pcall_captures_baseline(
+    found: dict[str, list[pcall_captures.UnannotatedPcallCapture]],
+    baseline_path: Path = pcall_captures.BASELINE_PATH,
+) -> int:
+    """Rewrite pcall_captures.json from current findings, never raising an existing file's count."""
+    counts = pcall_captures.count_by_file(found)
+    if baseline_path.exists():
+        old = pcall_captures.load_baseline(baseline_path)
+        raised = {f: (n, old.get(f, 0)) for f, n in counts.items() if n > old.get(f, 0)}
+        if raised:
+            for f, (n, allowed) in sorted(raised.items()):
+                print(f"{f}: {n} unannotated `pcall`/`xpcall` capture(s), allowed {allowed}", file=sys.stderr)
+            print(
+                "The allowance only goes down: add `---@type boolean, <Type>` above `pcall`/`xpcall` captures.",
+                file=sys.stderr,
+            )
+            return 1
+    pcall_captures.write_baseline(counts, baseline_path)
+    print(f"Wrote {baseline_path.name}: {sum(counts.values())} in {len(counts)} file(s).")
+    return 0
 
 
 # --------------------------------------------------------------------------- no-unknown
@@ -1595,7 +1680,7 @@ def write_step_summary(
         f"- **Scope:** {scope_desc} ({scope_flags})",
         f"- **luacheck:** {len(luacheck_diags)} issue(s)",
         f"- **lua-language-server:** {len(luals_diags)} issue(s)",
-        f"- **suppressions, untyped parameters, missing returns, loose tables, any annotations, bare functions, exact classes, runtime casts, and no-unknown:** {len(suppression_diags)}",
+        f"- **suppressions, untyped parameters, missing returns, loose tables, any annotations, bare functions, exact classes, runtime casts, pcall captures, and no-unknown:** {len(suppression_diags)}",
         f"- **Total:** {errors} error(s), {warnings} warning(s)",
         "",
     ]
@@ -1656,6 +1741,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         action="store_true",
         help="Rewrite tools/ci/missing_returns.json from today's findings, never raising a file's count, and exit",
     )
+    parser.add_argument(
+        "--update-pcall-captures-baseline",
+        action="store_true",
+        help="Rewrite tools/ci/pcall_captures.json from today's findings, never raising a file's count, and exit",
+    )
     parser.add_argument("--skip-luacheck", action="store_true")
     parser.add_argument("--skip-luals", action="store_true")
     parser.add_argument(
@@ -1670,6 +1760,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     if args.update_missing_returns_baseline:
         return update_missing_returns_baseline(scan_missing_returns())
+    if args.update_pcall_captures_baseline:
+        return update_pcall_captures_baseline(scan_pcall_captures())
     luals_dir = args.luals_dir or default_luals_dir()
     if args.install_only:
         print(install_luals(luals_dir))
@@ -1778,6 +1870,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     bare_function_diags: list[Diagnostic] = []
     exact_class_diags: list[Diagnostic] = []
     runtime_cast_diags: list[Diagnostic] = []
+    pcall_capture_diags: list[Diagnostic] = []
     if not args.skip_python_checks:
         print("\n=== missing requires ===")
         require_diags = check_requires(target_set)
@@ -1845,6 +1938,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"{d.file}:{d.line}:{d.col}: [ERROR] ({d.code}) {d.message}")
         print(f"found {len(runtime_cast_diags)} unchecked runtime cast(s).")
 
+        print("\n=== pcall captures ===")
+        pcall_capture_diags = check_pcall_captures(target_set)
+        for d in pcall_capture_diags:
+            print(f"{d.file}:{d.line}:{d.col}: [ERROR] ({d.code}) {d.message}")
+        print(f"found {len(pcall_capture_diags)} issue(s) over the allowance (tools/ci/pcall_captures.json).")
+
     no_unknown_diags: list[Diagnostic] = []
     if no_unknown_by_file is not None:
         print("\n=== no-unknown ===")
@@ -1906,6 +2005,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         + bare_function_diags
         + exact_class_diags
         + runtime_cast_diags
+        + pcall_capture_diags
         + no_unknown_diags
         + luarc_global_diags
         + luarc_diag_diags

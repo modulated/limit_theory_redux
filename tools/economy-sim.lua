@@ -2139,6 +2139,7 @@ end
 ---@type fun(t: table<integer, integer>)
 local clearTable
 do
+    ---@type boolean, (fun(t: table<integer, integer>))|string
     local okClear, mod = pcall(require, "table.clear")
     if okClear and type(mod) == "function" then
         clearTable = mod
