@@ -15,11 +15,13 @@ local ConvoyLifecycleState = ConvoyLifecycle.State
 --- could never keep up with a ship at warp. It only glides in `escorting`.
 --- On arrival it transitions to `arrived` and docks or leaves through the gate.
 ---@class (exact) NpcConvoy: NpcAction
----@field to { position: NpcPoint, dock: StationDock|nil, gate: JumpGatePlacement|nil }
+---@field to { position: NpcPoint|Position, dock: StationDock|nil, gate: JumpGatePlacement|nil }
 ---@field convoy NpcConvoyRun|nil
+---@overload fun(self: NpcConvoy, to: { position: NpcPoint|Position, dock: StationDock|nil, gate: JumpGatePlacement|nil }): NpcConvoy
+---@overload fun(to: { position: NpcPoint|Position, dock: StationDock|nil, gate: JumpGatePlacement|nil }): NpcConvoy
 local Convoy = Subclass("NpcConvoy", Action,
     ---@param self NpcConvoy
-    ---@param to { position: NpcPoint, dock: StationDock|nil, gate: JumpGatePlacement|nil }
+    ---@param to { position: NpcPoint|Position, dock: StationDock|nil, gate: JumpGatePlacement|nil }
     function(self, to)
     self.dock = to.dock
     self.to = to -- { position, dock = place|nil, gate = place|nil }

@@ -414,29 +414,50 @@ local Relief = require("Modules.Economy.Managers.Relief")
 local Renown = require("Modules.NPC.Renown")
 local FactionRanks = require("Modules.NPC.FactionRanks")
 
+---@class (exact) TestContractExtra
+---@field itemId integer|nil
+---@field units integer|nil
+---@field destKey string|nil
+---@field destLabel string|nil
+---@field destSystem integer|nil
+---@field collateral number|nil
+---@field ready boolean|nil
+---@field expiresAt number|nil
+---@field convoy string|nil
+---@field escortTo ContractEscortTarget|nil
+---@field record NpcRecord|nil
+
 ---@param kind ContractKind
 ---@param issuer StationDock
----@param extra Contract|nil
+---@param extra TestContractExtra|nil
 ---@return Contract
 local function makeActiveContract(kind, issuer, extra)
+    ---@type string
+    local title = string.format("%s test", kind)
     ---@type Contract
-    local k = extra or {
+    local k = {
+        id = ContractBoard.nextId,
         kind = kind,
-        title = kind .. " test",
+        title = title,
         reward = 1000,
         issuerKey = issuer.key,
         issuerLabel = issuer.label,
         issuerSystem = 1,
         issuerFaction = issuer.faction,
     }
-    k.id = ContractBoard.nextId
-    k.kind = kind
-    k.title = k.title or (kind .. " test")
-    k.reward = k.reward or 1000
-    k.issuerKey = issuer.key
-    k.issuerLabel = issuer.label
-    k.issuerSystem = k.issuerSystem or 1
-    k.issuerFaction = issuer.faction
+    if extra then
+        k.itemId = extra.itemId
+        k.units = extra.units
+        k.destKey = extra.destKey
+        k.destLabel = extra.destLabel
+        k.destSystem = extra.destSystem
+        k.collateral = extra.collateral
+        k.ready = extra.ready
+        k.expiresAt = extra.expiresAt
+        k.convoy = extra.convoy
+        k.escortTo = extra.escortTo
+        k.record = extra.record
+    end
     if not k.ready and k.expiresAt == nil then
         k.expiresAt = (game.simTime or 0) + 600
     end
@@ -462,7 +483,7 @@ local pirateSmuggle = makeActiveContract("smuggle", den, {
 local pirateReady = makeActiveContract("raid", den, { ready = true, expiresAt = nil })
 PlayerWallet.balance = 5000
 local lawfulStandingBefore = Reputation:get(owner)
-local renownBefore = Renown.score
+local renownBefore = Renown.points
 local rankMeritBefore = FactionRanks:meritOf(owner)
 StationSieges.fall(game, den, "siege")
 check(#ContractBoard.contracts == 0, "destroyed sole hideout voids all its pirate contracts instead of moving them to lawful stations")
@@ -471,7 +492,7 @@ check(ContractBoard.lifecycleState(pirateProcure) == ContractBoard.State.Void
     and ContractBoard.lifecycleState(pirateReady) == ContractBoard.State.Void,
     "active and ready pirate contracts transition to Void")
 check(PlayerWallet.balance == 6200, "voided smuggle contract refunds player collateral")
-check(Reputation:get(owner) == lawfulStandingBefore and Renown.score == renownBefore
+check(Reputation:get(owner) == lawfulStandingBefore and Renown.points == renownBefore
     and FactionRanks:meritOf(owner) == rankMeritBefore,
     "destroyed hideout grants no lawful standing, Renown, or FactionRanks via contracts")
 check(told("voided"), "settlement log reports voided contracts")
@@ -653,11 +674,15 @@ guardConvoy.convoy = {
 }
 guardConvoy.pilot:pushAction(guardAct)
 local dockedAtWreck = false
----@type NpcSystem
-local fakeCtx = {
+---@class (exact) StationSiegeMockNpcSystem : NpcSystem
+---@field __index? StationSiegeMockNpcSystem
+local StationSiegeMockNpcSystemMT = {}
+StationSiegeMockNpcSystemMT.__index = StationSiegeMockNpcSystemMT
+
+local fakeCtx = setmetatable({
     canDock = function() return true end,
     dock = function() dockedAtWreck = true end,
-}
+}, StationSiegeMockNpcSystemMT)
 guardAct:onUpdate(guardConvoy, fakeCtx, 1.0)
 check(not dockedAtWreck and ConvoyLifecycle.isAbandoned(guardConvoy.convoy) and guardConvoy.pilot:isIdle(),
     "Convoy:onUpdate abandons and finishes instead of docking at a lost station")
