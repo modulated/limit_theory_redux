@@ -236,9 +236,10 @@ function StationTabs.contracts(_station, W, H)
                             or StationFrame.failureText("Cannot hand it in", err), ok and { 0.45, 0.95, 0.6 } or { 1.0, 0.4, 0.3 })
                         if not ok then StationFrame.failed(StationFrame.failureText("Cannot hand it in", err)) end
                     else
-                        k.expiresAt = g.simTime or 0 -- lapses (a courier's deposit with it) on the next step
-                        g:notify("Contract abandoned" .. ((k.collateral or 0) > 0 and ": the deposit is forfeit." or "."),
-                            { 1.0, 0.6, 0.35 })
+                        if ContractBoard:abandon(k) then
+                            g:notify("Contract abandoned" .. ((k.collateral or 0) > 0 and ": the deposit is forfeit." or "."),
+                                { 1.0, 0.6, 0.35 })
+                        end
                     end
                 end
             end
