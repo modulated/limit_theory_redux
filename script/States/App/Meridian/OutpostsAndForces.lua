@@ -1023,9 +1023,9 @@ function Meridian:isPlayerUnit(entity)
     for _, record in pairs(self.armyRecords or {}) do
         if record.entity and record.entity.id == entity.id then return true end
     end
-    -- (what the player's own ship carries: a Roc's fighters, drones)
+    -- (what the player's own ship carries: a Roc's fighters, drones; or a temporary player ally)
     local flying = self.npcs and self.npcs:recordOf(entity)
-    return flying ~= nil and flying.carried == true
+    return flying ~= nil and (flying.carried == true or flying.playerAlly == true)
 end
 
 --- A unit's state for the Crew tab: { hull, maxHull, shield, maxShield,

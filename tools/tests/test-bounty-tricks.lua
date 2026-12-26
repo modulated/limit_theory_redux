@@ -489,7 +489,7 @@ check(#ships == 1, "a favor is kept for when it is needed")
 hurt(ship, events.bribe.repayHull - 0.1)
 BountyTricks.update(game, 0.1)
 check(told("A DEBT REPAID") and #BountyBoard.debts == 0 and ships[2].faction == Factions.Player
-    and npcs:isAttacking(ships[2], ships[1].entity), "then it comes, and fights for the player")
+    and ships[2].playerAlly == true and npcs:isAttacking(ships[2], ships[1].entity), "then it comes, and fights for the player")
 
 print("10. Wrong place, wrong time")
 local robbed = 0

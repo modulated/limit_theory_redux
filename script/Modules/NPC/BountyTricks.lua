@@ -1029,6 +1029,7 @@ local function stepDebts(game)
             record.label = string.format("'%s'", debt.callsign)
             record.labelEntry.label = record.label
             Common.side(record, Factions.Player, true)
+            record.playerAlly = true
             record.pilot:pushAction(Actions.Attack(foe.entity))
             game:refreshHostilities()
             BountyTricks.helper = { record = record, leavesAt = t + events().bribe.helps }

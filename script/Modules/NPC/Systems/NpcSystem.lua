@@ -146,6 +146,7 @@ end
 ---@field mind? fun(record: NpcRecord, ctx: NpcSystem): NpcAction what decides for it, in place of Think (Encounters)
 ---@field dreaded? boolean it has faced a Dread Standard already
 ---@field playerUnit? PlayerUnit
+---@field playerAlly? boolean a temporary player-allied NPC (e.g. a debt helper from BountyTricks)
 ---@field holdPosition boolean|nil a player's wingman told to hold
 ---@field killedByPlayer boolean|nil
 ---@field blamedAt number|nil
