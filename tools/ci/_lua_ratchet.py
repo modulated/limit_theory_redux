@@ -1,13 +1,9 @@
 #!/usr/bin/env python3
-"""Shared LuaLS doc-comment parser and per-file baseline ratchet helpers."""
+"""Shared LuaLS doc-comment parser helpers."""
 
 from __future__ import annotations
 
-import json
 import re
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
-from pathlib import Path
 
 _TAG_RE = re.compile(r"---@(param|return|field|type|cast|overload|alias|generic)\b(.*)$")
 _PARAM_HEAD_RE = re.compile(r"^(?:[A-Za-z_][A-Za-z0-9_]*|\.\.\.)\??\s+")
@@ -346,41 +342,3 @@ def scan_token(
                     found.append((line_no, start + hit.start() + 1, "as", line.strip()))
                     break
     return found
-
-
-@dataclass(frozen=True)
-class RatchetResult:
-    over: dict[str, tuple[int, int]]  # file -> (found, allowed): fails
-    stale: dict[str, tuple[int, int]]  # file -> (found, allowed) with found < allowed: fails until lowered
-
-
-def count_by_file(findings: Mapping[str, Sequence[object]]) -> dict[str, int]:
-    return {f: len(v) for f, v in sorted(findings.items()) if v}
-
-
-def load_baseline(path: Path) -> dict[str, int]:
-    if not path.exists():
-        return {}
-    data = json.loads(path.read_text(encoding="utf-8"))
-    return {str(k): int(v) for k, v in data.get("files", {}).items()}
-
-
-def write_baseline(counts: dict[str, int], path: Path, comment: str) -> None:
-    data = {
-        "_comment": comment,
-        "files": dict(sorted(counts.items())),
-    }
-    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-
-
-def ratchet(counts: dict[str, int], baseline: dict[str, int], files: set[str] | None = None) -> RatchetResult:
-    """Compare findings with the baseline, over `files` (None: every file either names)."""
-    names = set(counts) | set(baseline) if files is None else files
-    over, stale = {}, {}
-    for f in sorted(names):
-        found, allowed = counts.get(f, 0), baseline.get(f, 0)
-        if found > allowed:
-            over[f] = (found, allowed)
-        elif found < allowed:
-            stale[f] = (found, allowed)
-    return RatchetResult(over, stale)

@@ -624,14 +624,12 @@ def _make_lua_ratchet_repo(root: Path, ratchets: list[str]) -> None:
     )
     for mod in ratchets:
         (tools_ci / f"{mod}.py").write_text("# ratchet\n", encoding="utf-8")
-        (tools_ci / f"{mod}.json").write_text("{}\n", encoding="utf-8")
 
 
 def _valid_lua_check_workflow(ratchets: list[str]) -> str:
     entries = "\n".join(
-        f'            - "tools/ci/{mod}.{ext}"'
+        f'            - "tools/ci/{mod}.py"'
         for mod in ratchets
-        for ext in ("py", "json")
     )
     return (
         "name: Lua Static Analysis\n"
@@ -684,9 +682,9 @@ def test_lua_check_ratchet_paths_missing_pair_in_pr_or_push_fails():
         assert "on.pull_request.paths" in found_pr[0]
         assert "tools/ci/bare_functions.py" in found_pr[0]
 
-        # Remove bare_functions.json from push.paths only
+        # Remove bare_functions.py from push.paths only
         parts = _valid_lua_check_workflow(ratchets).rsplit(
-            '            - "tools/ci/bare_functions.json"\n', 1
+            '            - "tools/ci/bare_functions.py"\n', 1
         )
         wf_missing_push = "".join(parts)
         found_push = workflow_hardening_check.check_text(
@@ -694,7 +692,7 @@ def test_lua_check_ratchet_paths_missing_pair_in_pr_or_push_fails():
         )
         assert len(found_push) == 1
         assert "on.push.paths" in found_push[0]
-        assert "tools/ci/bare_functions.json" in found_push[0]
+        assert "tools/ci/bare_functions.py" in found_push[0]
 
 
 def test_lua_check_ratchet_paths_new_ratchet_import_fails_until_listed():
@@ -705,11 +703,9 @@ def test_lua_check_ratchet_paths_new_ratchet_import_fails_until_listed():
         found = workflow_hardening_check.check_text(
             ".github/workflows/lua-check.yaml", wf, repo_root=root
         )
-        assert len(found) == 4
+        assert len(found) == 2
         assert any("on.pull_request.paths" in msg and "tools/ci/future_ratchet.py" in msg for msg in found)
-        assert any("on.pull_request.paths" in msg and "tools/ci/future_ratchet.json" in msg for msg in found)
         assert any("on.push.paths" in msg and "tools/ci/future_ratchet.py" in msg for msg in found)
-        assert any("on.push.paths" in msg and "tools/ci/future_ratchet.json" in msg for msg in found)
 
 
 def test_lua_check_ratchet_paths_missing_paths_section_fails():
@@ -722,7 +718,6 @@ def test_lua_check_ratchet_paths_missing_paths_section_fails():
             "    pull_request:\n"
             "        paths:\n"
             '            - "tools/ci/bare_functions.py"\n'
-            '            - "tools/ci/bare_functions.json"\n'
             "    push:\n"
             "        branches:\n"
             "            - main\n"
