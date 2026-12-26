@@ -450,21 +450,29 @@ end
 
 function RenderCoreSystem:initializeBuffers()
     self:warmPostShaders()
+    local ssMips = 1
+    local curX, curY = self.ssResX, self.ssResY
+    while curX > self.resX or curY > self.resY do
+        ssMips = ssMips + 1
+        curX = math.floor(curX / 2)
+        curY = math.floor(curY / 2)
+    end
+
     ---@param x integer
     ---@param y integer
     ---@param fmt TexFormat
+    ---@param mips? integer
     ---@return Tex2D
-    local function create(x, y, fmt)
-        local t = Tex2D.Create(x, y, fmt, { mips = true })
+    local function create(x, y, fmt, mips)
+        local t = mips and Tex2D.Create(x, y, fmt, { mips = mips }) or Tex2D.Create(x, y, fmt)
         -- A depth buffer has nothing to clear here (the opaque pass clears it).
         if not TexFormat.IsDepth(fmt) then t:clear(0, 0, 0, 0) end
-        t:genMipmap()
         return t
     end
 
     self.buffers = {
-        [Enums.BufferName.buffer0]   = create(self.ssResX, self.ssResY, TexFormat.RGBA16F),
-        [Enums.BufferName.buffer1]   = create(self.ssResX, self.ssResY, TexFormat.RGBA16F),
+        [Enums.BufferName.buffer0]   = create(self.ssResX, self.ssResY, TexFormat.RGBA16F, ssMips),
+        [Enums.BufferName.buffer1]   = create(self.ssResX, self.ssResY, TexFormat.RGBA16F, ssMips),
         [Enums.BufferName.buffer2]   = create(self.ssResX, self.ssResY, TexFormat.RGBA16F),
         [Enums.BufferName.zBuffer]   = create(self.ssResX, self.ssResY, TexFormat.Depth32F),
         [Enums.BufferName.zBufferL]  = create(self.ssResX, self.ssResY, TexFormat.R32F),
@@ -1949,7 +1957,7 @@ function RenderCoreSystem:presentAll(pass, sx, sy)
     end
     draw(Enums.BufferName.buffer0, level, 0, hy)
     draw(Enums.BufferName.buffer1, level, hx, hy)
-    draw(Enums.BufferName.buffer2, level, 0, 0)
+    draw(Enums.BufferName.buffer2, 0, 0, 0)
     draw(Enums.BufferName.zBufferL, 0, hx, 0)
 end
 
