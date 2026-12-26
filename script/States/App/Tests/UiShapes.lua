@@ -6,6 +6,7 @@
 local Test = require('States.Application')
 local DrawEx = require('UI.DrawEx')
 
+---@return string
 function Test:getTitle() return 'UI Shapes' end
 
 function Test:onInit()

@@ -12,6 +12,7 @@
 ---@field wedgeTape UIComponent[]
 local Test = require('States.Application')
 
+---@return string
 function Test:getTitle() return 'HmGui Strokes' end
 
 local white = Color(1.0, 1.0, 1.0, 1.0)
@@ -32,6 +33,7 @@ local TAPE = 320
 local FADE = { centre = 270, visible = 15, gone = 40 }
 
 --- The tape as `HmGuiShapes` builds it, from 25 wedges.
+---@return UIComponent[]
 local function wedgeTape()
     ---@param args UIComponentWedgeConstructor
     ---@return UIComponent
@@ -63,6 +65,7 @@ end
 --- The same tape from 5 strokes. Their middle lines all lie on the widget's
 --- inscribed circle (radius 160); the dark halo is part of the look, and
 --- ticks are a dash pattern on a thick arc.
+---@return UIComponent[]
 local function strokeTape()
     local radius = 0.5 * TAPE
     ---@param degrees number

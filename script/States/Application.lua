@@ -58,15 +58,18 @@ do
     end
 end
 
+---@return integer, integer
 function Application:getDefaultSize()
     if self.captureMode then return CAPTURE_SIZE_X, CAPTURE_SIZE_Y end
     return Config.render.window.defaultResX, Config.render.window.defaultResY
 end
 
+---@return string
 function Application:getTitle()
     return Config.gameTitle
 end
 
+---@return WindowMode
 function Application:getWindowMode()
     return WindowMode.Windowed
 end

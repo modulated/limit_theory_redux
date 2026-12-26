@@ -9,6 +9,7 @@
 ---@field titleFont Font
 local Test = require('States.Application')
 
+---@return string
 function Test:getTitle() return 'HmGui Speed Tape' end
 
 local backdrop = Color(0.02, 0.025, 0.04, 1.0)

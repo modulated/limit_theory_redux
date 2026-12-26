@@ -10,6 +10,7 @@
 ---@field titleFont Font
 local Test = require('States.Application')
 
+---@return string
 function Test:getTitle() return 'HmGui Layout' end
 
 local white = Color(1.0, 1.0, 1.0, 1.0)

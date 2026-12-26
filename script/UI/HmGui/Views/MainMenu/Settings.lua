@@ -27,6 +27,7 @@ local MenuStyle = require("UI.HmGui.Styles.MenuStyle")
 local superSampleRates = { 1, 2, 4 }
 local superSampleNames = { "Off", "2×", "4×" }
 
+---@return integer
 local function getSuperSampleStep()
     local rate = GameState.render.superSampleRate
     for step, stepRate in ipairs(superSampleRates) do

@@ -83,10 +83,12 @@ function BackgroundView:onViewClose(_isPageClose)
     MusicPlayer:setSilenced(false)
 end
 
+---@return boolean
 local function getMenuVisible()
     return menuVisible
 end
 
+---@return boolean
 local function isClockEnabled()
     return GameState.ui.backgroundClockEnabled == true
 end

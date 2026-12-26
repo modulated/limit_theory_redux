@@ -34,6 +34,7 @@ local Music = {
     AltTheme  = './res/sound/system/audio/music/LTR_Surpassing_The_Limit_Redux_Ambient_Long_Fade.ogg'
 }
 
+---@return string
 function AudioTest:getTitle()
     return 'Audio Test'
 end

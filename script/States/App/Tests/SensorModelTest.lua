@@ -45,6 +45,7 @@ local HULL_TABLE = {
 
 -- The reference scene, top down: distance (m) and bearing (degrees) from the
 -- sensor, in its plane.
+---@return SensorObject[]
 local function referenceScene()
     ---@param dist number
     ---@param bearing number

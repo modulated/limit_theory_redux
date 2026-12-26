@@ -143,6 +143,7 @@ end
 
 --- The screen y (pixels) of the log's top edge, or of the menu bar's when the
 --- log is hidden: the ship panel sits above it.
+---@return number
 function MessageLogPanel.top()
     local s = hudScale()
     local bottom = flightBottomOffset(s)

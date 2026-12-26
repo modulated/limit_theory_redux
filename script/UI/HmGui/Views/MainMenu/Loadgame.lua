@@ -130,21 +130,25 @@ local function rowWidgets(i)
     local subY = y + 72
     local btnY = y + (ROW_H - BTN_H) / 2
 
+    ---@return boolean
     local function rowArmed()
         local r = slotRow(i)
         return r ~= nil and isArmed(r.slot)
     end
 
+    ---@return boolean
     local function showMetaColumns()
         local r = slotRow(i)
         return r ~= nil and r.meta ~= nil and not isArmed(r.slot)
     end
 
+    ---@return Color
     local function primaryColor()
         local r = slotRow(i)
         return (r and r.meta and r.compatible) and MenuStyle.color.text or MenuStyle.color.dim
     end
 
+    ---@return Color
     local function secondaryColor()
         local r = slotRow(i)
         return (r and r.meta and r.compatible) and MenuStyle.color.label or MenuStyle.color.dim

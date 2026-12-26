@@ -22,6 +22,7 @@ local SANDBOX, CUSTOM = 1, 2
 local mode = SANDBOX
 local custom = Custom.normalize(nil)
 
+---@return boolean
 local function isCustom()
     return mode == CUSTOM
 end

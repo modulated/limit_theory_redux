@@ -1,5 +1,6 @@
 local ProbePaths = {}
 
+---@return string
 local function directory()
     local base = Config.paths and Config.paths.files
     if not base or base == "" then

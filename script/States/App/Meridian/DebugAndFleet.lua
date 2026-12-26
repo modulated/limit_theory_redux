@@ -111,6 +111,7 @@ end
 
 --- Carry out a queued change of ship (`flyShip`, `commissionHull`), between
 --- frames.
+---@return boolean|nil
 function Meridian:processShipChange()
     local pending = self.pendingShipChange
     if not pending then return end
