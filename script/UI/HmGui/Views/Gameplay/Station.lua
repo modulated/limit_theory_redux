@@ -226,7 +226,7 @@ local function ammoAction(station, dock)
 end
 
 --- What sort of station it is, in words, by its archetype.
-local KINDS = { tradeHub = "Trade hub", refinery = "Refinery", shipyard = "Shipyard", hideout = "Pirate hideout" }
+local KINDS = { tradeHub = "Trade hub", refinery = "Refinery", shipyard = "Shipyard", garrison = "Garrison", hideout = "Pirate hideout" }
 
 --- A station's archetype, as far as the pilot is to know it: the scene
 --- behind the screen and the line under its name go by it.

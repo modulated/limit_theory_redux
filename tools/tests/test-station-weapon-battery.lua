@@ -201,6 +201,10 @@ do
         systemHasHideout = function() return true end,
     }, MockMeridian)
 
+    -- (the garrison of this realm's home system comes last)
+    local garrisons = Polities.garrisons
+    check(garrisons[sysId] ~= nil, "a realm's home system has a garrison")
+    Polities.garrisons = {}
     game:spawnStations()
 
     local batteries = weaponCombat:getBatteries()
@@ -304,6 +308,32 @@ do
     check(game.stations[3].stationArchetype == "hideout", "the hideout is still the hideout")
     local worn = assert(game.stations[2]:get(CoreComponents.Health))
     check(math.abs(worn:getCurrentHealth() / worn:getMaxHealth() - 0.4) < 1e-6, "a damaged one is still damaged")
+    StationSieges.reset()
+    clearStations()
+
+    -- The garrison, every gun manned
+    local Garrisons = require("Modules.NPC.Garrisons")
+    Polities.garrisons = garrisons
+    game:spawnStations()
+    local fort = game.stations[5]
+    check(#game.stations == 5 and fort.stationArchetype == "garrison" and fort.stationPlace == Garrisons.PLACE and not fort.isTradeHub,
+        "the garrison stands besides the system's own stations")
+    check(madeFrom[1] == before[1] and madeFrom[4] == before[4], "and changes nothing about them")
+    check(fort.weaponBattery ~= nil and fort.weaponBattery.mountCount == #assert(fort.turretHardpoints)
+        and fort.weaponBattery.team == owner.id, "it mans every gun it has, for the realm")
+    local quick = env.WeaponRegistry and env.WeaponRegistry:get(Enums.Weapon.Type.FlakCannon)
+        or require("Shared.Registries.WeaponRegistry"):get(Enums.Weapon.Type.FlakCannon)
+    local flak = 0
+    for _, turret in ipairs(fort.weaponBattery.turrets) do
+        if turret.weaponId == assert(quick).id then flak = flak + 1 end
+    end
+    check(flak > 0, string.format("%d of them quick guns", flak))
+    check(Garrisons.here ~= nil and Garrisons.here.station == fort, "its ships are looked after")
+    clearStations()
+    StationSieges.restore({ states = { [game:stationKey(Garrisons.PLACE)] = { lost = true } } })
+    Garrisons.leave()
+    game:spawnStations()
+    check(#game.stations == 4 and Garrisons.here == nil, "one that was destroyed stays gone")
     StationSieges.reset()
     clearStations()
 end

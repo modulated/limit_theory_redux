@@ -30,6 +30,7 @@ In order: each step builds on the one before.
    - [ ] *Later:* boarding ships; passengers.
    - [ ] *Later:* **a jump gate burning with gatefire** when it is destroyed: slow, white, nearly silent,
          and the frame keeps burning. The gate model is to be updated first; design the fire on that.
+   - [ ] *Later:* a garrison's batteries can be shot out one at a time, which opens a safe way in.
 
 ## 2. Performance
 

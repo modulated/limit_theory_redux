@@ -11,6 +11,7 @@ local NameComponent     = require("Modules.Core.Components.NameComponent")
 ---@field id EntityId
 ---@field stationArchetype string|nil
 ---@field stationPlace integer|nil its place among the stations its system came with (Meridian:stationKey)
+---@field stationBerths StationModelBerth[]|nil where the ships of a garrison lie (Garrisons)
 ---@field stationMesh Mesh|nil a station's hull: guns aim at points on it
 ---@field isTradeHub boolean|nil
 ---@field lunarMineral integer|nil the moon mineral a lunar operation supplies it with (a capital's trade hub: LunarOps)
@@ -21,6 +22,8 @@ local NameComponent     = require("Modules.Core.Components.NameComponent")
 ---@field systemRuleset string|nil
 ---@field _baseRenderMeshes MeshWithMaterial[]|nil
 ---@field turretHandles WeaponMount[]|nil
+---@field stationMuzzle StationModelMuzzle|nil of a culverin's great gun (Worldbreaker)
+---@field stationGuns WeaponMount[]|nil a station's turrets (they go when it bursts: DeathBlasts)
 ---@field turrets WeaponMount[]|nil
 ---@field turretHardpoints StationTurretHardpoint[]|nil
 ---@field dockPorts StationPort[]|nil where ships dock at a station (DockingPorts)

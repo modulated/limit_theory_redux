@@ -168,10 +168,11 @@ function StationSieges.fit(station, archetype, key)
         health:setCurrentHealth(hull * math.max(c.floor, state and state.hull or 1))
     end
     if defense then
+        local shield = hull * (c.shields[archetype or ""] or c.shield)
         defense:setMaxHealth(hull)
-        defense:setMaxShield(hull * c.shield)
-        defense:setCurrentShield(state and state.closedUntil and 0 or hull * c.shield)
-        defense:setShieldRegen(hull * c.shield / c.recharge)
+        defense:setMaxShield(shield)
+        defense:setCurrentShield(state and state.closedUntil and 0 or shield)
+        defense:setShieldRegen(shield / c.recharge)
         defense:setArmor(c.armor)
     end
 end

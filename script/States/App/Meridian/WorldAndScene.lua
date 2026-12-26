@@ -149,7 +149,8 @@ function Meridian:populateSystem()
                 key = key,
                 position = body:getPos(),
                 radius = body:getBoundingRadius(),
-                faction = Factions.here(Config.game.docking.owner),
+                -- (a garrison is the realm's own)
+                faction = Factions.here(station.stationArchetype == "garrison" and Factions.Security or Config.game.docking.owner),
             })
             -- The orders the player left here, back in the book, and (loading)
             -- the stock the save had
@@ -307,6 +308,7 @@ function Meridian:resetGalaxy()
     require("Modules.NPC.Outcasts").reset()
     require("Modules.NPC.Encounters").reset()
     require("Modules.NPC.StationSieges").reset()
+    require("Modules.NPC.Garrisons").reset()
     Attrition:reset()
     Demand:reset()
     Freight.reset()
@@ -578,6 +580,7 @@ function Meridian:destroyScene(keepShip)
     end
 
     require("Modules.NPC.StationSieges").leave()
+    require("Modules.NPC.Garrisons").leave()
     for listed, station in ipairs(self.stations or {}) do
         local index = station.stationPlace or listed
         -- The player's orders here wait for the station to come back (their
@@ -1099,19 +1102,38 @@ function Meridian:attachStationWeaponBattery(station, stationLabel, hostilityIdx
     end
     if not weapon then return nil end
 
-    local baseCount = STATION_BASE_TURRETS[station.stationArchetype or "outpost"] or 2
+    -- A garrison mans every gun it has, and each kind of mount has a weapon of its own
+    ---@type table<string, WeaponDefinition>
+    local gunOf = {}
+    if station.stationArchetype == "garrison" then
+        local guns, types, MountRole = Config.game.garrisons.guns, Enums.Weapon.Type, Enums.Weapon.MountRole
+        gunOf = {
+            [MountRole.Heavy] = assert(WeaponRegistry:get(types[guns.heavy])),
+            [MountRole.CapitalHeavy] = assert(WeaponRegistry:get(types[guns.siege])),
+            point_defense = assert(WeaponRegistry:get(types[guns.quick])),
+        }
+    end
+    local baseCount = next(gunOf) and #hardpoints or STATION_BASE_TURRETS[station.stationArchetype or "outpost"] or 2
     local hostilityBonus = math.max(0, math.floor(((hostilityIdx or 1) - 1) * 0.75))
     local turretCount = math.max(1, math.min(#hardpoints, baseCount + hostilityBonus))
 
     local TurretEntity = require("Modules.Constructs.Entities.TurretEntity")
     local WeaponModels = require("Shared.Gen.Models.WeaponModels")
-    ---@type boolean, MeshWithMaterial[]|string
-    local okMesh, turretMeshes = pcall(WeaponModels.getTurretMeshes, weapon)
-    local meshes = okMesh and type(turretMeshes) == "table" and turretMeshes or {}
+    --- What a gun on a hardpoint looks like: a battery's gun house, or the weapon's own turret
+    ---@param hp StationTurretHardpoint
+    ---@param gun WeaponDefinition
+    ---@return MeshWithMaterial[]
+    local function meshesOf(hp, gun)
+        if hp.house then return require("Shared.Gen.Models.GarrisonModels").gunHouse(hp.barrels or 2) end
+        ---@type boolean, MeshWithMaterial[]|string
+        local ok, turretMeshes = pcall(WeaponModels.getTurretMeshes, gun)
+        return ok and type(turretMeshes) == "table" and turretMeshes or {}
+    end
     local identityRot = Quat and Quat.Identity and Quat.Identity() or { x = 0, y = 0, z = 0, w = 1 }
     ---@param surfaceNormal Vec3f|nil
+    ---@param forward Vec3f|nil where it looks at rest
     ---@return Quat
-    local function turretLocalRotation(surfaceNormal)
+    local function turretLocalRotation(surfaceNormal, forward)
         if not (surfaceNormal and Quat and Quat.FromLookUp and Vec3f) then
             return identityRot
         end
@@ -1125,6 +1147,7 @@ function Meridian:attachStationWeaponBattery(station, stationLabel, hostilityIdx
         if math.abs(nz) > 0.99 then
             rx, ry, rz = 1, 0, 0
         end
+        if forward then rx, ry, rz = forward.x, forward.y, forward.z end
         local d = rx * nx + ry * ny + rz * nz
         local fx, fy, fz = rx - d * nx, ry - d * ny, rz - d * nz
         local fLen = math.sqrt(fx * fx + fy * fy + fz * fz)
@@ -1133,7 +1156,7 @@ function Meridian:attachStationWeaponBattery(station, stationLabel, hostilityIdx
         end
         return Quat.FromLookUp(Vec3f(fx / fLen, fy / fLen, fz / fLen), Vec3f(nx, ny, nz))
     end
-    local turretScale = math.max(weapon.turretScale or 1, (self.cfg and self.cfg.stationScale or 1) * 0.6)
+    local stationScale = self.cfg and self.cfg.stationScale or 1
 
     local radius = rbCmp.getRadius and rbCmp:getRadius() or (body.getBoundingRadius and body:getBoundingRadius()) or 1.0
     local bodyScale = math.max((body.getScale and body:getScale()) or (self.cfg and self.cfg.stationScale) or 1.0, 0.0001)
@@ -1156,17 +1179,21 @@ function Meridian:attachStationWeaponBattery(station, stationLabel, hostilityIdx
             local s = minLocalDist / lpDist
             bodyLocalPos = Position(lp.x * s, lp.y * s, lp.z * s)
         end
-        local localRot = turretLocalRotation(hp.surfaceNormal)
+        local localRot = turretLocalRotation(hp.surfaceNormal, hp.forward)
+        local gun = gunOf[hp.mountRole] or weapon
         local worldPos = rbCmp.toWorldScaled and rbCmp:toWorldScaled(bodyLocalPos) or body:getPos()
-        local turretEnt = TurretEntity(hp.mountId, bodyLocalPos, meshes, {
+        local turretEnt = TurretEntity(hp.mountId, bodyLocalPos, meshesOf(hp, gun), {
             position = worldPos,
             localRotation = localRot,
-            scale = turretScale,
-            weaponId = weaponId,
-            weaponRef = weapon.weaponRef,
+            scale = hp.house and hp.house * bodyScale or math.max(gun.turretScale or 1, stationScale * 0.6),
+            weaponId = gun.id,
+            weaponRef = gun.weaponRef,
+            -- (a gun house is seated in its drum)
+            pitchMin = hp.house and -math.rad(16) or nil,
+            pitchMax = hp.house and math.rad(62) or nil,
             mountSizeClass = hp.mountSizeClass or "M",
             mountRole = hp.mountRole or "point_defense",
-            traverseRate = weapon.tracking and weapon.tracking.traverseRate,
+            traverseRate = gun.tracking and gun.tracking.traverseRate,
         })
         Registry:attachEntity(station, turretEnt)
         local turretCmp = turretEnt:get(ConstructComponents.Turret)
@@ -1186,26 +1213,37 @@ function Meridian:attachStationWeaponBattery(station, stationLabel, hostilityIdx
                 mountSizeClass = hp.mountSizeClass or "M",
                 mountRole = hp.mountRole or "point_defense",
                 parentBody = body,
-                weaponId = weaponId,
-                weaponRef = weapon.weaponRef,
+                weaponId = gun.id,
+                weaponRef = gun.weaponRef,
             }
             mountIds[#mountIds + 1] = hp.mountId
             turrets[#turrets + 1] = mountRecord
             turretsById[hp.mountId] = mountRecord
-            loadout[#loadout + 1] = { mountId = hp.mountId, weapon = weapon }
+            loadout[#loadout + 1] = { mountId = hp.mountId, weapon = gun }
         end
     end
     if #mountIds == 0 then return nil end
+    station.stationGuns = turrets
 
     local fireMode = (weapon.firePolicy and weapon.firePolicy.defaultMode) or Enums.Weapon.FireMode.Volley
     local control = station:add(ConstructComponents.WeaponControl(fireMode, mountIds))
     if not control then return nil end
+    local charge, recharge = 80.0 * turretCount, 24.0 * turretCount
+    if next(gunOf) then
+        -- Enough to keep every gun firing
+        local shot, second = 0, 0
+        for _, entry in ipairs(loadout) do
+            local cost = entry.weapon.capacitorCost or 0
+            shot, second = shot + cost, second + cost / math.max(0.05, entry.weapon.cooldown or 1)
+        end
+        charge, recharge = shot * 3, second * Config.game.garrisons.charge
+    end
     local capacitor = station:add(ConstructComponents.WeaponCapacitor({
         banks = {
             {
                 id = "station_defense",
-                maxCharge = 80.0 * turretCount,
-                chargeRate = 24.0 * turretCount,
+                maxCharge = charge,
+                chargeRate = recharge,
             },
         },
     }))
@@ -1347,7 +1385,51 @@ function Meridian:spawnStations()
         ::continue::
     end
     self.stationPlaces = numStations
+    self:spawnGarrison(usedNames)
     self:spawnPlayerStations()
+end
+
+--- The realm's garrison, in the systems that have one (GarrisonSites). It is
+--- in no planet's place, so whether there is one changes nothing about the
+--- system's other stations.
+---@param usedNames table<string, boolean>
+function Meridian:spawnGarrison(usedNames)
+    local Garrisons = require("Modules.NPC.Garrisons")
+    local StationSieges = require("Modules.NPC.StationSieges")
+    local systemId = self.currentSystemId or 1
+    local family, planet = Polities.garrisons[systemId], self.planets[1]
+    local key = self:stationKey(Garrisons.PLACE)
+    if not family or not planet or StationSieges.isLost(key) then return end
+    local system = self.galaxy and self.galaxy.systems[systemId]
+    local transform = assert(planet:get(PhysicsComponents.Transform))
+    local at, far = transform:getPos(), transform:getScale() * Config.game.garrisons.distance
+    -- On the far side of the planet from the trade hub, its armour outwards
+    local rng = RNG.Create(math.floor((tonumber(system and system.seed) or systemId) + 9176))
+    local angle = math.pi + rng:getUniformRange(-0.5, 0.5)
+    local x, z = math.cos(angle), math.sin(angle)
+    local turn = require("Shared.Gen.Models.GarrisonModels").FAMILIES[family].faces
+    local station = StationGenerator:createStation(rng:get31(), {
+        archetype = "garrison", family = family, scale = self.cfg.stationScale, isKinematic = true,
+        position = Position(at.x + x * far, at.y, at.z + z * far),
+        rotation = Quat.FromAxisAngle(Vec3f(0, 1, 0), math.atan2(-x, -z) + turn),
+    })
+    self.world:addRigidBody(station:get(PhysicsComponents.RigidBody):getRigidBody())
+    local _, hostilityIdx = self:currentHostility()
+    station:add(EconomyComponents.Stock())
+    station:add(EconomyComponents.Workforce(ProductionSystem.standingCrew("garrison")))
+    station:add(EconomyComponents.OrderBook())
+    station.stationPlace, station.isTradeHub = Garrisons.PLACE, false
+    station.systemHostility = hostilityIdx
+    station.systemRuleset = system and system.ruleset and system.ruleset.name or nil
+    StationSieges.fit(station, "garrison", key)
+    local oreIds = self:systemOreIds()
+    ProductionSystem:assign(station, rng, false, oreIds, "garrison")
+    StationTradeSystem:stock(station, rng, oreIds)
+    table.insert(self.stations, station)
+    local label = StationNames.forStation(system, Garrisons.PLACE, { station = station, fallbackSeed = self.seed, used = usedNames })
+    self:attachStationWeaponBattery(station, label, hostilityIdx, Garrisons.PLACE)
+    table.insert(self.labeledEntities, { entity = station, label = label, category = "station" })
+    Garrisons.moor(self, station, key)
 end
 
 --- The player's outposts in this system (PlayerStations), built from their

@@ -543,6 +543,10 @@ local function comeApart(blast)
         local held = blast.of:isValid() and blast.of:get(PhysicsComponents.RigidBody)
         local body = held and held:getRigidBody()
         if body then body:setCollidable(false) end
+        for _, mount in ipairs(blast.of:isValid() and blast.of.stationGuns or {}) do
+            local gun = mount.entity and mount.entity:isValid() and mount.entity:get(RenderingComponents.Render)
+            if gun then gun:setVisible(false) end
+        end
     end
     local rng, spec = blast.rng, blast.spec
     local half = blast.half / blast.scale
