@@ -18,9 +18,9 @@ Needs numpy and Pillow. Run from the repo root:
     python3 tools/art/item_renders.py --standalone DIR     also write per-item PNGs into DIR
     python3 tools/art/item_renders.py --pack-only DIR      repack atlas from PNGs in DIR
     python3 tools/art/item_renders.py --sheet out.png      also write a contact sheet
+    python3 tools/art/item_renders.py --check              verify atlas dimensions, gutter, and item coverage
 """
 import argparse
-import math
 import os
 import re
 import sys
@@ -35,8 +35,10 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 OUT = os.path.join(ROOT, 'res', 'tex2d', 'item')
 ATLAS_PATH = os.path.join(OUT, 'atlas.png')
 MANIFEST_PATH = os.path.join(ROOT, 'script/UI/HmGui/Views/Gameplay/ItemIconAtlas.lua')
-SIZE, SS = 128, 2
-GUTTER = 1
+ATLAS_SIZE = 2048
+SIZE, SS = 80, 2
+GUTTER = 8
+MIN_GUTTER = 8
 
 
 def load():
@@ -178,10 +180,89 @@ def _validate_external_dir(path, flag):
     return resolved
 
 
-def pack_atlas(items, src_dir, atlas_path=ATLAS_PATH, manifest_path=MANIFEST_PATH, gutter=GUTTER):
-    """Pack rendered item PNGs into a single RGBA atlas with edge-clamped gutters
+def _is_power_of_two(n):
+    return n > 0 and (n & (n - 1)) == 0
+
+
+def check_atlas(items, atlas_path=ATLAS_PATH, manifest_path=MANIFEST_PATH, min_gutter=MIN_GUTTER):
+    """Verify atlas POT dimensions, RGBA format, gutter size, item coverage, and absence of standalone PNGs."""
+    from PIL import Image
+
+    problems = []
+
+    out_dir = os.path.dirname(atlas_path)
+    atlas_name = os.path.basename(atlas_path)
+    if os.path.isdir(out_dir):
+        for name in sorted(os.listdir(out_dir)):
+            if name.lower().endswith('.png') and name != atlas_name:
+                rel = os.path.relpath(os.path.join(out_dir, name), ROOT)
+                problems.append(f'Standalone item PNG found in atlas directory: {rel}')
+
+    if not os.path.exists(atlas_path):
+        problems.append(f'Item icon atlas not found: {os.path.relpath(atlas_path, ROOT)}')
+    if not os.path.exists(manifest_path):
+        problems.append(f'Item icon atlas manifest not found: {os.path.relpath(manifest_path, ROOT)}')
+    if problems:
+        return problems
+
+    width, height, tile_size, padding, uvs = parse_manifest(manifest_path)
+
+    with Image.open(atlas_path) as im:
+        actual_w, actual_h = im.size
+        actual_mode = im.mode
+
+    if actual_mode != 'RGBA':
+        problems.append(f'Atlas {os.path.relpath(atlas_path, ROOT)} must be RGBA, got {actual_mode}')
+    if (actual_w, actual_h) != (width, height):
+        problems.append(
+            f'Atlas size mismatch: {os.path.relpath(atlas_path, ROOT)} is {actual_w}x{actual_h} '
+            f'but {os.path.relpath(manifest_path, ROOT)} declares {width}x{height}'
+        )
+    if not (_is_power_of_two(actual_w) and _is_power_of_two(actual_h)):
+        problems.append(
+            f'Atlas {os.path.relpath(atlas_path, ROOT)} must have power-of-two dimensions, got {actual_w}x{actual_h}'
+        )
+    if tile_size <= 0:
+        problems.append(f'Manifest tileSize must be positive, got {tile_size}')
+    if padding < min_gutter:
+        problems.append(
+            f'Manifest padding must be at least {min_gutter}px for mipmapped sampling, got {padding}px'
+        )
+
+    item_ids = {int(it['id']) for it in items}
+    atlas_ids = set(uvs.keys())
+    for iid in sorted(item_ids - atlas_ids):
+        problems.append(f'Item id {iid} from res/data/items.toml is missing from {os.path.relpath(manifest_path, ROOT)}')
+    for iid in sorted(atlas_ids - item_ids):
+        problems.append(f'Orphan UV entry for item id {iid} in {os.path.relpath(manifest_path, ROOT)}')
+
+    if tile_size > 0 and width > 0 and height > 0:
+        for iid, (u0, v0, u1, v1) in sorted(uvs.items()):
+            x0 = round(u0 * width)
+            y0 = round(v0 * height)
+            x1 = round(u1 * width)
+            y1 = round(v1 * height)
+            if (x1 - x0) != tile_size or (y1 - y0) != tile_size:
+                problems.append(
+                    f'Item {iid} tile bounds ({x0}, {y0}, {x1}, {y1}) do not match tileSize={tile_size}'
+                )
+            if x0 < padding or y0 < padding or x1 + padding > width or y1 + padding > height:
+                problems.append(
+                    f'Item {iid} tile ({x0}, {y0}, {x1}, {y1}) with {padding}px gutter exceeds {width}x{height}'
+                )
+
+    return problems
+
+
+def pack_atlas(items, src_dir, atlas_path=ATLAS_PATH, manifest_path=MANIFEST_PATH, gutter=GUTTER, atlas_size=ATLAS_SIZE):
+    """Pack rendered item PNGs into a fixed power-of-two RGBA atlas with edge-clamped gutters
     and emit the Lua UV manifest."""
     from PIL import Image
+
+    if gutter < 0:
+        sys.exit(f'Gutter must be non-negative, got {gutter}')
+    if not _is_power_of_two(atlas_size):
+        sys.exit(f'Atlas size must be a power of two, got {atlas_size}')
 
     entries = []
     for it in sorted(items, key=lambda x: x['id']):
@@ -192,11 +273,17 @@ def pack_atlas(items, src_dir, atlas_path=ATLAS_PATH, manifest_path=MANIFEST_PAT
         sys.exit(f'No item PNGs found in {src_dir} to pack into atlas.')
 
     count = len(entries)
-    cols = math.ceil(math.sqrt(count))
-    rows = (count + cols - 1) // cols
     cell = SIZE + 2 * gutter
-    width = cols * cell
-    height = rows * cell
+    cols = atlas_size // cell
+    rows = atlas_size // cell
+    capacity = cols * rows
+    if count > capacity:
+        sys.exit(
+            f'Too many items ({count}) for {atlas_size}x{atlas_size} atlas '
+            f'with {SIZE}x{SIZE} tiles and {gutter}px gutter (capacity {capacity}).'
+        )
+    width = atlas_size
+    height = atlas_size
 
     atlas = Image.new('RGBA', (width, height), (0, 0, 0, 0))
     uvs = {}
@@ -300,10 +387,29 @@ def main():
         metavar='DIR',
         help='pack existing <id>.png files from DIR into the atlas without rendering (must be outside res/tex2d/item/)',
     )
+    ap.add_argument(
+        '--check',
+        action='store_true',
+        help='verify atlas is power-of-two RGBA with >=8px gutter, covers all items, and has no standalone PNGs',
+    )
     ap.add_argument('--gutter', type=int, default=GUTTER, help='edge-clamped gutter pixels around each tile')
     ap.add_argument('--jobs', type=int, default=os.cpu_count())
     a = ap.parse_args()
     items, mods = load()
+
+    if a.check:
+        problems = check_atlas(items, min_gutter=max(MIN_GUTTER, a.gutter))
+        if problems:
+            for problem in problems:
+                print(problem, file=sys.stderr)
+            sys.exit(f'Item atlas check FAILED with {len(problems)} problem(s).')
+        width, height, tile_size, padding, uvs = parse_manifest(MANIFEST_PATH)
+        print(
+            f'Item atlas check PASSED: {os.path.relpath(ATLAS_PATH, ROOT)} '
+            f'({width}x{height} RGBA, {len(uvs)} items, {tile_size}x{tile_size} tiles, {padding}px gutter)'
+        )
+        return
+
     os.makedirs(OUT, exist_ok=True)
 
     if a.pack_only:
