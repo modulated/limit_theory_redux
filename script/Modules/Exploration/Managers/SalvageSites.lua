@@ -2,6 +2,8 @@ local Registry = require("Core.ECS.Registry")
 local StarHazard = require("Modules.Exploration.Managers.StarHazard")
 local SignalTracker = require("Modules.Sensors.SignalTracker")
 local PhysicalEntity = require("Modules.PhysicalEntity")
+local ConstructComponents = require("Modules.Constructs.Components")
+local CoreComponents = require("Modules.Core.Components")
 local PhysicsComponents = require("Modules.Physics.Components")
 local RenderingComponents = require("Modules.Rendering.Components")
 local Items = require("Shared.Registries.Items")
@@ -290,6 +292,39 @@ local function wreckOf(ship, seed, scale)
     local cmp = ship:get(PhysicsComponents.RigidBody)
     local body = cmp and cmp:getRigidBody()
     return require("Shared.Gen.Models.HullWreck").of(parts, seed), body and body:getScale() or scale
+end
+
+-- How often the ships are looked over for wrecks that may soon be wanted
+-- (seconds), and what making them ahead may take of a frame (milliseconds)
+local WRECK_LOOK, WRECK_SHARE = 0.5, 0.5
+local wreckLook = 0
+
+--- Have the wrecks ready of the ships that may be lost soon (the player's,
+--- and any that has been hit): made at the moment of the loss, one stops the
+--- game for some 40 ms.
+---@param game Meridian
+---@param dt number
+local function prepareWrecks(game, dt)
+    local HullWreck = require("Shared.Gen.Models.HullWreck")
+    wreckLook = wreckLook - dt
+    if wreckLook <= 0 then
+        wreckLook = WRECK_LOOK
+        local own = game.playerShip
+        if own and own:isValid() and own._baseRenderMeshes then HullWreck.prepare(own._baseRenderMeshes) end
+        for _, record in ipairs(game.npcs and game.npcs.records or {}) do
+            local ship = record.entity
+            local parts = ship and ship:isValid() and record.role ~= "motes" and ship._baseRenderMeshes
+            if ship and parts then
+                local defense = ship:get(ConstructComponents.Defense)
+                local health = ship:get(CoreComponents.Health)
+                if defense and defense:getCurrentShield() < defense:getMaxShield()
+                    or health and health:getCurrentHealth() < health:getMaxHealth() then
+                    HullWreck.prepare(parts)
+                end
+            end
+        end
+    end
+    HullWreck.work(WRECK_SHARE)
 end
 
 ---@param name string
@@ -1467,7 +1502,9 @@ end
 ---@param dt number
 function SalvageSites:update(game, dt)
     self:updateVanishing(dt or 0)
-    if not game or not game:isTravelGame() or (#self.sites == 0 and #(self.shipWrecks or {}) == 0) then return end
+    if not game or not game:isTravelGame() then return end
+    prepareWrecks(game, dt or 0)
+    if #self.sites == 0 and #(self.shipWrecks or {}) == 0 then return end
     local shipPos = game:shipPosition()
     if not shipPos then return end
 

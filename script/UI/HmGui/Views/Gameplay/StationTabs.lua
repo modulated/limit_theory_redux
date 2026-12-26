@@ -9,6 +9,7 @@ local Shared = require("UI.HmGui.Views.Gameplay.StationTabs.Shared")
 local StationTabs = {
     state     = Shared.state,
     panelled  = Shared.panelled,
+    front     = require("UI.HmGui.Views.Gameplay.StationTabs.Front"),
     hangar    = require("UI.HmGui.Views.Gameplay.StationTabs.Hangar"),
     storage   = require("UI.HmGui.Views.Gameplay.StationTabs.Storage"),
     market    = require("UI.HmGui.Views.Gameplay.StationTabs.Market"),

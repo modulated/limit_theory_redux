@@ -390,6 +390,7 @@ local CoreComponentsAll = require('Modules.Core.Components')
 local Factions = require('Modules.NPC.Factions')
 local AbilitySystem = require('Modules.Constructs.Systems.AbilitySystem')
 local LoadingScreen = require('UI.LoadingScreen')
+local StationScene = require('UI.StationScene')
 local GameFlow = require('States.App.GameFlow')
 local Phase = GameFlow.Phase
 local UiOverlayCoordinator = require('States.App.Meridian.UiOverlayCoordinator')
@@ -1293,14 +1294,18 @@ function Meridian:onRender(data)
         -- world is drawn (the scene, its flares, the names over ships and
         -- planets, the navigation lines), so none of it shows through or
         -- pokes out over the screen; the world goes on underneath.
+        -- (but for the view of the station's inside)
+        require("UI.HmGui.Views.Gameplay.Station").updateScene(data:deltaTime())
         self:clearBackbuffer()
         self:immediateUI(function()
+            StationScene.draw()
             Gui:draw()
             self:drawMapFade(data:deltaTime())
             self:drawDockFade(data:deltaTime())
             LoadingScreen.draw()
         end)
     else
+        if not self.docked then StationScene.release() end
         RenderCoreSystem:render(data)
 
         self:immediateUI(function()

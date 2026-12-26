@@ -430,7 +430,8 @@ function Meridian:completeDockPlayer(dock)
             Copy.plural(due, "contract"), tabLabel), { 0.45, 0.95, 0.6 })
     end
     self:recordMarketIntel()
-    -- The station's own screen: its market, its production and the way out
+    -- The station's own screen: its front page, and the way out
+    require("UI.HmGui.Views.Gameplay.Station").arrive()
     self:openStationScreen()
 end
 

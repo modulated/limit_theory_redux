@@ -26,9 +26,9 @@ In order: each step builds on the one before.
          different set each game. Places are their own reward: strange sights, places that do
          something, natural spectacle; no markers, no reward screen, no data to sell. The owner
          edits the list of places and lines first.
-   - [ ] **Station backgrounds:** a picture behind the docked screen for each station type (trade
-         hub, shipyard, refinery, outpost, hideout), a few variations each, picked from a concept
-         board; then sounds to match.
+   - [ ] **Station sounds:** a quiet bed of sound to go with the view inside each station type (a
+         trade hub's crowd, a shipyard's welding, a refinery's pour, an outpost's wind on the hull,
+         a hideout's drip and murmur).
    - [ ] **Crew a spare hull:** give a parked ship to a pilot for a lower fee and wage than a hired
          one. Its hold, mining gear and guns decide how well it does; it is lost if destroyed.
    - [ ] *Later:* boarding ships; passengers.

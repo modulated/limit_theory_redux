@@ -17,6 +17,7 @@ Copy.STATION_TABS = {
     refit         = "Fitting",
     crew          = "Crew",
     contracts     = "Contracts",
+    front         = "Station",
     bounties      = "Bounties",
     cartographics = "Cartographics",
     storage       = "Storage",

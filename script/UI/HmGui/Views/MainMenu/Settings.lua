@@ -372,7 +372,7 @@ local graphicsTab = flatten {
         set = function(v) GameState.render.renderScale = UserSettings.clampRenderScale(v) end
     },
     dropdownRow(972, 98, 260, "Texture Quality", {
-        toolTip = "Detail level for planet and moon surfaces, atmospheres, and weather.\nOn Low, clouds stay still. Applies to the next new game.",
+        toolTip = "Detail level for planet and moon surfaces, atmospheres, and weather,\nand for the views inside stations. On Low, clouds stay still.\nPlanets change with the next new game.",
         selections = names(UserSettings.textureQualities),
         getIndex = function() return GameState.render.textureQuality end,
         setIndex = function(index)

@@ -45,7 +45,6 @@ StationFrame.type = EdgeStyle.type
 StationFrame.MIN_EFFECTIVE_PX = EdgeStyle.MIN_EFFECTIVE_PX
 StationFrame.C = {
     BG = EC.bgDeep,             -- the screen
-    HEAD = EC.bgSolid,          -- the header bar
     PANEL = EC.none,            -- a panel: open, on the screen
     TILE = EC.panel,            -- a stat tile, a field
     SELECT = EC.tealWash,       -- a selected row, a pressed button
@@ -2063,7 +2062,6 @@ local function header(args)
     Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top)
     Gui:setFixedHeight(px(HEADER_H))
     Gui:setPadding(px(PAD), 0)
-    Gui:setBackgroundColor(C.HEAD)
 
     -- Left: docked where, and whose it is
     Gui:beginHorizontalContainer()
@@ -2219,8 +2217,9 @@ end
 
 ---@class (exact) StationDrawArgs: UIStationHeaderArgs, UIStationTabStripArgs
 ---@field body? fun(width: number, height: number)
+---@field front? fun() the front page, in place of the header, the tabs and the body
 
---- Draw the docked screen.
+--- Draw the docked screen, over what StationScene has put behind it.
 ---@param args StationDrawArgs { title, facts = {{label, value, color}}, tabs = {{id, label}},
 ---   active, onTab(id), actions = {{label, enabled, callback, key}}, onUndock(), undockKey,
 ---   body = function(width, height) drawing the tab in the main area }
@@ -2245,34 +2244,42 @@ function StationFrame.draw(args)
     end
     Gui:beginStackContainer()
     Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
-    Gui:setBackgroundColor(C.BG)
     Gui:setAlpha(Motion.appear("station"))
 
-    Gui:beginVerticalContainer()
-    Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
-    header(args)
-    rule()
-    tabStrip(args)
-    Gui:beginStackContainer()
-    Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top)
-    Gui:setPaddingEx(px(PAD), 0, px(PAD), 0)
-    rule()
-    Gui:endContainer()
+    if args.front then
+        Gui:beginStackContainer()
+        Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
+        Gui:setPaddingEx(px(PAD), px(52), px(PAD), px(52))
+        Gui:setAlpha(Motion.appear("station.tab." .. tostring(args.active)))
+        args.front()
+        Gui:endContainer()
+    else
+        Gui:beginVerticalContainer()
+        Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
+        header(args)
+        rule()
+        tabStrip(args)
+        Gui:beginStackContainer()
+        Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top)
+        Gui:setPaddingEx(px(PAD), 0, px(PAD), 0)
+        rule()
+        Gui:endContainer()
 
-    Gui:beginHorizontalContainer()
-    Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
-    Gui:setPaddingEx(px(PAD), px(36), px(PAD), px(32))
-    Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Top)
-    Gui:setSpacing(px(24))
-    -- each tab fades in when it is picked
-    Gui:setAlpha(Motion.appear("station.tab." .. tostring(args.active)))
-    if args.body then
-        local w, h = StationFrame.area()
-        args.body(w, h)
+        Gui:beginHorizontalContainer()
+        Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
+        Gui:setPaddingEx(px(PAD), px(36), px(PAD), px(32))
+        Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Top)
+        Gui:setSpacing(px(24))
+        -- each tab fades in when it is picked
+        Gui:setAlpha(Motion.appear("station.tab." .. tostring(args.active)))
+        if args.body then
+            local w, h = StationFrame.area()
+            args.body(w, h)
+        end
+        Gui:endContainer()
+
+        Gui:endContainer()
     end
-    Gui:endContainer()
-
-    Gui:endContainer()
 
     -- Floating hold-to-confirm popup anchored near the cursor (clamped to window bounds),
     -- falling back to below the top-right UNDOCK button when no pointer coordinates exist.
