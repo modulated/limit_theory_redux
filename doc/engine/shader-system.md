@@ -402,12 +402,12 @@ pass:drawFullscreen()
 
 ### Nebula Generation — `genStarDir`, Not `starDir`
 
-`res/shader/fragment/gen/nebula*.glsl` bake a cubemap using a caller-supplied "sun
-direction" that's semantically a *generation parameter*, unrelated to the live camera's
-`starDir`. Before the UBO migration this worked by accident (both were the same plain
-`uniform vec3 starDir`); now that `starDir` is a `#define` resolving to the view block, the
-nebula generators use a distinctly-named `uniform vec3 genStarDir` instead, set by
-`script/Shared/Generation/Nebula1.lua` through the shader's `Params` block (`p.genStarDir`).
+`starDir` is a `#define` resolving to the view block, so a shader that bakes something with a
+star direction of its own must name that parameter differently (`genStarDir`). The nebula
+(`res/shader/fragment/gen/nebula.glsl`, `script/Shared/Generation/Nebula.lua`) has none: the
+system's star is an entity, and is not painted into the sky. Its map's alpha is how much light
+gets through the gas; the starfield (`starbg.glsl`) is dimmed by it. What happens in the sky
+(pulsars, supernovae, comets, ...) is `SkyEvents.lua`, drawn by `skyobject.glsl`.
 
 ### No Loose Uniforms; the Immediate (UI) Shaders
 

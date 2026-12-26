@@ -818,6 +818,24 @@ Config.game = {
         -- What the rocks hold is data: res/data/ores.toml
     },
 
+    -- What happens in the sky (Modules/CelestialObjects/Managers/SkyEvents.lua).
+    -- Each kind has a `chance` of one in `every` so many seconds: supernovae the
+    -- whole galaxy's, the others a system's own. A pulsar flashes each `turn`;
+    -- a comet is there for `lasts` and `crosses` so much of the sky (radians).
+    -- Told of while it is newer than `news`; a sensor pulse with it within
+    -- `recordAngle` degrees of the view's middle makes it survey data of `worth`.
+    sky = {
+        pulsar = { count = { 1, 2 }, turn = { 0.8, 2.6 } },
+        supernova = { every = 14400, chance = 0.5 },
+        comet = { every = 7200, chance = 0.4, lasts = 3600, crosses = 0.7 },
+        birth = { every = 5400, chance = 0.4 },
+        meteor = { every = 12, chance = 0.5 },
+        flash = { every = 14, chance = 0.5 },
+        news = { supernova = 7200, comet = 3600, birth = 900 },
+        worth = { supernova = 3000, comet = 900, birth = 700, pulsar = 350 },
+        recordAngle = 12, xp = 25,
+    },
+
     -- A realm's claims (Modules/Economy/Managers/MiningClaims.lua): which ores
     -- is data (res/data/ores.toml [security]). A permit costs `permitUnits`
     -- units of the claimed ore's price, `standingShare` less for a friend of the

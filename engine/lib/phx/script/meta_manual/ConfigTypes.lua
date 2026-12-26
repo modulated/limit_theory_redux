@@ -919,6 +919,31 @@ function _ConfigCredits:formatted() end
 ---@field rare number
 ---@field uncommon number
 
+--- How often something happens in the sky: `chance` of one in `every` seconds.
+---@class (exact) SkySlots
+---@field every integer
+---@field chance number
+
+---@class (exact) ConfigGameSkyComet : SkySlots
+---@field crosses number
+---@field lasts integer
+
+---@class (exact) ConfigGameSkyPulsar
+---@field count integer[]
+---@field turn number[]
+
+---@class (exact) ConfigGameSky
+---@field birth SkySlots
+---@field comet ConfigGameSkyComet
+---@field flash SkySlots
+---@field meteor SkySlots
+---@field news table<string, integer>
+---@field pulsar ConfigGameSkyPulsar
+---@field recordAngle integer
+---@field supernova SkySlots
+---@field worth table<string, integer>
+---@field xp integer
+
 ---@class (exact) ConfigGameClaims
 ---@field alarmSeconds integer[]
 ---@field calmSeconds integer
@@ -1632,6 +1657,7 @@ function _ConfigCredits:formatted() end
 ---@field marketEvents MarketEventsConfig
 ---@field marketTides MarketTidesConfig
 ---@field claims ConfigGameClaims
+---@field sky ConfigGameSky
 ---@field mining ConfigGameMining
 ---@field moonTexRes integer
 ---@field navigators ConfigGameNavigators

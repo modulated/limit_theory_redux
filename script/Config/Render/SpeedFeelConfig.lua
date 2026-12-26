@@ -193,8 +193,9 @@ Config.render.speedFeel = {
         },
         -- Thin billows among the specks (Legacy's dust clouds): `count` in a
         -- cube 24 km wide, each `size` of it from middle to rim. They fade
-        -- out from `maxSpeed` x max speed, and in travel mode
-        clouds = { cell = 2.4, count = 12, size = { 0.16, 0.30 }, opacity = 0.35, color = { 0.5, 0.55, 0.65 },
+        -- out from `maxSpeed` x max speed, and in travel mode. Dark: they are
+        -- there to be flown through, not to hide the sky
+        clouds = { cell = 2.4, count = 12, size = { 0.16, 0.30 }, opacity = 0.16, color = { 0.07, 0.08, 0.10 },
             maxSpeed = 8 },
         -- Travel mode: long, bright streaks, pushed aside around the ship by
         -- the drive (all grow with `travel`)

@@ -397,10 +397,6 @@ local MapFrame = require('UI.MapFrame')
 local ExplosionEffectSystem = require('Modules.Constructs.Systems.ExplosionEffectSystem')
 local CameraImpulse = require('Modules.Cameras.Managers.CameraImpulse')
 
--- Skybox. This state also draws from the light-transport nebula, which the
--- Legacy namespace load used to register.
-require('Shared.Generation.Nebula2')
-
 -- How a game starts (New Game's Scenario list)
 local Scenarios = require('Config.Scenarios')
 
@@ -1694,6 +1690,7 @@ function Meridian:onStateSim(data)
     require("Modules.NPC.RiftEntities").update(self, dt)
     require("Modules.NPC.RiftHunters").update(self, dt)
     require("Modules.NPC.LostDrones").update(self)
+    require("Modules.CelestialObjects.Managers.SkyEvents"):update(self, dt)
     require("Modules.NPC.Outcasts").update(self, dt)
     require("Modules.NPC.StationSieges").update(self, dt)
     require("Modules.NPC.Encounters").update(self, dt)
