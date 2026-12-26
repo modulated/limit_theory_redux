@@ -335,6 +335,9 @@ function Meridian:stepBuild()
     end
     if coroutine.status(task) == "dead" then
         self.buildTask = nil
+        -- What the build left behind (tens of MB) goes while the loading screen
+        -- still hides it: collected in play, it is one long pause
+        GC.Collect()
         if fsm:is(BuildPhase.Building) then
             fsm:to(BuildPhase.Idle, "build complete")
         end

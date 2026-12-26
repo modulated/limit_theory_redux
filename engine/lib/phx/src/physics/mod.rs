@@ -7,6 +7,7 @@ mod rigid_body;
 mod rock_index;
 mod sensor_field;
 mod shape_cache;
+mod shape_store;
 mod ship_points;
 mod shot_field;
 mod spatial_grid;

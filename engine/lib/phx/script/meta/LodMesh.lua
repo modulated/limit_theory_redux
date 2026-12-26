@@ -13,6 +13,9 @@ function LodMesh.Create() end
 -- quadric-error decimation. `mesh` is cloned (shared `Rf` handle) for LOD 0
 -- and never mutated, keeping full-detail geometry intact for physics.
 --
+-- The simplified levels are made on worker threads: a large hull takes tens of
+-- milliseconds. The full mesh is drawn at every distance until they are ready.
+--
 -- Pass `lod2_dist <= lod1_dist` or `lod2_ratio <= 0.0` for a 2-tier chain.
 ---@param mesh Mesh
 ---@param lod1Dist number
@@ -34,5 +37,6 @@ function LodMesh:add(mesh, distanceMin, distanceMax) end
 ---@return Mesh?
 function LodMesh:get(distanceSquared) end
 
+-- How many levels there are, once all are made.
 ---@return integer
 function LodMesh:levelCount() end

@@ -1706,6 +1706,7 @@ end
 --- worker threads: a gunship arriving later builds neither.
 function NpcSystem:prebuildHulls()
     local ShipGenerator = require("Modules.Constructs.Managers.Generators.ShipGenerator")
+    local ls = Loaded.get("UI.LoadingScreen")
     ---@type string[]
     local roles = {}
     for role in pairs(Config.game.npc.roles) do roles[#roles + 1] = role end
@@ -1718,6 +1719,8 @@ function NpcSystem:prebuildHulls()
                 if ship then
                     ShipGenerator:prebuild(variant, ship.shipType, ship.config)
                 end
+                -- Dozens of hulls: the loading screen keeps moving between them
+                if ls and ls.tick then ls.tick() end
             end
         end
     end
