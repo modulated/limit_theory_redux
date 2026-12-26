@@ -52,6 +52,7 @@ local function rmdirOne(dirPath)
     return ffi.C.rmdir(dirPath) == 0
 end
 
+---@return string
 local function createTempDir()
     local base = (isWindows
         and (os.getenv("TEMP") or os.getenv("TMP") or ".")
@@ -604,6 +605,7 @@ do
         return nil
     end
 
+    ---@return boolean
     local function runOneMockTask()
         local item = table.remove(mockQueue, 1)
         if not item then return false end

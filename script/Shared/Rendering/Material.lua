@@ -209,6 +209,7 @@ end
 
 --- Refresh every live material (after `Cache.ReloadShaders`, which already
 --- does it for the shaders it reloaded; kept for manual use).
+---@return integer
 function Material.ReloadAll()
     local count = 0
     for mat in pairs(allMaterials) do

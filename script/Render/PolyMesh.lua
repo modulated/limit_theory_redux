@@ -24,6 +24,7 @@
 local PolyMesh = {}
 PolyMesh.__index = PolyMesh
 
+---@return PolyMesh
 function PolyMesh.Create()
     return setmetatable({
         verts    = {},
@@ -152,6 +153,7 @@ function PolyMesh:bevel(t)
     return result
 end
 
+---@return PolyMesh
 function PolyMesh:center()
     local c = self:getCenter()
     return self:translate(-c.x, -c.y, -c.z)
@@ -265,6 +267,7 @@ function PolyMesh:finalizeJob(aoMult)
 end
 
 -- Compute center of part as average of vertex positions
+---@return Vec3d
 function PolyMesh:getCenter()
     local c = Vec3d(0, 0, 0)
     for i = 1, #self.verts do c:iadd(self.verts[i]) end
@@ -273,6 +276,7 @@ function PolyMesh:getCenter()
 end
 
 -- Compute and return the dual mesh
+---@return PolyMesh
 function PolyMesh:getDual()
     local dual = PolyMesh.Create()
     local top = self:getTopology()
@@ -342,6 +346,7 @@ function PolyMesh:getFaceNormal(poly)
 end
 
 -- Convert to native triangle mesh without calculating additional information
+---@return Mesh
 function PolyMesh:getMesh()
     local mesh = Mesh.Create()
     -- Copy vertices
@@ -433,6 +438,7 @@ function PolyMesh:getVertex(index)
     return self.verts[index + 1]
 end
 
+---@return integer
 function PolyMesh:getVertexCount()
     return #self.verts
 end
@@ -509,6 +515,7 @@ function PolyMesh:selectSubset(fn)
     self.selected = newSelection
 end
 
+---@return PolyMesh
 function PolyMesh:spherize()
     for i = 1, #self.verts do
         self.verts[i]:inormalize()
@@ -600,6 +607,7 @@ function PolyMesh:triangulateCentroid()
     end
 end
 
+---@return string
 function PolyMesh:__tostring()
     return format('PolyMesh(%d verts, %d polys)', #self.verts, #self.polys)
 end

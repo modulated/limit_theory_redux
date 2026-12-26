@@ -41,6 +41,7 @@ local function kineticHullImpact(color)
     }
 end
 
+---@return WeaponImpactFlash
 local function shieldImpact()
     return {
         -- Cyan-white arc: reads as energy dispersing over a barrier.

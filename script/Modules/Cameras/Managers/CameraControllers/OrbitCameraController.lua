@@ -100,6 +100,7 @@ function OrbitCameraController:setDistances(distances)
 end
 
 ---The zoom range and distance, as `setDistances` takes them.
+---@return OrbitDistances
 function OrbitCameraController:getDistances()
     return {
         distance = self.distance,
@@ -233,6 +234,7 @@ function OrbitCameraController:updateCameraPosition(dt)
     self.transform:setRot(rot)
 end
 
+---@return number yaw, number pitch
 function OrbitCameraController:getAngles()
     return self.yaw, self.pitch
 end

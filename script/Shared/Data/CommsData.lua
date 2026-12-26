@@ -129,6 +129,7 @@ function CommsData.load()
 end
 
 --- Drop the cached TOML table (used by hot-reload or tests).
+---@return CommsTable
 function CommsData.reload()
     cached = nil
     return CommsData.load()

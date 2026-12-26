@@ -59,6 +59,7 @@ function ShaderErrorOverlay:toggle()
     end
 end
 
+---@return boolean
 function ShaderErrorOverlay:isVisible()
     return visible
 end
@@ -154,6 +155,7 @@ function ShaderErrorOverlay:draw()
 end
 
 --- Handle dismiss input (ESC or click). Returns true if it consumed input.
+---@return boolean
 function ShaderErrorOverlay:handleInput()
     if not visible then return false end
 

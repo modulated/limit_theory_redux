@@ -253,6 +253,7 @@ function ResourceZones.gasVisualParams(entity)
     return ResourceZones.clock, fill, fade, zone.harvestPulse or 0.0
 end
 
+---@return ZonesConfig
 local function cfg()
     return ExplorationData.zones()
 end

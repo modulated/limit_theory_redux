@@ -9,10 +9,12 @@ local CelestialComponents = require("Modules.CelestialObjects.Components")
 local EclipsesModule
 ---@type { Type: TypeComponent }|nil
 local CoreComponentsModule
+---@return { fill: fun(entity: Entity, user: DrawUserBuffer, first: integer), fillRing: fun(planet: Entity, user: DrawUserBuffer, slot: integer) }
 local function eclipses()
     EclipsesModule = EclipsesModule or require("Modules.CelestialObjects.Managers.Eclipses")
     return EclipsesModule
 end
+---@return { Type: TypeComponent }
 local function coreComponents()
     CoreComponentsModule = CoreComponentsModule or require("Modules.Core.Components")
     return CoreComponentsModule

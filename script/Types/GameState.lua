@@ -176,6 +176,7 @@ function GameState:SetState(state)
     end
 end
 
+---@return integer
 function GameState:GetCurrentState()
     return self.state
 end

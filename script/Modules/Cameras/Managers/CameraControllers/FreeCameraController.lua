@@ -193,6 +193,7 @@ function FreeCameraController:setAngles(yaw, pitch, roll)
     self:setRotation(Quat.FromEuler(self.pitch, self.yaw, self.roll))
 end
 
+---@return number yaw, number pitch, number roll
 function FreeCameraController:getAngles()
     return self.yaw, self.pitch, self.roll
 end

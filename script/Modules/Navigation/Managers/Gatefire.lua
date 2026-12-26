@@ -53,6 +53,7 @@ local Gatefire = {
 --- there was.
 ---@alias GatefireDraw fun(units: number): number
 
+---@return ConfigGameGatefire
 local function cfg() return Config.game.gatefire end
 
 --- Gatefire's item id.

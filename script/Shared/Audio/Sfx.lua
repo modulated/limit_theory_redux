@@ -244,6 +244,7 @@ function Sfx.playSpatial(kind, pos, gain, minGap, pitch, maxDist)
     end
 end
 
+---@return integer
 local function newSeed()
     return math.random(1, 2147483646)
 end

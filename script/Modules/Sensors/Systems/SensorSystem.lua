@@ -104,6 +104,7 @@ end
 --- How often a sensor evaluates what it hears (seconds); in between, only
 --- where its contacts are moves on. A pulse, a target changed, or a contact
 --- that comes or goes evaluates at once.
+---@return number
 local function evaluateEvery()
     local cfg = Config.game.sensors
     return cfg and cfg.evaluateEvery or 0.25

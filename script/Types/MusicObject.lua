@@ -103,6 +103,7 @@ function MusicObject:setVolume(volume, fadeMS)
     end
 end
 
+---@return boolean|nil
 function MusicObject:IsPlaying()
     if self.instance then
         return self.instance:isPlaying()
