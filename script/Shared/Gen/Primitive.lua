@@ -13,14 +13,23 @@ local function Billboard(u0, v0, u1, v1)
     return self
 end
 
--- Sphere from tessellated icosahedron
+---@type table<string, Mesh>
+local icoSphereCache = {}
+
+-- Sphere from tessellated icosahedron (cached by subdivision count and radius;
+-- callers must treat the returned Mesh as immutable).
 -- n = number of tessellation passes; default is 1
 -- NOTE : Mesh size is exponential in n; should never need more than 5 or 6!
 ---@param n integer|nil
 ---@param radius number|nil
 ---@return Mesh
 local function IcoSphere(n, radius)
-    radius = radius or 1.0
+    local subdiv = math.floor(n or 1)
+    local r = (radius or 1.0) + 0.0
+    local key = string.format("%d:%.9g", subdiv, r)
+    local cached = icoSphereCache[key]
+    if cached then return cached end
+
     local p = (1.0 + sqrt(5)) / 2.0
     local self = PolyMesh()
         :addVertex(0, p, 1):addVertex(0, p, -1):addVertex(0, -p, 1):addVertex(0, -p, -1)
@@ -31,11 +40,12 @@ local function IcoSphere(n, radius)
         :addTri(9, 0, 7):addTri(9, 7, 11):addTri(5, 9, 11):addTri(5, 11, 3):addTri(5, 3, 4)
         :addTri(4, 3, 10):addTri(4, 10, 8):addTri(8, 10, 6):addTri(0, 8, 6):addTri(0, 6, 7)
 
-    for _ = 1, n or 1 do self:tessellate() end
+    for _ = 1, subdiv do self:tessellate() end
     self:spherize()
-    self:scale(radius, radius, radius)
+    self:scale(r, r, r)
     local mesh = self:getMesh()
     mesh:computeNormals()
+    icoSphereCache[key] = mesh
     return mesh
 end
 
