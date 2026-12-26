@@ -61,3 +61,6 @@ ehthumbs_vista.db
 # Python bytecode
 __pycache__/
 *.pyc
+
+# uv writes this when run here; pyproject.toml declares no dependencies to lock
+/uv.lock

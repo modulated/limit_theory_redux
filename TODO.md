@@ -32,7 +32,6 @@ In order: each step builds on the one before.
 
 - [ ] **Lua garbage in play:** about 60 KB a frame at 400 fps. The largest left: drawing the UI (18 KB)
       and the sensors (3 KB: a `Position` per signature each frame, which contacts keep a reference to).
-- [ ] **The player's ship wrecked:** one frame of about 50 ms, `HullWreck.build` making the wreck.
 - [ ] **Collision shapes on macOS:** the Windows and Linux releases carry them finished
       (`doc/releasing.md`); a Mac still makes its own in the first game.
 - [ ] **Stack overflow seen once** (main thread, 24 s into a new game, 2026-12-26) in 1 of 17
