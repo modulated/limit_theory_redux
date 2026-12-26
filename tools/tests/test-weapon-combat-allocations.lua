@@ -45,12 +45,15 @@ rawset(RNG, "Create", function(seed)
     ---@param newSeed integer
     function wrapper:reseed(newSeed) inner = origCreateRNG(newSeed) end
     function wrapper:rewind() inner = origCreateRNG(seed) end
+    ---@return number
     function wrapper:getUniform() return inner:getUniform() end
+    ---@return uint64
     function wrapper:get64() return inner:get64() end
     ---@param a integer
     ---@param b integer
     ---@return integer
     function wrapper:getInt(a, b) return inner:getInt(a, b) end
+    ---@return Vec3f
     function wrapper:getDir3() return inner:getDir3() end
     return wrapper
 end)
@@ -62,8 +65,11 @@ end)
 ---@field z number
 local VecMT = {}
 VecMT.__index = VecMT
+---@return number
 function VecMT:length() return math.sqrt(self.x * self.x + self.y * self.y + self.z * self.z) end
+---@return number
 function VecMT:lengthSquared() return self.x * self.x + self.y * self.y + self.z * self.z end
+---@return TestVec3
 function VecMT:normalize()
     local l = self:length()
     if l < 1e-9 then return setmetatable({ x = 0, y = 0, z = 1 }, VecMT) end
@@ -136,9 +142,13 @@ end
 ---@param v TestVec3
 ---@return Vec3f
 function QuatMT:mulV(v) return Vec3f(v.x, v.y, v.z) end
+---@return Vec3f
 function QuatMT:getForward() return Vec3f(0, 0, 1) end
+---@return Vec3f
 function QuatMT:getUp() return Vec3f(0, 1, 0) end
+---@return Vec3f
 function QuatMT:getRight() return Vec3f(1, 0, 0) end
+---@return TestQuat
 function QuatMT:inverse() return setmetatable({ x = -self.x, y = -self.y, z = -self.z, w = self.w }, QuatMT) end
 
 local IDENTITY_QUAT = setmetatable({ x = 0, y = 0, z = 0, w = 1 }, QuatMT)
@@ -235,15 +245,21 @@ local function makeRigidBody(pos, radius)
     }, TestRigidBodyMT)
     ---@param p Position|TestVec3
     function rb:setPos(p) self._pos.x, self._pos.y, self._pos.z = p.x, p.y, p.z end
+    ---@return Position
     function rb:getPos() return self._pos end
     ---@param r TestQuat
     function rb:setRot(r) self._rot = r end
+    ---@return TestQuat
     function rb:getRot() return self._rot end
     ---@param s number
     function rb:setScale(s) self._scale = s end
+    ---@return number
     function rb:getScale() return self._scale end
+    ---@return Vec3f
     function rb:getVelocity() return self._vel end
+    ---@return Vec3f
     function rb:getVelocityA() return self._angVel end
+    ---@return number
     function rb:getBoundingRadius() return self._radius * self._scale end
     ---@param p Position|TestVec3
     ---@return Position

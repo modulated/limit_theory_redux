@@ -145,27 +145,9 @@
     "script/UI/HmGui/Views/MainMenu/Loadgame.lua": 4,
     "script/UI/HmGui/Views/MainMenu/Newgame.lua": 1,
     "script/UI/HmGui/Views/MainMenu/Settings.lua": 1,
-    "tools/benchmarks/bench-projectile-pd.lua": 10,
-    "tools/benchmarks/bench-weapon-combat.lua": 9,
     "tools/economy-sim.lua": 1,
     "tools/lib/headless-combat.lua": 4,
-    "tools/lib/headless-economy.lua": 2,
-    "tools/lib/headless-world.lua": 15,
     "tools/lib/headless_env.lua": 1,
-    "tools/tests/save-worker-test.lua": 2,
-    "tools/tests/test-ai-targeting-range.lua": 7,
-    "tools/tests/test-asteroid-update-positions.lua": 4,
-    "tools/tests/test-mesh-bake-jobs.lua": 1,
-    "tools/tests/test-navigation-and-gravity-wells.lua": 1,
-    "tools/tests/test-orbit-flak-brace.lua": 1,
-    "tools/tests/test-order-book-expiry.lua": 3,
-    "tools/tests/test-outcasts.lua": 1,
-    "tools/tests/test-projectile-pd-pooling.lua": 11,
-    "tools/tests/test-residents.lua": 2,
-    "tools/tests/test-ship-fitting-and-fleet.lua": 1,
-    "tools/tests/test-station-space.lua": 2,
-    "tools/tests/test-weapon-combat-allocations.lua": 16,
-    "tools/tests/test-weapon-combat-flat-buffers.lua": 5,
-    "tools/tests/test-weapon-light-and-debris-glare.lua": 1
+    "tools/tests/save-worker-test.lua": 2
   }
 }

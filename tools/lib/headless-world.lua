@@ -85,11 +85,17 @@ end
 local FallbackQuatMT = {}
 FallbackQuatMT.__index = FallbackQuatMT
 
+---@return Vec3f
 function FallbackQuatMT.getAxisX() return Vec3f(1, 0, 0) end
+---@return Vec3f
 function FallbackQuatMT.getAxisY() return Vec3f(0, 1, 0) end
+---@return Vec3f
 function FallbackQuatMT.getAxisZ() return Vec3f(0, 0, 1) end
+---@return Vec3f
 function FallbackQuatMT.getRight() return Vec3f(1, 0, 0) end
+---@return Vec3f
 function FallbackQuatMT.getUp() return Vec3f(0, 1, 0) end
+---@return Vec3f
 function FallbackQuatMT.getForward() return Vec3f(0, 0, 1) end
 ---@param _ Quat
 ---@param v Vec3f
@@ -369,6 +375,7 @@ function HeadlessWorld.setup(opts)
         ---@field getRight fun(): Vec3f
         ---@field inverse fun(): HeadlessMockQuat
 
+        ---@return HeadlessMockQuat
         local function makeIdentityQuat()
             return {
                 x = 0, y = 0, z = 0, w = 1,
@@ -429,6 +436,7 @@ function HeadlessWorld.setup(opts)
             end)
         ---@param intensity number
         function PointLight:setIntensity(intensity) self.intensity = intensity end
+        ---@return number
         function PointLight:getIntensity() return self.intensity end
 
         ---@class (exact) StubRenderComponent : Component
@@ -443,6 +451,7 @@ function HeadlessWorld.setup(opts)
             end)
         ---@param meshes table<string, number|string|boolean>[]|nil
         function Render:setMeshes(meshes) self.meshes = meshes end
+        ---@return table<string, number|string|boolean>[]|nil
         function Render:getMeshes() return self.meshes end
         ---@param visible boolean
         function Render:setVisible(visible) self.visible = visible end
@@ -543,12 +552,15 @@ function HeadlessWorld.setup(opts)
                 end)
             ---@param p Position
             function Transform:setPos(p) self.pos = p end
+            ---@return Position
             function Transform:getPos() return self.pos end
             ---@param r Quat
             function Transform:setRot(r) self.rot = r end
+            ---@return Quat
             function Transform:getRot() return self.rot end
             ---@param s number
             function Transform:setScale(s) self.scale = s end
+            ---@return number
             function Transform:getScale() return self.scale end
 
             ---@class (exact) StubMassComponent : Component
@@ -580,10 +592,13 @@ function HeadlessWorld.setup(opts)
                 end)
             ---@param rb RigidBody
             function RigidBodyComp:setRigidBody(rb) self.rigidBody = rb end
+            ---@return RigidBody|nil
             function RigidBodyComp:getRigidBody() return self.rigidBody end
+            ---@return Position
             function RigidBodyComp:getPos()
                 return self.rigidBody and self.rigidBody:getPos() or Position(0, 0, 0)
             end
+            ---@return number
             function RigidBodyComp:getRadius()
                 return self.rigidBody and self.rigidBody:getBoundingRadius() or 0
             end

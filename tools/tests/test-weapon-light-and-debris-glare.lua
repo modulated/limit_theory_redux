@@ -42,6 +42,7 @@ HeadlessEnv.setup({ repoRoot = repoRoot, quietWarn = true })
 ---@return { r: number, g: number, b: number, a: number, toVec3: fun(self: { r: number, g: number, b: number, a: number }): { x: number, y: number, z: number } }
 local function makeColor(r, g, b, a)
     local c = { r = r or 1, g = g or 1, b = b or 1, a = a or 1 }
+    ---@return { x: number, y: number, z: number }
     function c:toVec3()
         return { x = self.r, y = self.g, z = self.b }
     end

@@ -59,8 +59,11 @@ rawset(RNG, "Create",
 ---@field z number
 local VecMT = {}
 VecMT.__index = VecMT
+---@return number
 function VecMT:length() return math.sqrt(self.x * self.x + self.y * self.y + self.z * self.z) end
+---@return number
 function VecMT:lengthSquared() return self.x * self.x + self.y * self.y + self.z * self.z end
+---@return RangeTestVec3
 function VecMT:normalize()
     local l = self:length()
     if l < 1e-9 then return setmetatable({ x = 0, y = 0, z = 1 }, VecMT) end
@@ -154,9 +157,13 @@ end
 ---@param v RangeTestVec3
 ---@return Vec3f
 function QuatMT:mulV(v) return Vec3f(v.x, v.y, v.z) end
+---@return Vec3f
 function QuatMT:getForward() return Vec3f(0, 0, 1) end
+---@return Vec3f
 function QuatMT:getUp() return Vec3f(0, 1, 0) end
+---@return Vec3f
 function QuatMT:getRight() return Vec3f(1, 0, 0) end
+---@return RangeTestQuat
 function QuatMT:inverse() return setmetatable({ x = -self.x, y = -self.y, z = -self.z, w = self.w }, QuatMT) end
 
 HeadlessEnv.setGlobal("Quat", {

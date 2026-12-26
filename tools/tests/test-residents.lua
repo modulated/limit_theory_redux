@@ -41,9 +41,11 @@ end
 ---@field __index? ResidentsMockBody
 local MockBody = {}
 MockBody.__index = MockBody
+---@return Position
 function MockBody:getPos() return self.at end
 ---@param p Position
 function MockBody:setPos(p) self.at = p end
+---@return Quat
 function MockBody:getRot() return Quat.Identity() end
 function MockBody:setRot() end
 

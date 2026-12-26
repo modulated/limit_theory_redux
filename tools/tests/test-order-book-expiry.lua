@@ -41,6 +41,7 @@ HeadlessEnv.setGlobal("Log", {
 local ComponentStub = Class("Component", function() end)
 ---@param name string
 function ComponentStub:setComponentName(name) self.componentName = name end
+---@return string|nil
 function ComponentStub:getComponentName() return self.componentName end
 package.loaded["Core.ECS.Component"] = ComponentStub
 
@@ -57,6 +58,7 @@ local SeedStub = Class("SeedComponent",
     ---@param self OrderBookSeedStub
     ---@param seed integer
     function(self, seed) self.seed = seed end)
+---@return integer
 function SeedStub:getSeed() return self.seed end
 function SeedStub:setComponentName() end
 package.loaded["Modules.Core.Components"] = { Seed = SeedStub }
@@ -109,6 +111,7 @@ local function makeStation()
     ---@type table<ClassDef|Component, Component>
     local components = {}
     local station = setmetatable({ marketRefreshedAt = 0 }, MockStationEntityMT)
+    ---@return boolean
     function station:isValid() return true end
     ---@generic T : Component
     ---@param cls T
