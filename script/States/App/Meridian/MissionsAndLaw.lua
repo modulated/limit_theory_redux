@@ -1005,6 +1005,14 @@ function Meridian:hailTarget(demandCargo)
         bucketKey = require("Modules.NPC.Proctors").hailBucket()
     elseif record.faction == Factions.Player then
         bucketKey = record.role == "drone" and "player_drone" or "player_fleet"
+    elseif require("Modules.NPC.StationSieges").besieges(record) then
+        bucketKey = "siege_besieger"
+    elseif record.role == "ironGun" or record.role == "ironGuard" then
+        bucketKey = "iron_watch"
+    elseif record.faction == Factions.Rift or record.faction == Factions.Shape then
+        bucketKey = "rift_static"
+    elseif record.faction == Factions.Outcast then
+        bucketKey = "outcast"
     elseif Factions.isLawful(record.faction) then
         if Wanted:stars() >= 1 then
             bucketKey = "security_wanted"

@@ -257,6 +257,38 @@ player_fleet = [
     "{callsign}: Crew sharp and capacitors topped off near {area}. Ready for orders in {system}.",
 ]
 
+siege_besieger = [
+    "{callsign}: Active blockade under {faction} siege orders. Clear the firing corridor near {area}.",
+    "{callsign}: {faction} strike group engaged in station assault. All civilian traffic stand well clear.",
+    "{callsign}: No parley during bombardment. Stand off the perimeter or be logged as a hostile combatant.",
+    "{callsign}: {doctrine} siege line is live in {system}. \"{motto}\" Keep out of our batteries' arcs.",
+    "{callsign}: This station is under {faction} interdiction. Break off immediately or take fire.",
+]
+
+iron_watch = [
+    "{callsign}: [STATIC] \"Orrim tesk. Orrim vael tesk. Hadderen isk noor.\"",
+    "{callsign}: [CARRIER TONE] \"Vael isk hadderen. Tesk oru, tesk oru, tesk oru.\"",
+    "{callsign}: [LOOPED BROADCAST] \"Hadder vaen isk orrim? Noor tesk. Noor tesk.\"",
+    "{callsign}: [DEAD-BAND PULSE] \"Tesk oru. Vael hadderen isk orrim. Noor tesk.\"",
+    "{callsign}: [AUTOMATED WARNING] \"Orrim vael. Hadderen noor tesk. Tesk oru.\"",
+]
+
+rift_static = [
+    "No transponder return. Only a cold, rhythmic carrier hum across the guard band.",
+    "Open static on the hail frequency — the signal folds back on itself, half a second late.",
+    "Carrier lock fails. Wideband receivers register low-frequency shear and dead air.",
+    "No voice, no squawk, no beacon. The comms array drops to flat noise across the band.",
+    "Hail unacknowledged. A hollow harmonic rings across the receiver, then cuts to silence.",
+]
+
+outcast = [
+    "{callsign}: Save your breath, drifter. We answer to no realm and no clan in {system}.",
+    "{callsign}: Cut the chatter. Everything near {area} belongs to whoever strips it first.",
+    "{callsign}: Wrong hull to hail. Keep your distance or we'll crack your plates where you sit.",
+    "{callsign}: No treaties, no flags, no quarter. Clear out of {system} before we open fire.",
+    "{callsign}: You're broadcasting to the oathless. Burn away while your drive still works.",
+]
+
 [distress]
 victim_trader = [
     "{victim}: Mayday! {faction} freighter under pirate attack near {area}! Requesting immediate escort!",
