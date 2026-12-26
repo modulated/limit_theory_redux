@@ -2410,6 +2410,17 @@ Config.game = {
         -- ambushed by pirates, by its work system's danger: the crew and its
         -- cargo are lost unless an escort beats them off (Security chief)
         ambush = { [0] = 0, [1] = 0.001, [2] = 0.0025, [3] = 0.005, [4] = 0.009 },
+        -- A pilot put in one of the player's parked ships (CrewedShips) asks
+        -- for these shares of the fee and wage below, more in a bigger hull.
+        -- What they bring in goes by its hold and tools, within the bounds
+        -- (1: a pilot in their own ship)
+        ownShip = {
+            hireShare = 0.25,
+            wageShare = 0.4,
+            byClass = { S = 1, M = 1, L = 1.5, C = 3 },
+            minOutput = 0.5,
+            maxOutput = 2,
+        },
         drone = { item = "Warhound Drone", role = "drone", label = "Warhound Drone" },
         mercenary = {
             role = "hiredMercenary",

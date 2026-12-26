@@ -1,7 +1,7 @@
 {
-  "schema": 57,
+  "schema": 58,
   "functions": {
-    "Modules/Constructs/Managers/PlayerFleet.lua:PlayerFleet:restore": "29454e8b184a7335",
+    "Modules/Constructs/Managers/PlayerFleet.lua:PlayerFleet:restore": "985dcc9a59a52455",
     "Modules/Economy/Components/StockComponent.lua:StockComponent:restore": "1aae443f59ab9afc",
     "Modules/Economy/Managers/BountyBoard.lua:BountyBoard:restore": "12a5baa0a4e2e744",
     "Modules/Economy/Managers/BountyBoard.lua:BountyBoard:snapshot": "37be271fa1a9b5e1",
@@ -23,7 +23,7 @@
     "Modules/Economy/Managers/PlayerBlueprints.lua:PlayerBlueprints:restore": "432a113fb7fc3534",
     "Modules/Economy/Managers/PlayerBlueprints.lua:PlayerBlueprints:save": "1e7083b947ee7194",
     "Modules/Economy/Managers/PlayerForces.lua:PlayerForces:restore": "4adecf21e98eb01d",
-    "Modules/Economy/Managers/PlayerForces.lua:PlayerForces:snapshot": "4701a5f8284aeae1",
+    "Modules/Economy/Managers/PlayerForces.lua:PlayerForces:snapshot": "dcc4713dbc7a6a85",
     "Modules/Economy/Managers/PlayerStations.lua:PlayerStations:restore": "841791ea60974a5b",
     "Modules/Economy/Managers/PlayerStations.lua:PlayerStations:snapshot": "04e2eb7f114638e0",
     "Modules/Economy/Managers/PriceHistory.lua:PriceHistory:restore": "b7d624c92f918270",

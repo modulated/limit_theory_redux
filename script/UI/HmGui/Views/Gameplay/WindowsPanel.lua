@@ -9,6 +9,7 @@ local PlayerCargo = require("Modules.Economy.Managers.PlayerCargo")
 local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
 local PlayerStations = require("Modules.Economy.Managers.PlayerStations")
 local PlayerForces = require("Modules.Economy.Managers.PlayerForces")
+local CrewedShips = require("Modules.Economy.Managers.CrewedShips")
 local PlayerFleet = require("Modules.Constructs.Managers.PlayerFleet")
 local Reputation = require("Modules.NPC.Reputation")
 local Factions = require("Modules.NPC.Factions")
@@ -891,6 +892,12 @@ function WindowsPanel.whereIs(game, ship)
         local here = systems[game.currentSystemId]
         return here and "In flight in " .. here.name or "In flight", nil
     end
+    local unit = ship.crewId and PlayerForces:get(ship.crewId)
+    if unit then
+        local at = systems[unit.awaySystemId or unit.systemId]
+        return string.format("Flown for you: %s", CrewedShips.JOB_NAMES[unit.kind]:lower()),
+            at and "in " .. at.name or nil
+    end
     local where = "Parked at " .. WindowsPanel.resolveStationName(game, ship.stationKey)
     local sysId = tonumber((ship.stationKey or ""):match("^(%d+):"))
     if not sysId then return where, nil end
@@ -905,6 +912,8 @@ end
 local function finishRename(ship)
     if renaming and renaming.id == ship.id then
         PlayerFleet:rename(ship, renaming.text)
+        local unit = ship.crewId and PlayerForces:get(ship.crewId)
+        if unit then unit.name = ship.name end
         renaming = nil
         TextEntry.blur()
     end

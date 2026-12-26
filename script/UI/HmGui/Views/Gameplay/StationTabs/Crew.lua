@@ -3,6 +3,8 @@ local PlayerWallet = S.PlayerWallet
 local PlayerStations = S.PlayerStations
 local PlayerForces = S.PlayerForces
 local PlayerFactories = S.PlayerFactories
+local PlayerFleet = S.PlayerFleet
+local CrewedShips = require("Modules.Economy.Managers.CrewedShips")
 local Factions = require("Modules.NPC.Factions")
 local Navigators = require("Modules.Navigation.Managers.Navigators")
 local StationFrame, state = S.StationFrame, S.state
@@ -156,6 +158,44 @@ local function addNavigators(entries, g, key, owned)
     end
 end
 
+--- The player's ships parked here, a row for each job each could be given a
+--- pilot for.
+---@param entries CrewRecruitRow[]
+---@param g Meridian
+---@param key string
+---@param room integer free berths here
+local function addParkedShips(entries, g, key, room)
+    for _, ship in ipairs(PlayerFleet:parkedAt(key)) do
+        ---@type string[]
+        local cannot = {}
+        for _, kind in ipairs(CrewedShips.JOBS) do
+            local kc = PlayerForces.configOf(kind) or {}
+            local job = CrewedShips.JOB_NAMES[kind]
+            if CrewedShips.refusal(kind, ship) then
+                cannot[#cannot + 1] = kind
+            else
+                local fee = CrewedShips.fee(kc, ship)
+                local desc = kind == "mercenary" and "Flies and fights with the guns fitted to it"
+                    or string.format("Brings in %d%% of what a hired %s does",
+                        math.floor(CrewedShips.output(kind, ship) * 100 + 0.5), job:lower())
+                entries[#entries + 1] = {
+                    kind = kind,
+                    label = string.format("%s: %s", ship.name, job:lower()),
+                    desc = desc,
+                    costTop = StationFrame.credits(fee),
+                    costSub = StationFrame.creditsPerHour(CrewedShips.wage(kc, ship)),
+                    canAct = room > 0 and PlayerWallet:has(fee),
+                    icon = kind,
+                    actionLabel = "CREW",
+                    onAct = function() g:hireCrew(kind, key, ship) end,
+                }
+            end
+        end
+        -- What it lacks for the rest
+        if #cannot == 3 then entries[#entries].desc = entries[#entries].desc .. ". Fit tools or guns for other jobs" end
+    end
+end
+
 ---@param _station Entity
 ---@param W number
 ---@param H number
@@ -195,7 +235,7 @@ local function drawCrew(_station, W, H)
     Gui:setPadding(px(20), px(10))
     Gui:setSpacing(px(12))
     Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
-    txt("Pilots bring their own ship. One-time hire fee + hourly wage. Lost permanently if destroyed.",
+    txt("Hired pilots bring a ship. In one of yours parked here they cost less. Destroyed ships are lost.",
         F.BODY, 12, C.SUB)
     Gui:endContainer()
     rule()
@@ -227,6 +267,7 @@ local function drawCrew(_station, W, H)
             onAct = function() g:launchDrone() end,
         }
     end
+    addParkedShips(entries, g, key, room)
     for _, kind in ipairs(PlayerForces.HIREABLE_ORDER) do
         local kc = PlayerForces.configOf(kind) or {}
         local fee = kc.hireCost or 0
@@ -339,7 +380,7 @@ local function drawCrew(_station, W, H)
             end
         end)
 
-    local statW, ctrlW = 210, 290
+    local statW, ctrlW = 210, 320
     local infoW = rightW - 40 - 32 - statW - ctrlW
     StationFrame.columns({
         { infoW, "UNIT & ASSIGNMENT", nil, "name" },
@@ -372,6 +413,9 @@ local function drawCrew(_station, W, H)
             end
 
             local subLine = string.format("%s  ·  %s", orderSummary(unit, g), homeLabel)
+            if CrewedShips.shipOf(unit) then
+                subLine = string.format("Your ship, %s  ·  %s", CrewedShips.JOB_NAMES[unit.kind]:lower(), subLine)
+            end
             local statTop = status.here
                 and string.format("H %d%%  S %d%%  ·  %s", hullPct, shdPct, liveTag)
                 or (unit.at and "Left in " .. g:systemName(unit.systemId) or "In another system")

@@ -452,6 +452,13 @@ function _ConfigCredits:formatted() end
 ---@field role string
 ---@field wagePerHour integer
 
+---@class (exact) ConfigGameForcesOwnShip
+---@field byClass table<string, number>
+---@field hireShare number
+---@field maxOutput number
+---@field minOutput number
+---@field wageShare number
+
 ---@class (exact) ConfigGameForces
 ---@field ambush table<integer, number>
 ---@field drone ConfigGameForcesDrone
@@ -462,6 +469,7 @@ function _ConfigCredits:formatted() end
 ---@field mend number
 ---@field mercenary ConfigGameForcesMercenary
 ---@field miner ConfigGameForcesMiner
+---@field ownShip ConfigGameForcesOwnShip
 ---@field trader ConfigGameForcesTrader
 ---@field wageInterval integer
 ---@field worker ConfigGameForcesWorker

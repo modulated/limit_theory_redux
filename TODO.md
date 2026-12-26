@@ -29,8 +29,6 @@ In order: each step builds on the one before.
    - [ ] **Station backgrounds:** a picture behind the docked screen for each station type (trade
          hub, shipyard, refinery, outpost, hideout), a few variations each, picked from a concept
          board; then sounds to match.
-   - [ ] **Crew a spare hull:** give a parked ship to a pilot for a lower fee and wage than a hired
-         one. Its hold, mining gear and guns decide how well it does; it is lost if destroyed.
    - [ ] *Later:* boarding ships; passengers.
 
 ## 2. Performance
