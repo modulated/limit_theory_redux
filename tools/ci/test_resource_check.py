@@ -215,6 +215,50 @@ def test_tool_or_ability_without_a_mark_is_reported():
     assert len(found) == 1 and "'ability_dive'" in found[0]
 
 
+def test_item_icon_atlas_coverage_and_standalone_pngs():
+    items_toml = "[[item]]\nid = 1\nname = 'Credit'\n\n[[item]]\nid = 2\nname = 'Ore'\n"
+    manifest_lua = (
+        "local ItemIconAtlas = {\n"
+        "    uvs = {\n"
+        "        [1] = { 0.0, 0.0, 0.5, 0.5 },\n"
+        "        [2] = { 0.5, 0.0, 1.0, 0.5 },\n"
+        "    },\n"
+        "}\n"
+        "return ItemIconAtlas\n"
+    )
+    contents = {
+        resource_check.ITEMS: items_toml,
+        resource_check.ITEM_ICON_MANIFEST: manifest_lua,
+        resource_check.ITEM_ICON_ATLAS: "",
+    }
+    assert not resource_check.item_icon_atlas_problems(list(contents.keys()), read=contents.__getitem__)
+
+    # Missing atlas.png
+    without_atlas = [resource_check.ITEMS, resource_check.ITEM_ICON_MANIFEST]
+    found = resource_check.item_icon_atlas_problems(without_atlas, read=contents.__getitem__)
+    assert len(found) == 1 and resource_check.ITEM_ICON_ATLAS in found[0]
+
+    # Missing item UV entry
+    contents_missing = dict(contents)
+    contents_missing[resource_check.ITEMS] = items_toml + "\n[[item]]\nid = 3\nname = 'Fuel'\n"
+    found = resource_check.item_icon_atlas_problems(list(contents_missing.keys()), read=contents_missing.__getitem__)
+    assert len(found) == 1 and "item id 3" in found[0]
+
+    # Orphan UV entry
+    contents_orphan = dict(contents)
+    contents_orphan[resource_check.ITEM_ICON_MANIFEST] = manifest_lua.replace(
+        "    },\n",
+        "        [99] = { 0.0, 0.5, 0.5, 1.0 },\n    },\n",
+    )
+    found = resource_check.item_icon_atlas_problems(list(contents_orphan.keys()), read=contents_orphan.__getitem__)
+    assert len(found) == 1 and "orphan UV entry for item id 99" in found[0]
+
+    # Tracked standalone item PNG
+    with_standalone = list(contents.keys()) + ["res/tex2d/item/1.png"]
+    found = resource_check.item_icon_atlas_problems(with_standalone, read=contents.__getitem__)
+    assert len(found) == 1 and "res/tex2d/item/1.png" in found[0]
+
+
 if __name__ == "__main__":
     tests = [fn for name, fn in sorted(globals().items()) if name.startswith("test_")]
     for fn in tests:
