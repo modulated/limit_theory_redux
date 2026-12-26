@@ -14,6 +14,11 @@ This repository is a fork. **Never open a pull request, issue, or comment on the
 - Once per clone, pin the default: `gh repo set-default modulated/limit_theory_redux`.
 - Do not add a git remote for the parent project.
 
+## Working With the Owner
+
+- **Ask rather than assume.** The owner would rather answer an interactive question (with a recommended option) than have an ambiguity settled for them. Ask up front, several at once, then carry on with everything the answers do not block.
+- **Old saves do not matter.** The game has no players and nobody has a save to keep. Never write migrations, fallbacks or compatibility code for older saves, data or settings: change the layout and delete the old path. Bump the schema as below, and do not warn about or dwell on saves that no longer load.
+
 ## Repository Conventions
 
 ### Distances and Units
