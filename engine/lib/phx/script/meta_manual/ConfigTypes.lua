@@ -1669,6 +1669,7 @@ function _ConfigCredits:formatted() end
 ---@field outcasts ConfigGameOutcasts
 ---@field drones ConfigGameDrones
 ---@field encounters ConfigGameEncounters
+---@field stationSceneSize integer
 ---@field stationSieges ConfigGameStationSieges
 ---@field moons ConfigGameMoons
 ---@field npc NpcConfig

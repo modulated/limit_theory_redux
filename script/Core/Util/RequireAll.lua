@@ -109,11 +109,13 @@ function collectAllLuaFiles(path, processFile, processResults)
     local results = {}
     local files, dirs = io.listdirex(dir)
     for i = 1, #dirs do
+        ---@type string
         local dirName = dirs[i]
         results[dirName] = collectAllLuaFiles(path .. '.' .. dirName, processFile, processResults)
     end
 
     for i = 1, #files do
+        ---@type string
         local fileName = files[i]
         if fileName:sub(-4) == ".lua" then
             fileName = fileName:gsub('%..*$', '')

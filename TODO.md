@@ -26,9 +26,6 @@ In order: each step builds on the one before.
          different set each game. Places are their own reward: strange sights, places that do
          something, natural spectacle; no markers, no reward screen, no data to sell. The owner
          edits the list of places and lines first.
-   - [ ] **Station backgrounds:** a picture behind the docked screen for each station type (trade
-         hub, shipyard, refinery, outpost, hideout), a few variations each, picked from a concept
-         board; then sounds to match.
    - [ ] *Later:* boarding ships; passengers.
 
 ## 2. Performance

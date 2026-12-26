@@ -349,6 +349,7 @@ UIComponent = {}
 ---@field MapLabels MapLabels
 ---@field OrbitSpinner OrbitSpinner
 ---@field PoiIcons PoiIcons
+---@field StationScene StationScene
 ---@field TargetBrackets TargetBrackets
 ---@field WorldMarker WorldMarker
 UI = {}

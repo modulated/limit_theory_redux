@@ -2630,6 +2630,8 @@ Config.game = {
     -- drift and cast shadows (or only turn with it)
     planetAirSteps     = 16,
     planetMotion       = true,
+    -- How finely the views inside stations are drawn (UI/StationScene.lua): 1..5
+    stationSceneSize   = 5,
 
     dispoMin               = -1.0,
     dispoNeutral           = 0.0,
