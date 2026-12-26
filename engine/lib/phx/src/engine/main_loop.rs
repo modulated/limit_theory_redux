@@ -415,6 +415,7 @@ impl MainLoop {
                 break;
             }
         }
+        crate::physics::finish_collecting();
         self.close();
     }
 }

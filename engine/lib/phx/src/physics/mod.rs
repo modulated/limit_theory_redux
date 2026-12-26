@@ -22,6 +22,7 @@ pub use rigid_body::*;
 pub use rock_index::*;
 pub use sensor_field::*;
 pub use shape_cache::*;
+pub(crate) use shape_store::finish_collecting;
 pub use ship_points::*;
 pub use shot_field::*;
 pub use wrappers::*;

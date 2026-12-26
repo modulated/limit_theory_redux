@@ -4,6 +4,7 @@ local Physics = require("Modules.Physics.Components")
 local Rendering = require("Modules.Rendering.Components")
 local CameraManager = require("Modules.Cameras.Managers.CameraManager")
 local Pipelines = require("Render.Pipelines")
+local Preload = require("Render.Preload")
 local SceneDepth = require("Render.SceneDepth")
 local Primitive = require("Shared.Gen.Primitive")
 local ffi = require("ffi")
@@ -68,6 +69,14 @@ local beamMesh
 local beamShader
 ---@type ShaderBlockType<DrawBlockData>|nil
 local DrawBlock
+
+local function ensureAssets()
+    if beamMesh then return end
+    beamMesh = Primitive.Billboard(-1, 0, 1, 1)
+    beamShader = Cache.Shader("billboard/axis_draw", "effect/beam_draw")
+    DrawBlock = beamShader:blockType("DrawBlock")
+end
+Preload.Add(ensureAssets)
 
 local rng = RNG.Create(7331)
 
@@ -158,11 +167,7 @@ local function draw(s, blendMode)
     local length = axis:length()
     if length ~= length or length <= 1e-6 then return end
 
-    if not beamMesh then
-        beamMesh = Primitive.Billboard(-1, 0, 1, 1)
-        beamShader = Cache.Shader("billboard/axis_draw", "effect/beam_draw")
-        DrawBlock = beamShader:blockType("DrawBlock")
-    end
+    ensureAssets()
 
     local eye = CameraManager:getEye()
     local startRelative = Vec3f(from.x - eye.x, from.y - eye.y, from.z - eye.z)

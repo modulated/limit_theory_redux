@@ -94,13 +94,11 @@ function MarketTides:begin(seed)
     self.systems = {}
 end
 
---- A system's strengths and shortages, chosen the first time they are asked for.
+--- Choose a system's strengths and shortages.
 ---@param seed integer
 ---@param systemId integer
 ---@return MarketTidesSystem
-local function systemOf(seed, systemId)
-    local sys = MarketTides.systems[systemId]
-    if sys then return sys end
+local function chooseFor(seed, systemId)
     local c = cfg()
     ---@type { id: string, name: string, at: number }[]
     local order = {}
@@ -108,7 +106,8 @@ local function systemOf(seed, systemId)
         order[i] = { id = kind.id, name = kind.name, at = roll(seed, systemId, i) }
     end
     table.sort(order, function(a, b) return a.at < b.at end)
-    sys = { lasting = {}, plentiful = {}, short = {}, step = -1, factors = {} }
+    ---@type MarketTidesSystem
+    local sys = { lasting = {}, plentiful = {}, short = {}, step = -1, factors = {} }
     for i = 1, c.kinds do
         local plenty, short = order[i], order[#order + 1 - i]
         sys.lasting[plenty.id] = c.plentiful
@@ -118,6 +117,16 @@ local function systemOf(seed, systemId)
     end
     MarketTides.systems[systemId] = sys
     return sys
+end
+
+--- A system's strengths and shortages, chosen the first time they are asked for.
+-- (apart from what loads it: LuaJIT compiles no caller of a function that
+-- holds closures, even where it returns before them)
+---@param seed integer
+---@param systemId integer
+---@return MarketTidesSystem
+local function systemOf(seed, systemId)
+    return MarketTides.systems[systemId] or chooseFor(seed, systemId)
 end
 
 --- A slow swing between -1 and 1: two waves of different length, so it never

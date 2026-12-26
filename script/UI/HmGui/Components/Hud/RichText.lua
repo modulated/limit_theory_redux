@@ -537,6 +537,15 @@ function RichText.wrap(tokens, font, width)
     return lines
 end
 
+---@param run string|nil
+---@param font Font
+---@param color Color
+---@param bare boolean|nil
+local function drawRun(run, font, color, bare)
+    if not run then return end
+    if bare then E.over(run, font, color) else Gui:text(run, font, color) end
+end
+
 --- One laid-out line: plain runs as text, names as links.
 ---@param line RichToken[]
 ---@param font Font
@@ -549,15 +558,10 @@ function RichText.renderLine(line, font, color, bare)
     Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
     ---@type string|nil
     local run = nil
-    local function flushRun()
-        if run then
-            if bare then E.over(run, font, color) else Gui:text(run, font, color) end
-            run = nil
-        end
-    end
     for _, t in ipairs(line) do
         if t.ref then
-            flushRun()
+            drawRun(run, font, color, bare)
+            run = nil
             if t.space then
                 Gui:beginStackContainer()
                 Gui:setFixedSize(spaceW, 1)
@@ -576,7 +580,7 @@ function RichText.renderLine(line, font, color, bare)
             run = t.text
         end
     end
-    flushRun()
+    drawRun(run, font, color, bare)
     Gui:endContainer()
 end
 

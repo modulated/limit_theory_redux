@@ -44,8 +44,12 @@ local GravityWellSystem = Class("GravityWellSystem",
     self.deepZone = nil
 end)
 
---- Where a well's body is, and its radius (its transform's scale, or its
---- body's bounding radius).
+-- Where a body is, for the length of one step of a loop: every ship at warp
+-- asks after every well, every frame
+local there = Position()
+
+--- Where a well's body is (good until the next is asked for), and its radius
+--- (its transform's scale, or its body's bounding radius).
 ---@param zone { parentEntity: Entity }
 ---@return Position|nil, number
 local function bodyOf(zone)
@@ -60,7 +64,7 @@ local function bodyOf(zone)
         local rbRadius = rb:getBoundingRadius() or 0
         if rbRadius > radius then radius = rbRadius end
     end
-    local pos = (rb and rb:getPos()) or (transform and transform:getPos())
+    local pos = (rb and rb:getPos(there)) or (transform and transform:getPos())
     return pos, radius
 end
 
@@ -166,7 +170,7 @@ function GravityWellSystem:update(_dt, shipEntity)
         if parentRbCmp then
             local parentRb = parentRbCmp:getRigidBody()
             if parentRb then
-                local parentPos = parentRb:getPos()
+                local parentPos = parentRb:getPos(there)
                 local dist = shipPos:distance(parentPos)
 
                 if dist < zone.radius and zone.radius < bestRadius then
@@ -238,8 +242,8 @@ function GravityWellSystem:update(_dt, shipEntity)
     -- Update previous body position for next frame's delta
     if bestZone then
         local parentRb = bestZone.parentEntity:get(PhysicsComponents.RigidBody):getRigidBody()
-        self.prevBodyPositions[bestZone.parentEntity] = Position(
-            parentRb:getPos().x, parentRb:getPos().y, parentRb:getPos().z)
+        local key = bestZone.parentEntity
+        self.prevBodyPositions[key] = parentRb:getPos(self.prevBodyPositions[key])
     end
     self.prevZoneBody = bestZone and bestZone.parentEntity or nil
 end
@@ -379,7 +383,7 @@ function GravityWellSystem:driveLimitAt(pos)
         if parentRbCmp then
             local parentRb = parentRbCmp:getRigidBody()
             if parentRb then
-                local dist = pos:distance(parentRb:getPos())
+                local dist = pos:distance(parentRb:getPos(there))
                 local radius = zone.radius
                 if dist < radius then openSpace = false end
 

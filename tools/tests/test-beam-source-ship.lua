@@ -38,6 +38,9 @@ ffi.cdef[[
 
 local HeadlessEnv = require("lib.headless_env")
 HeadlessEnv.setup({ repoRoot = repoRoot, quietWarn = true })
+HeadlessEnv.setGlobal("Quat", {
+    Identity = function() return { x = 0, y = 0, z = 0, w = 1 } end,
+})
 rawset(Enums, "Target", {
     SizeClass = { Small = "small", Medium = "medium", Large = "large", Capital = "capital" },
 })

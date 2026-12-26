@@ -5,6 +5,7 @@ local Rendering = require("Modules.Rendering.Components")
 local Constructs = require("Modules.Constructs.Components")
 local CameraManager = require("Modules.Cameras.Managers.CameraManager")
 local Pipelines = require("Render.Pipelines")
+local Preload = require("Render.Preload")
 local SceneDepth = require("Render.SceneDepth")
 local Primitive = require("Shared.Gen.Primitive")
 
@@ -16,6 +17,14 @@ local beamMesh
 local beamShader
 ---@type ShaderBlockType<DrawBlockData>|nil
 local DrawBlock
+
+local function ensureAssets()
+    if beamMesh then return end
+    beamMesh = Primitive.Billboard(-1, 0, 1, 1)
+    beamShader = Cache.Shader("billboard/axis_draw", "effect/beam_draw")
+    DrawBlock = beamShader:blockType("DrawBlock")
+end
+Preload.Add(ensureAssets)
 
 -- World positions stay in double precision (a Vec3f is kilometres off this far
 -- from the origin); only the eye-relative values below are single precision.
@@ -61,11 +70,7 @@ local function render(entity, blendMode)
         return
     end
 
-    if not beamMesh then
-        beamMesh = Primitive.Billboard(-1, 0, 1, 1)
-        beamShader = Cache.Shader("billboard/axis_draw", "effect/beam_draw")
-        DrawBlock = beamShader:blockType("DrawBlock")
-    end
+    ensureAssets()
 
     local eye = CameraManager:getEye()
     local startRelative = Vec3f(

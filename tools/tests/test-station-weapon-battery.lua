@@ -257,6 +257,25 @@ do
         "station battery assigned targets to turret mounts")
     check(fired, "station WeaponBattery fired weapons at hostile ship")
 
+    -- Turrets go where they sit on the hull: a ship scaled by 2 and turned a
+    -- quarter left (its bow, -z, now points along -x)
+    do
+        local gun = assert(hubHigh.weaponBattery.turrets[1], "the station has a gun")
+        local wasAt, wasOnBody, wasTurned = gun.localPosition, gun.bodyLocalPosition, gun.localRotation
+        local quarter = Quat.Identity()
+        quarter.y, quarter.w = math.sqrt(0.5), math.sqrt(0.5)
+        local hull = makeRigidBody(Position(10, 20, 30), 1)
+        hull:setScale(2)
+        hull:setRot(quarter)
+        gun.localPosition, gun.bodyLocalPosition, gun.localRotation = Position(1, 3, 5), nil, quarter
+        WeaponBattery.placeTurrets(hull, { gun }, 1)
+        local at, turned = gun.body:getPos(), gun.body:getRot()
+        check(math.abs(at.x) < 1e-6 and math.abs(at.y - 26) < 1e-6 and math.abs(at.z - 28) < 1e-6,
+            "a turret is placed by its ship's place, turn and scale")
+        check(math.abs(turned.y - 1) < 1e-6 and math.abs(turned.w) < 1e-6, "and turned with it")
+        gun.localPosition, gun.bodyLocalPosition, gun.localRotation = wasAt, wasOnBody, wasTurned
+    end
+
     weaponCombat:clear()
     check(#weaponCombat:getBatteries() == 0, "WeaponCombatSystem:clear cleans up active combat batteries")
     Registry:destroyEntity(raider, Registry.DESTROY_MODE.DESTROY_CHILDREN)

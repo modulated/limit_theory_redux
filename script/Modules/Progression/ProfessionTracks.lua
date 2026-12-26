@@ -57,8 +57,7 @@ local ProfessionTracks = {
 local cfgCache = nil
 
 ---@return ProfessionConfig
-local function loadCfg()
-    if cfgCache then return cfgCache end
+local function readCfg()
     local raw = Fields.of(Toml.load("professions.toml"), "professions.toml")
     local rankSubs = raw:optSubList("ranks", "rank")
     ---@type ProfessionRank[]
@@ -101,6 +100,13 @@ local function loadCfg()
     for _, t in ipairs(tracks) do byId[t.id] = t end
     cfgCache = { ranks = ranks, tracks = tracks, byId = byId }
     return cfgCache
+end
+
+-- (apart from what loads it: LuaJIT compiles no caller of a function that
+-- holds closures, even where it returns before them)
+---@return ProfessionConfig
+local function loadCfg()
+    return cfgCache or readCfg()
 end
 
 function ProfessionTracks:reset()
