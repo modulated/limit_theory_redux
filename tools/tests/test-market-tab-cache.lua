@@ -89,6 +89,7 @@ HeadlessEnv.setGlobal("Gui", {
 })
 
 local noop = function() end
+---@return {}
 local emptyTbl = function() return {} end
 
 HeadlessEnv.setPreload("Render.Cache", function()
@@ -532,6 +533,7 @@ test("steady-state MarketTab frames reuse caches with zero items/depth/sort/requ
     local origReqs = ShoppingList.requirements
     local origSort = table.sort
 
+    ---@return integer[]
     OrderBookComponent.items = function(self)
         counts.items = counts.items + 1
         return origItems(self)

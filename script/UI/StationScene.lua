@@ -55,6 +55,7 @@ StationScene.KINDS = {
     garrison = { "drydock", "slip", "ringdock" },
     refinery = { "pour", "tankfarm", "furnace" },
     outpost = { "window", "rockbay", "mast" },
+    observatory = { "window", "mast" },
     hideout = { "hollow", "deadhull", "nightmarket" },
 }
 

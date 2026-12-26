@@ -11,7 +11,9 @@ function onDef_Ray_t(_t, mt)
             self.pz + t * self.dirz)
     end
 
+    ---@return Vec3d
     mt.__index.getDirection = function(self) return Vec3d(self.dirx, self.diry, self.dirz) end
+    ---@return Position
     mt.__index.getOrigin    = function(self) return Position(self.px, self.py, self.pz) end
 
     ---@param self Ray

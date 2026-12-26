@@ -256,9 +256,10 @@ if okZones and type(zonesRaw) == "table" then
 end
 
 for _, f in ipairs(Fittings:getAll()) do
-    -- (a bounty prize is won, a black-market fitting bought from a fence,
+    -- (a bounty prize is won, a black-market fitting bought from a fence, an instrument from the Conclave,
     -- faction gear awarded: not made)
-    if not made[f.itemId] and not f.prize and not f.blackMarket and not f.line and not f.pattern then
+    if not made[f.itemId] and not f.prize and not f.blackMarket and not f.conclave and not f.line
+        and not f.pattern then
         problem("module %d (%s): no recipe makes %s", f.id, f.displayName, Items:getDefinition(f.itemId).displayName)
     end
 end
@@ -267,6 +268,7 @@ local HULL_CLASS_ORDER = { "S", "M", "L", "C" }
 local hullBands = {}
 ---@type table<string, { hull: HullDefinition, item: ItemDefinition }>
 local hullByName = {}
+---@type number
 local maxFreighterHold = 6400
 for _, h in ipairs(Hulls:getAll()) do
     local item = Items:getDefinition(h.itemId)

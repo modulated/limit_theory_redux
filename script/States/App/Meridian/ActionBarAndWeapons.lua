@@ -16,6 +16,7 @@ return function(MeridianClass, D)
     local AbilitySystem = D.AbilitySystem
     local WeaponClassData = require("Shared.Data.WeaponClassData")
     local Magazine = require("Modules.Constructs.Systems.Magazine")
+    local QuietField = require("Modules.Exploration.QuietField")
     local TurretHitModel = require("Modules.Constructs.Systems.TurretHitModel")
     local Copy = require("Shared.Copy")
 
@@ -368,6 +369,7 @@ function Meridian:weaponMounts()
         pool = {}
         self._weaponMountsPool = pool
     end
+    local quiet = QuietField.holds(battery.shipBody)
     ---@type Position|nil
     local shipPos
     local shipPosResolved = false
@@ -390,7 +392,7 @@ function Meridian:weaponMounts()
             local ammo = weapon and Magazine.left(weapon.id)
             ---@type string
             local state
-            if turret.silenced then
+            if turret.silenced or quiet then
                 state = "disabled"
             elseif firing then
                 state = "firing"

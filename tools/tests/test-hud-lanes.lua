@@ -663,8 +663,8 @@ for _, vp in ipairs(VIEWPORTS) do
     end
 end
 
--- 3. Docked AckAlertsPanel & MessageLogPanel layout preservation
-test("Docked layouts preserved for AckAlertsPanel and MessageLogPanel", function()
+-- 3. Docked: AckAlertsPanel keeps its place, and the log is the station's own (LogBar)
+test("Docked layout preserved for AckAlertsPanel, and no flight log", function()
     setViewport(1920, 1080, 1.0)
     HeadlessEnv.setGlobal("Meridian", makeGame(true))
     resetGuiLog()
@@ -680,7 +680,12 @@ test("Docked layouts preserved for AckAlertsPanel and MessageLogPanel", function
     local padBeforeLog = #guiLog.padEx
     MessageLogPanel.shown = true
     MessageLogPanel.render()
-    check(guiLog.padEx[padBeforeLog + 1].b == 20, "MessageLogPanel docked bottom pad must remain 20")
+    check(#guiLog.padEx == padBeforeLog, "MessageLogPanel must not draw while docked")
+    local frame = require("UI.HmGui.Views.Gameplay.StationFrame.State").state
+    MessageLogPanel.toggle()
+    check(frame.logOpen and MessageLogPanel.isOpen() and MessageLogPanel.shown, "docked, its key opens the station's log and leaves the flight log be")
+    MessageLogPanel.setOpen(false)
+    check(not frame.logOpen, "and closes it")
 end)
 
 -- 4. Right-edge stack across viewport matrix (TargetSensorPanel T3+ -> OverviewPanel -> UIJuice.renderGains)

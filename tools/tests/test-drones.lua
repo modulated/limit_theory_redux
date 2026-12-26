@@ -144,6 +144,7 @@ local ship = env.makeMockShip({ name = "Wraith", hullClass = "M", moduleSlots = 
 local game, npcs = gameWith(ship)
 local health = assert(ship:get(CoreComponents.Health))
 local class = "M"
+---@return string
 game.playerHullClass = function() return class end
 ---@type string[]
 local said = {}
@@ -171,6 +172,7 @@ end
 -- The enemy nearest to whoever asks
 ---@type Entity|nil
 local nearest
+---@return Entity|nil
 npcs.findHostile = function() return nearest end
 
 --- Move a ship.
@@ -402,6 +404,7 @@ end
 local nearRock, farRock = rockAt(1), rockAt(2)
 ---@type SpawnedAsteroidEntry[]
 local rocks = { farRock, nearRock, rockAt(h.range + 5) }
+---@return SpawnedAsteroidEntry[]
 AsteroidFieldSystem.getSpawnedEntities = function() return rocks end
 local ORE = 1
 ---@type table<Entity, MiningRock>
@@ -415,7 +418,9 @@ npcs.mining.trackAsteroid = function(_, field)
     tracked[field] = rock
     return rock
 end
+---@return number
 game.rockRadius = function() return 0.1 end
+---@return number
 game.fitStat = function() return 1 end
 local cut = 0
 ---@param info MineableRockInfo
@@ -791,6 +796,7 @@ local LostDrones = require("Modules.NPC.LostDrones")
 local PlayerForces = require("Modules.Economy.Managers.PlayerForces")
 local lostCfg = Config.game.lostDrones
 rawset(game, "galaxy", { systems = { { name = "Coldharbour" }, { name = "Bitterwell" } } })
+---@return boolean
 game.isTravelGame = function() return true end
 ---@type string[]
 local alerts = {}

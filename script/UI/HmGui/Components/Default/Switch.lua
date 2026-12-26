@@ -130,6 +130,7 @@ function Switch.new(_, args)
         local switchClicked = isMouseOver and Input:mouse():isPressed(MouseControl.Left)
         if switchClicked then
             local valueState = self.state.currentValue()
+            ---@return boolean
             self.state.currentValue = function() return not valueState end
 
             if self.state.sound then

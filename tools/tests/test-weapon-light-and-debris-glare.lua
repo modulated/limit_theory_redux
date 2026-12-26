@@ -343,6 +343,7 @@ do
         transform:setPos(pos)
         local lightCmp = RenderingComponents.PointLight(Color(1, 0.5, 0.2, 1), radius, intensity)
         if sources then
+            ---@return { pos: Position, radius: number, intensity: number, color: { r: number, g: number, b: number, a: number } }[]
             lightCmp.getSources = function() return sources end
         end
         ---@type TestMockEntity

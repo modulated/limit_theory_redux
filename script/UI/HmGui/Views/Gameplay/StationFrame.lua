@@ -10,6 +10,7 @@ local Controls = require("UI.HmGui.Views.Gameplay.StationFrame.Controls")
 local Widgets = require("UI.HmGui.Views.Gameplay.StationFrame.Widgets")
 local Lists = require("UI.HmGui.Views.Gameplay.StationFrame.Lists")
 local Chrome = require("UI.HmGui.Views.Gameplay.StationFrame.Chrome")
+local LogBar = require("UI.HmGui.Views.Gameplay.StationFrame.LogBar")
 
 local StationFrame = {
     -- State: theme tokens, scaling, font resolution
@@ -108,6 +109,9 @@ local StationFrame = {
     -- Chrome: active ship panel, header, tab strip, area, and top-level draw
     activeShip = Chrome.activeShip,
     area = Chrome.area,
+    headerRight = Chrome.headerRight,
+    logHeight = LogBar.height,
+    linkSides = State.linkSides,
     draw = Chrome.draw,
 }
 

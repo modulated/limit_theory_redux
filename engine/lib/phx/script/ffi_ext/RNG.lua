@@ -8,31 +8,37 @@ function onDef_RNG_t(_t, mt)
     ---@param table T[]
     ---@return T
     mt.__index.choose    = function(self, table) return table[libphx.RNG_GetInt(self, 1, #table)] end
+    ---@return Vec2f
     mt.__index.getAxis2  = function(self)
         local out = Vec2f()
         libphx.RNG_GetAxis2(self, out)
         return out
     end
+    ---@return Vec3f
     mt.__index.getAxis3  = function(self)
         local out = Vec3f()
         libphx.RNG_GetAxis3(self, out)
         return out
     end
+    ---@return Vec2f
     mt.__index.getDir2   = function(self)
         local out = Vec2f()
         libphx.RNG_GetDir2(self, out)
         return out
     end
+    ---@return Vec3f
     mt.__index.getDir3   = function(self)
         local out = Vec3f()
         libphx.RNG_GetDir3(self, out)
         return out
     end
+    ---@return Vec2f
     mt.__index.getDisc   = function(self)
         local out = Vec2f()
         libphx.RNG_GetDisc(self, out)
         return out
     end
+    ---@return Vec3f
     mt.__index.getSphere = function(self)
         local out = Vec3f()
         libphx.RNG_GetSphere(self, out)
@@ -65,6 +71,7 @@ function onDef_RNG_t(_t, mt)
         libphx.RNG_GetVec4(self, l, u, out)
         return out
     end
+    ---@return Quat
     mt.__index.getQuat   = function(self)
         local out = Quat()
         libphx.RNG_GetQuat(self, out)

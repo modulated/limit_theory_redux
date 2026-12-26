@@ -14,6 +14,11 @@ This repository is a fork. **Never open a pull request, issue, or comment on the
 - Once per clone, pin the default: `gh repo set-default modulated/limit_theory_redux`.
 - Do not add a git remote for the parent project.
 
+## Working With the Owner
+
+- **Ask rather than assume.** The owner would rather answer an interactive question (with a recommended option) than have an ambiguity settled for them. Ask up front, several at once, then carry on with everything the answers do not block.
+- **Old saves do not matter.** The game has no players and nobody has a save to keep. Never write migrations, fallbacks or compatibility code for older saves, data or settings: change the layout and delete the old path. Bump the schema as below, and do not warn about or dwell on saves that no longer load.
+
 ## Repository Conventions
 
 ### Distances and Units
@@ -53,12 +58,17 @@ Enable the repository's pre-push hook once per clone (`git push --no-verify` in 
 git config core.hooksPath .githooks
 ```
 
-### Rust Engine (`.github/workflows/ci.yaml`, `.githooks/pre-push`)
+### Rust Engine and Shaders (`.github/workflows/ci.yaml`, `.githooks/pre-push`)
+`.github/workflows/ci.yaml` is the single CI owner of Rust checks and shader validation (running `phx --lib layout_parity` standalone only on shader-only changes, matching `.githooks/pre-push` deduplication parity):
 ```bash
 cargo +nightly fmt --check
 cargo clippy --profile ci-test --workspace --all-targets -- -D warnings
 cargo test --profile ci-test --no-fail-fast
 cargo clippy --profile ci-test -p phx -p meridian -p internal --all-targets --features stats-server -- -D warnings
+```
+For shader-only changes (`res/shader/**`) without Rust edits:
+```bash
+cargo test --profile ci-test -p phx --lib layout_parity
 ```
 
 ### Crash Relay (`.github/workflows/crash-relay.yaml`, `.githooks/pre-push`)

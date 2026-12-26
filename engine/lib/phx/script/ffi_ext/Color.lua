@@ -3,6 +3,7 @@
 function onDef_Color_t(t, mt)
     local Color = t
 
+    ---@return Color
     mt.__index.clone = function(self)
         return (Color(self.r, self.g, self.b, self.a))
     end
@@ -29,10 +30,12 @@ function onDef_Color_t(t, mt)
             (1.0 - factor) * self.a + factor * target.a)
     end
 
+    ---@return number
     mt.__index.lum = function(self)
         return 0.2126 * self.r + 0.7152 * self.g + 0.0722 * self.b
     end
 
+    ---@return Vec3f
     mt.__index.toVec3 = function(self)
         return Vec3f(self.r, self.g, self.b)
     end

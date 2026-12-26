@@ -12,6 +12,7 @@ local Copy = {}
 Copy.STATION_TABS = {
     market        = "Market",
     fence         = "Fence",
+    conclave      = "The Conclave",
     nearby        = "Sector",
     hangar        = "Hangar",
     refit         = "Fitting",

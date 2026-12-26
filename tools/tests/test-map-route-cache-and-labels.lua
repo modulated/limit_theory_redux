@@ -50,6 +50,7 @@ local function check(cond, msg)
 end
 
 local noop = function() end
+---@return {}
 local emptyList = function() return {} end
 
 HeadlessEnv.setGlobal("Color", setmetatable({

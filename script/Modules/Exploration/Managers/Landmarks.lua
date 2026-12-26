@@ -6,6 +6,7 @@ local PhysicsComponents = require("Modules.Physics.Components")
 local Registry = require("Core.ECS.Registry")
 local SignalTracker = require("Modules.Sensors.SignalTracker")
 local StarHazard = require("Modules.Exploration.Managers.StarHazard")
+local StrayHelm = require("Modules.Exploration.StrayHelm")
 
 --- The places a galaxy hides (res/data/landmarks.toml). Every galaxy holds
 --- all of them, dealt out over its systems from its seed. Each lies near a
@@ -21,13 +22,17 @@ local StarHazard = require("Modules.Exploration.Managers.StarHazard")
 ---@field here Landmark[] the current system's
 ---@field found LandmarkFind[] in the order they were found
 ---@field foundIds table<string, LandmarkFind>
+---@field hearing number seconds left of The Listening Ring's hearing
+---@field HEARS number how long it lasts
+---@field EARS number how many times as far the ship hears meanwhile
+---@field keepClear fun(game: Meridian): LandmarkSolid[], fun(p: LandmarkPoint): boolean
 ---@field reset fun(self: Landmarks)
 ---@field findRange fun(def: LandmarkDef): number
 ---@field trackKey fun(place: Landmark): string
 ---@field deal fun(seed: GameSeed, systems: integer): table<string, integer>
 ---@field systems fun(game: Meridian): table<string, integer>
 ---@field spot fun(rng: RNG, anchors: LandmarkPoint[], solids: LandmarkSolid[], clear: (fun(p: LandmarkPoint): boolean)|nil): LandmarkPoint, boolean
-local Landmarks = { here = {}, found = {}, foundIds = {} }
+local Landmarks = { here = {}, found = {}, foundIds = {}, hearing = 0, HEARS = 10, EARS = 1000 }
 
 ---@class (exact) LandmarkPoint
 ---@field x number
@@ -77,6 +82,9 @@ local SIGNAL_LABEL = "Faint signal"
 -- Flying within this many radii of its middle, and a little more, finds it.
 -- (The autopilot stops at 1.5 radii, or 5 km: Config.game.autoPilot.)
 local FIND_RADII, FIND_MARGIN = 2.2, 0.7
+
+-- A thrown ship comes out this far from a belt's rocks, game units
+local ROCKS = 60000
 
 -- Places of one system keep this far apart, game units
 local APART = 250000
@@ -191,6 +199,26 @@ local function surroundings(game)
     return anchors, fields, solids
 end
 
+--- What a thrown ship is kept clear of (StrayHelm), and whether it may come
+--- out somewhere: not in the star's heat, and not among rocks.
+---@param game Meridian
+---@return LandmarkSolid[] solids, fun(p: LandmarkPoint): boolean safe
+function Landmarks.keepClear(game)
+    local _, fields, solids = surroundings(game)
+    local star = game.starEntity
+    local t = star and star:isValid() and star:get(PhysicsComponents.Transform)
+    if t then
+        local p = t:getPos()
+        solids[#solids + 1] = { pos = { x = p.x, y = p.y, z = p.z }, clear = t:getScale() * Config.game.starHazard.outer * 1.3 }
+    end
+    return solids, function(p)
+        for _, field in ipairs(fields) do
+            if distance(p, field) < ROCKS then return false end
+        end
+        return distance(StarHazard.keepOut(game, p), p) < 1
+    end
+end
+
 ---@param game Meridian
 ---@return GameSeed
 local function galaxySeed(game)
@@ -296,6 +324,8 @@ end
 ---@param game Meridian
 ---@param dt number
 function Landmarks:update(game, dt)
+    if self.hearing > 0 then self.hearing = math.max(0, self.hearing - dt) end
+    StrayHelm.update(game, dt)
     if #self.here == 0 or game.docked then return end
     local ship = game:shipPosition()
     if not ship then return end
@@ -320,6 +350,17 @@ function Landmarks:update(game, dt)
     end
 end
 
+--- A sensor pulse the player sent: whatever stands beside the ship answers.
+---@param game Meridian
+function Landmarks:pulsed(game)
+    local ship = game:shipPosition()
+    if not ship then return end
+    for _, place in ipairs(self.here) do
+        local pulse = place.scene and place.scene.pulse
+        if pulse and distance(ship, place.position) < Landmarks.findRange(place.def) then pulse() end
+    end
+end
+
 ---@param place Landmark
 ---@return string
 function Landmarks.trackKey(place)
@@ -338,13 +379,15 @@ function Landmarks:mapEntries(game)
     local set, sensors = LandmarkData.settings(), Config.game.sensors
     local scan = game:fitStat("scanRange", 1)
     local reach = scan * game:fitStat("signatureRange", 1)
+    -- (a Deep Astrolabe hears them from further off)
+    local far = game:fitStat("placeRange", 1)
     local accuracy = math.max(0.1, game:fitStat("signatureAccuracy", 1))
     for _, place in ipairs(self.here) do
         local d = distance(here, place.position)
         if self.foundIds[place.def.id] then
             out[#out + 1] = { entity = place.entity, position = place.position, landmark = place,
                 label = place.def.name, color = COLOR }
-        elseif d <= set.detectRange * reach and not place.quiet then
+        elseif d <= set.detectRange * reach * far and not place.quiet then
             local key = Landmarks.trackKey(place)
             local offset, track = SignalTracker:observe({
                 key = key, kind = "landmark", entity = place.entity, pos = place.position,
@@ -383,6 +426,8 @@ end
 --- Leave the system: what stands in it goes with it. (Their labels go with
 --- the scene's.)
 function Landmarks:clear()
+    self.hearing = 0
+    StrayHelm.active = nil
     for _, place in ipairs(self.here) do
         if place.scene then place.scene:clear() end
         if place.label then place.label.hidden = true end

@@ -43,6 +43,7 @@ function onDef_Profiler(t, _mt)
         memory = GC.GetMemory()
     end
 
+    ---@return number
     t.EndMemoryProfile = function()
         local dMemory = GC.GetMemory() - memory
         --GC.Start() **disable automatic since we do manually GC in Application.lua (@IllustrisJack)**

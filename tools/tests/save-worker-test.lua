@@ -678,11 +678,13 @@ do
 
     local SaveGame = require("Shared.Save.SaveGame")
     local currentIter = 0
+    ---@return SaveTable
     SaveGame.capture = function()
         local _, st = buildCampaignSave(currentIter)
         st.schema = SaveGame.SCHEMA
         return st
     end
+    ---@return SaveTable
     SaveGame.summary = function()
         local m = buildCampaignSave(currentIter)
         m.schema = SaveGame.SCHEMA

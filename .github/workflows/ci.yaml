@@ -1,10 +1,11 @@
 name: CI
 
-# On pull requests (touching Rust/Cargo/CI files) and pushes to main, CI runs
-# formatting, Clippy, and unit tests on Linux; full platform builds run on
-# release tags (v*) via release.yaml. Trigger CI manually (Actions > CI > Run
-# workflow) to run the full build & test matrix on any branch without
-# publishing a release.
+# On pull requests (touching Rust/Cargo/shader/CI files) and pushes to main, CI
+# runs path-aware Rust checks (formatting, Clippy, and unit tests on Linux) or
+# standalone shader validation through Naga when only shaders changed; full
+# platform builds run on release tags (v*) via release.yaml. Trigger CI manually
+# (Actions > CI > Run workflow) to run the full build & test matrix on any
+# branch without publishing a release.
 on:
   pull_request:
     paths:
@@ -17,6 +18,7 @@ on:
       - "rust-toolchain.toml"
       - "rustfmt.toml"
       - ".cargo/**"
+      - "res/shader/**"
       - ".github/workflows/ci.yaml"
       - ".github/actions/setup-linux-deps/**"
   push:
@@ -32,6 +34,7 @@ on:
       - "rust-toolchain.toml"
       - "rustfmt.toml"
       - ".cargo/**"
+      - "res/shader/**"
       - ".github/workflows/ci.yaml"
       - ".github/actions/setup-linux-deps/**"
   workflow_dispatch:
@@ -46,8 +49,68 @@ permissions:
   contents: read
 
 jobs:
+  detect-changes:
+    name: Detect Changes
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      rust: ${{ steps.filter.outputs.rust }}
+      shader: ${{ steps.filter.outputs.shader }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Detect changed paths
+        id: filter
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            BASE="$PR_BASE_SHA"
+          else
+            BASE="$PUSH_BEFORE_SHA"
+          fi
+
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] \
+              || ! git cat-file -e "${BASE}^{commit}" 2>/dev/null; then
+            echo "Base commit '${BASE:-<empty>}' unavailable; defaulting to rust=true, shader=false"
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+            echo "shader=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if ! CHANGED_FILES="$(git diff --name-only "${BASE}...HEAD" 2>/dev/null || git diff --name-only "$BASE" HEAD 2>/dev/null)"; then
+            echo "Unable to diff against base commit '${BASE}'; defaulting to rust=true, shader=false"
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+            echo "shader=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          RUST_CHANGED="false"
+          SHADER_CHANGED="false"
+
+          if grep -qE '^((engine/.*\.rs|engine/lib/phx/src/render/thread/stats_dashboard\.html|engine/bin/meridian/src/meridian\.exe\.manifest|Cargo\.toml|Cargo\.lock|engine/(.*/)?Cargo\.toml|rust-toolchain\.toml|rustfmt\.toml|\.github/workflows/ci\.yaml)$|\.cargo/|\.github/actions/setup-linux-deps/)' <<< "$CHANGED_FILES"; then
+            RUST_CHANGED="true"
+          fi
+
+          if grep -qE '^res/shader/' <<< "$CHANGED_FILES"; then
+            SHADER_CHANGED="true"
+          fi
+
+          echo "rust=${RUST_CHANGED}" >> "$GITHUB_OUTPUT"
+          echo "shader=${SHADER_CHANGED}" >> "$GITHUB_OUTPUT"
+
   run-linters:
     name: Run Linters
+    needs: detect-changes
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || (needs.detect-changes.result == 'success' && needs.detect-changes.outputs.rust == 'true')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -70,7 +133,8 @@ jobs:
 
   rust-check:
     name: Rust Check
-    if: github.event_name != 'workflow_dispatch'
+    needs: detect-changes
+    if: github.event_name != 'workflow_dispatch' && needs.detect-changes.outputs.rust == 'true'
     runs-on: ubuntu-22.04
     timeout-minutes: 45
     steps:
@@ -88,6 +152,26 @@ jobs:
         run: cargo test --profile ci-test --no-fail-fast
       - name: Clippy (stats-server)
         run: cargo clippy --profile ci-test -p phx -p meridian -p internal --all-targets --features stats-server -- -D warnings
+
+  shader-check:
+    name: Shader Check
+    needs: detect-changes
+    if: github.event_name != 'workflow_dispatch' && needs.detect-changes.outputs.shader == 'true' && needs.detect-changes.outputs.rust != 'true'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Linux dependencies
+        uses: ./.github/actions/setup-linux-deps
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: "ci-linux"
+          save-if: false
+      - name: Validate shaders through Naga (layout_parity)
+        run: cargo test --profile ci-test -p phx --lib layout_parity
 
   gen-build-version:
     needs: run-linters

@@ -858,12 +858,19 @@ mockWallet.balance = 5000000
 PlayerFaction.founded = true
 PlayerFaction.name = "Vanguard Syndicate"
 PlayerFaction.totalTaxEarned = 0
+---@return integer[]
 PlayerFaction.ownedSystems = function() return { 1 } end
+---@return boolean
 PlayerFaction.ownsSystem = function() return true end
+---@return integer
 PlayerFaction.garrisonCount = function() return 1 end
+---@return number
 PlayerFaction.totalTariffPerHour = function() return 1000 end
+---@return number
 PlayerFaction.systemTariffPerMin = function() return 20 end
+---@return boolean
 PlayerFaction.isPirate = function() return false end
+---@return number[]
 PlayerFaction.color = function() return { 0.3, 0.8, 1.0 } end
 
 -- Switch Factions tab to "empire" mode
@@ -1043,6 +1050,7 @@ rawset(PlayerFaction, "ownedSystems", function()
     end
     return out
 end)
+---@return integer[]
 PlayerFaction.claimable = function() return { 2 } end
 ---@param _self PlayerFaction
 ---@param sysId integer
@@ -1050,7 +1058,9 @@ PlayerFaction.claimable = function() return { 2 } end
 PlayerFaction.canClaim = function(_self, sysId)
     return sysId == 2 and not ownedMap[2]
 end
+---@return number
 PlayerFaction.claimCost = function() return 50000 end
+---@return StandingChange[]
 PlayerFaction.claimStanding = function() return {} end
 ---@param _self PlayerFaction
 ---@param sysId integer
@@ -1159,9 +1169,11 @@ check(anyContains(capture.texts, "charter +5.0%"),
 PolitiesMock.list = {
     { id = "p1", kind = "security", name = "Concord", short = "Concord", color = { 0.5, 0.7, 1.0 }, isPlayer = false },
 }
+---@return Polities
 FactionsMock.polities = function()
     return PolitiesMock
 end
+---@return { stance: DiplomacyStance, truceRemaining: integer, canTruce: boolean, truceCost: number, canPact: boolean, pactCost: number, canDeclareWar: boolean }
 PlayerFaction.diplomacyStatus = function()
     return {
         stance = "rivalry",
@@ -1173,14 +1185,17 @@ PlayerFaction.diplomacyStatus = function()
         canDeclareWar = true,
     }
 end
+---@return boolean, string|nil
 PlayerFaction.signTruce = function()
     PolitiesMock.ledger[1] = { truce_event = 0.07 }
     return true, nil
 end
+---@return boolean, string|nil
 PlayerFaction.signPact = function()
     PolitiesMock.ledger[1] = { pact_event = 0.08 }
     return true, nil
 end
+---@return boolean, string|nil
 PlayerFaction.declareWar = function()
     PolitiesMock.ledger[1] = { war_event = 0.06 }
     return true, nil

@@ -236,6 +236,7 @@ function TypeT:new()
     local size = assert(self:getSize(), 'unknown CFFI size for ' .. tostring(self.name))
     local blockSize = max(1, floor(0x1000 / size))
     self.pool = MemPool.Create(size, blockSize)
+    ---@return ffi.cdata*
     self.new = function()
         local instance = ffi.cast(self.ptrName, MemPool.Alloc(self.pool))
         for i = 1, #self.onConstruct do self.onConstruct[i](instance) end

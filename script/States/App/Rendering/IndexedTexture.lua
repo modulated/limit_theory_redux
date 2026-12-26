@@ -37,7 +37,7 @@ function RenderingIndexedTexture:onInit()
     self.texture = Tex2D.Create(2, 2, TexFormat.RGBA8)
 
     -- A uniform 2x2 payload isolates upload and sampling. Filtering is tested
-    -- separately by the Upscale/downsample rung, not by this state.
+    -- separately by the Downsample rung, not by this state.
     local bytes = Bytes.Create(2 * 2 * 4)
     for _ = 1, 4 do
         bytes:writeU8(64); bytes:writeU8(128); bytes:writeU8(192); bytes:writeU8(255)

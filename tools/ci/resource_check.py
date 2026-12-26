@@ -36,6 +36,12 @@ was never added took down every new game and every load).
    hulls.toml its own, res/tex2d/ui/mark/tool_<kind>.png and ability_<key>.png
    (tools/art/hotbar_marks.py draws them all).
 
+9. Item icon atlas coverage: res/tex2d/item/atlas.png exists, every item id
+   in res/data/items.toml has a UV entry in
+   script/UI/HmGui/Views/Gameplay/ItemIconAtlas.lua, no orphan UV entries
+   remain, and no standalone res/tex2d/item/*.png files other than atlas.png
+   are tracked in git.
+
 Files are the ones git tracks, so a file that exists only on your machine
 does not satisfy a reference.
 
@@ -62,6 +68,10 @@ BANNED_FONT_FILES = frozenset({"ufl.txt"})
 WEAPONS = "res/data/weapons.toml"
 MODULES = "res/data/modules.toml"
 HULLS = "res/data/hulls.toml"
+ITEMS = "res/data/items.toml"
+ITEM_ICON_DIR = "res/tex2d/item"
+ITEM_ICON_ATLAS = "res/tex2d/item/atlas.png"
+ITEM_ICON_MANIFEST = "script/UI/HmGui/Views/Gameplay/ItemIconAtlas.lua"
 RENDER_CORE_SYSTEM = "script/Modules/Rendering/Systems/RenderCoreSystem.lua"
 
 # kind -> (folder under res/, the extensions the engine tries, in its order)
@@ -99,6 +109,7 @@ WARM_POST_SHADERS = re.compile(
     r"^([ \t]*)function\s+RenderCoreSystem:warmPostShaders\s*\([^)]*\).*?^\1end\b",
     re.DOTALL | re.MULTILINE,
 )
+ITEM_ATLAS_UV_ENTRY = re.compile(r"\[\s*(\d+)\s*\]\s*=\s*\{")
 
 
 def _default_read(path: str) -> str:
@@ -411,10 +422,66 @@ def hotbar_mark_problems(paths: list[str], read: Callable[[str], str] = _default
     return out
 
 
+def item_icon_atlas_ids(text: str) -> set[int]:
+    """Item IDs that have a UV entry in `ItemIconAtlas.lua`."""
+    code = _strip_line_comments(text, "--")
+    return {int(m.group(1)) for m in ITEM_ATLAS_UV_ENTRY.finditer(code)}
+
+
+def item_icon_atlas_problems(
+    paths: list[str],
+    read: Callable[[str], str] = _default_read,
+) -> list[str]:
+    """Missing atlas/manifest, missing or orphan item UV entries, and stray standalone item PNGs."""
+    files = set(paths)
+    out: list[str] = []
+
+    item_prefix = ITEM_ICON_DIR + "/"
+    for path in sorted(paths):
+        if path.startswith(item_prefix) and path.lower().endswith(".png") and path != ITEM_ICON_ATLAS:
+            out.append(
+                f"{path}: standalone item icon PNG must not be tracked; "
+                f"pack into {ITEM_ICON_ATLAS} with 'python3 tools/art/item_renders.py' "
+                "and remove the standalone file"
+            )
+
+    if ITEMS not in files:
+        return out
+
+    if ITEM_ICON_ATLAS not in files:
+        out.append(
+            f"{ITEM_ICON_ATLAS}: item icon atlas is missing from the repository "
+            "(run 'python3 tools/art/item_renders.py')"
+        )
+    if ITEM_ICON_MANIFEST not in files:
+        out.append(
+            f"{ITEM_ICON_MANIFEST}: item icon atlas manifest is missing from the repository "
+            "(run 'python3 tools/art/item_renders.py')"
+        )
+        return out
+
+    items_data = tomllib.loads(read(ITEMS)).get("item", [])
+    item_ids = {int(item["id"]) for item in items_data if isinstance(item, dict) and "id" in item}
+    atlas_ids = item_icon_atlas_ids(read(ITEM_ICON_MANIFEST))
+
+    for iid in sorted(item_ids - atlas_ids):
+        out.append(
+            f"{ITEMS}: item id {iid} has no UV entry in {ITEM_ICON_MANIFEST} "
+            f"(run 'python3 tools/art/item_renders.py {iid}')"
+        )
+    for iid in sorted(atlas_ids - item_ids):
+        out.append(
+            f"{ITEM_ICON_MANIFEST}: orphan UV entry for item id {iid} not found in {ITEMS} "
+            "(repack with 'python3 tools/art/item_renders.py')"
+        )
+    return out
+
+
 def main() -> int:
     files = tracked_files()
     found = problems(files) + shader_reachability_problems(files) + banned_font_problems(files)
     found += weapon_icon_problems(files) + hotbar_mark_problems(files)
+    found += item_icon_atlas_problems(files)
     for p in found:
         print(p)
     if found:

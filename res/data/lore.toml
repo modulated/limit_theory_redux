@@ -108,7 +108,7 @@ text = "The Threshold Rite holds that the warp is a holy place, crossed by permi
 name = "The Assay"
 also = ["the Assay"]
 kind = "Faith"
-text = "Teaches that truth is what survives the fire, and sin a flaw in the casting. It certifies hulls and reactors, and can condemn a shipyard. “God is load-bearing.”"
+text = "Teaches that truth is what survives the fire, and sin a flaw in the casting. It certifies hulls and reactors, and can condemn a shipyard. “What holds is holy.”"
 
 [[word]]
 name = "Ashkavar"

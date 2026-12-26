@@ -53,7 +53,9 @@ Linux (`meridian-linux.zip`), and macOS (`meridian-macos.zip`).
 - **macOS (`meridian-macos.zip`)** contains an ad-hoc signed universal
   `Meridian.app` bundle combining both Apple Silicon (`aarch64-apple-darwin`)
   and Intel (`x86_64-apple-darwin`) Mach-O slices via `lipo` (targeting macOS
-  11.0 or later). Both `meridian` and `libphx.dylib` are universalized.
+  11.0 or later), with `licenses` both beside `Meridian.app` and inside
+  `Meridian.app/Contents/Resources/licenses/`. Both `meridian` and
+  `libphx.dylib` are universalized.
 
 ## The signing key
 

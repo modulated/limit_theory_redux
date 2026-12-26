@@ -6,6 +6,7 @@ local libphx = require('libphx').lib
 ---@param t ShaderWatcher
 ---@param _mt FfiMetatable<ShaderWatcher>
 function onDef_ShaderWatcher(t, _mt)
+    ---@return boolean
     t.Init = function()
         return libphx.ShaderWatcher_Init(Renderer)
     end
@@ -14,6 +15,7 @@ function onDef_ShaderWatcher(t, _mt)
         libphx.ShaderWatcher_Shutdown(Renderer)
     end
 
+    ---@return boolean
     t.IsActive = function()
         return libphx.ShaderWatcher_IsActive(Renderer)
     end
@@ -25,6 +27,7 @@ function onDef_ShaderWatcher(t, _mt)
         libphx.ShaderWatcher_Register(Renderer, shaderKey, vsPath, fsPath)
     end
 
+    ---@return integer
     t.Poll = function()
         return libphx.ShaderWatcher_Poll(Renderer)
     end

@@ -20,7 +20,8 @@ local Copy = require("Shared.Copy")
 -- closes it; F undocks as well, wherever the cursor is.
 --
 -- It opens on the front page: the view of the station's inside (StationScene)
--- with a short list of where to go. Among the tabs: the Market (the station's order book: trade at the market or
+-- with where to go on both sides of it. Along the foot of every page is the
+-- message log (StationFrame/LogBar). Among the tabs: the Market (the station's order book: trade at the market or
 -- place an order of your own), the Factory (the station's own lines and the
 -- lines the player rents), the Hangar (what the player keeps here, and moving
 -- it to and from the ship), Sector (what was last seen of the markets within
@@ -92,6 +93,9 @@ local function tabList()
     if dock and (hideout or require("Modules.NPC.PirateLord"):ownsFence(dock)) then
         trade[#trade + 1] = { id = "fence", label = Copy.stationTabLabel("fence") }
     end
+    if dock and dock.observatory then
+        trade[#trade + 1] = { id = "conclave", label = Copy.stationTabLabel("conclave") }
+    end
     trade[#trade + 1] = { id = "nearby", label = Copy.stationTabLabel("nearby") }
     group(trade)
 
@@ -121,7 +125,7 @@ local function tabList()
     if key and not npc and PlayerStations:lines(key) > 0 then
         industry[#industry + 1] = { id = "logistics", label = Copy.stationTabLabel("logistics") }
     end
-    if npc and dock and not hideout and not dock.outpost then
+    if npc and dock and not hideout and not dock.outpost and not dock.observatory then
         industry[#industry + 1] = { id = "equity", label = Copy.stationTabLabel("equity") }
     end
     group(industry)
@@ -179,11 +183,14 @@ local function drawTab(station, W, H)
     elseif Station.tab == "fence" and Meridian.docked
         and (Meridian.docked.hideout or require("Modules.NPC.PirateLord"):ownsFence(Meridian.docked)) then
         StationTabs.fence(station, W, H)
+    elseif Station.tab == "conclave" and Meridian.docked and Meridian.docked.observatory then
+        StationTabs.conclave(station, W, H)
     elseif Station.tab == "bounties" and not owned and not (Meridian.docked and Meridian.docked.hideout) then
         StationTabs.bounties(station, W, H)
     elseif Station.tab == "relief" and not owned and not (Meridian.docked and Meridian.docked.hideout) then
         StationTabs.relief(station, W, H)
-    elseif Station.tab == "equity" and not owned and not (Meridian.docked and Meridian.docked.hideout) then
+    elseif Station.tab == "equity" and not owned
+        and not (Meridian.docked and (Meridian.docked.hideout or Meridian.docked.observatory)) then
         StationTabs.equity(station, W, H)
     elseif Station.tab == "factions" and not owned then
         StationTabs.factions(station, W, H)
@@ -226,7 +233,8 @@ local function ammoAction(station, dock)
 end
 
 --- What sort of station it is, in words, by its archetype.
-local KINDS = { tradeHub = "Trade hub", refinery = "Refinery", shipyard = "Shipyard", garrison = "Garrison", hideout = "Pirate hideout" }
+local KINDS = { tradeHub = "Trade hub", refinery = "Refinery", shipyard = "Shipyard", garrison = "Garrison", hideout = "Pirate hideout",
+    observatory = "Conclave observatory" }
 
 --- A station's archetype, as far as the pilot is to know it: the scene
 --- behind the screen and the line under its name go by it.
@@ -267,6 +275,8 @@ local function screen()
     local StationEquity = require("Modules.Economy.Managers.StationEquity")
     if dock and dock.outpost then
         facts[#facts + 1] = { label = "Owner", value = "Your outpost", color = C.ACCENT }
+    elseif dock and dock.observatory then
+        facts[#facts + 1] = { label = "Owner", value = require("Modules.Exploration.Managers.Observatories").name }
     elseif dock and StationEquity:isMajority(dock.key) then
         -- The majority's colours: the player's faction's, once founded
         local PlayerFaction = require("Modules.NPC.PlayerFaction")
@@ -283,12 +293,6 @@ local function screen()
     ---@type UIStationTabAction[]
     local actions = {
         {
-            label = require("UI.HmGui.Views.Gameplay.MessageLogPanel").shown and "Hide log" or "Log",
-            key = ControlsHelp.keyOf(GeneralActions.MessageLog),
-            enabled = true,
-            callback = function() require("UI.HmGui.Views.Gameplay.MessageLogPanel").toggle() end,
-        },
-        {
             label = missing > 0 and string.format("Repair hull  %s", PlayerWallet.format(repairCost))
                 or "Hull intact",
             enabled = missing > 0,
@@ -300,6 +304,8 @@ local function screen()
     local undockKey = ControlsHelp.keyOf(GeneralActions.Interact)
     -- How far F has been held to undock (0..1)
     local undockHeld = math.min(1, (game.interactHold or 0) / Config.ui.general.holdToConfirm)
+    local isHome = game.homeStation ~= nil and dock ~= nil and game.homeStation.key == dock.key
+    local onSetHome = dock and function() game:setHomeStation(dock) end or nil
     ---@type fun()|nil
     local front = nil
     if Station.tab == "front" and station and dock then
@@ -313,9 +319,13 @@ local function screen()
                 tabs = tabs,
                 onTab = function(id) Station.tab = id end,
                 actions = actions,
-                undockKey = undockKey,
-                undockHeld = undockHeld,
-                onUndock = function() game:undockPlayer() end,
+                header = {
+                    isHome = isHome,
+                    onSetHome = onSetHome,
+                    undockKey = undockKey,
+                    undockHeld = undockHeld,
+                    onUndock = function() game:undockPlayer() end,
+                },
             })
         end
     end
@@ -328,11 +338,13 @@ local function screen()
         active = Station.tab,
         onTab = function(id) Station.tab = id end,
         actions = actions,
-        isHome = game.homeStation ~= nil and dock ~= nil and game.homeStation.key == dock.key,
-        onSetHome = dock and function() game:setHomeStation(dock) end or nil,
+        isHome = isHome,
+        onSetHome = onSetHome,
         onUndock = function() game:undockPlayer() end,
         undockKey = undockKey,
         undockHeld = undockHeld,
+        log = game.messageLog or {},
+        logKey = ControlsHelp.keyOf(GeneralActions.MessageLog),
         body = function(W, H) drawTab(station, W, H) end,
     })
 end
@@ -364,10 +376,6 @@ Station:addContent({
 -- Dismissible item gain & reputation alerts (top-center)
 local AckAlertsPanel = require("UI.HmGui.Views.Gameplay.AckAlertsPanel")
 Station:addContent({ render = function() if not mapOpen() then AckAlertsPanel.render() end end })
-
--- Message log drawer bottom-left (toggled with L while docked)
-local MessageLogPanel = require("UI.HmGui.Views.Gameplay.MessageLogPanel")
-Station:addContent({ render = function() if not mapOpen() then MessageLogPanel.render() end end })
 
 -- What the player gains (the gain feed) and milestone banners
 local UIJuice = require("UI.HmGui.Components.Hud.UIJuice")

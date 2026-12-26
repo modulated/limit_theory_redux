@@ -162,9 +162,6 @@ files["script/Modules/Constructs/Systems/AutoPilotSystem.lua"] = {
 files["script/Modules/Constructs/Systems/TravelDriveSystem.lua"] = {
     read_globals = { Meridian = { other_fields = true, fields = { course = { read_only = false } } } },
 }
-files["script/UI/HmGui/Views/Gameplay/OverviewPanel.lua"] = {
-    read_globals = { Meridian = { other_fields = true, fields = { arrivalAction = { read_only = false } } } },
-}
 files["script/UI/HmGui/Views/MainMenu/Newgame.lua"] = {
     read_globals = { Meridian = { other_fields = true, fields = { newGameProblem = { read_only = false } } } },
 }

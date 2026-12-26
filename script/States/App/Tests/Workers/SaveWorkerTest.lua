@@ -159,6 +159,8 @@ function SaveWorkerTest:onInit()
     local origCapture = SaveGame.capture
     local origSummary = SaveGame.summary
     local currentIter = 0
+    ---@param _game Meridian
+    ---@return SaveDataTable
     SaveGame.capture = function(_game)
         return makeMinimalState(currentIter, "save\0iter" .. tostring(currentIter))
     end

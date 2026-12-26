@@ -1,8 +1,8 @@
 """Item icons, rendered: every item in res/data/items.toml as a small lit 3D object,
 packed into a single texture atlas (res/tex2d/item/atlas.png) with a Lua UV
 manifest (script/UI/HmGui/Views/Gameplay/ItemIconAtlas.lua) for station lists,
-badges and info panes. Standalone per-item PNGs (res/tex2d/item/<id>.png) can
-optionally be emitted with --standalone.
+badges and info panes. Optional standalone per-item PNGs (<id>.png) can be
+emitted to an explicit directory outside res/tex2d/item/ with --standalone DIR.
 
 Each item is a parametric model (tools/art/item_render/models.py) picked and
 coloured by tools/art/item_render/catalogue.py from the item's name, group and,
@@ -13,15 +13,16 @@ item_render/palette.py gives them all one palette.
 
 Needs numpy and Pillow. Run from the repo root:
 
-    python3 tools/art/item_renders.py               render and pack atlas
-    python3 tools/art/item_renders.py --pack-only   repack atlas from existing PNGs
-    python3 tools/art/item_renders.py --standalone  also write per-item PNGs
-    python3 tools/art/item_renders.py 6 243 Diamond only render these (ids or names)
-    python3 tools/art/item_renders.py --sheet out.png   also a contact sheet
+    python3 tools/art/item_renders.py                      render and pack atlas
+    python3 tools/art/item_renders.py 6 243 Diamond        re-render only these and repack atlas
+    python3 tools/art/item_renders.py --standalone DIR     also write per-item PNGs into DIR
+    python3 tools/art/item_renders.py --pack-only DIR      repack atlas from PNGs in DIR
+    python3 tools/art/item_renders.py --sheet out.png      also write a contact sheet
 """
 import argparse
 import math
 import os
+import re
 import sys
 import tempfile
 import time
@@ -83,6 +84,98 @@ def _paste_with_gutter(atlas, tile, x0, y0, gutter):
             atlas.paste(tr, (x0 + w - 1 + g, y0 - gy))
             atlas.paste(bl, (x0 - g, y0 + h - 1 + gy))
             atlas.paste(br, (x0 + w - 1 + g, y0 + h - 1 + gy))
+
+
+_MANIFEST_INT_RE = re.compile(r'^\s*(width|height|tileSize|padding)\s*=\s*(\d+)\s*,?\s*$', re.MULTILINE)
+_MANIFEST_UV_RE = re.compile(
+    r'\[\s*(\d+)\s*\]\s*=\s*\{\s*'
+    r'([0-9.eE+-]+)\s*,\s*([0-9.eE+-]+)\s*,\s*([0-9.eE+-]+)\s*,\s*([0-9.eE+-]+)\s*'
+    r'\}'
+)
+
+
+def parse_manifest(manifest_path=MANIFEST_PATH):
+    """Parse atlas metadata (`width`, `height`, `tileSize`, `padding`, `uvs`)
+    from `ItemIconAtlas.lua`."""
+    if not os.path.exists(manifest_path):
+        sys.exit(f'Item icon atlas manifest not found: {manifest_path}')
+    with open(manifest_path, encoding='utf-8') as f:
+        text = f.read()
+
+    meta = {m.group(1): int(m.group(2)) for m in _MANIFEST_INT_RE.finditer(text)}
+    missing_fields = [k for k in ('width', 'height', 'tileSize', 'padding') if k not in meta]
+    if missing_fields:
+        sys.exit(f'Manifest {manifest_path} is missing required field(s): {", ".join(missing_fields)}')
+
+    uvs = {}
+    for m in _MANIFEST_UV_RE.finditer(text):
+        iid = int(m.group(1))
+        uvs[iid] = (float(m.group(2)), float(m.group(3)), float(m.group(4)), float(m.group(5)))
+    if not uvs:
+        sys.exit(f'No UV entries found in manifest: {manifest_path}')
+
+    return meta['width'], meta['height'], meta['tileSize'], meta['padding'], uvs
+
+
+def extract_atlas_tiles(dst_dir, atlas_path=ATLAS_PATH, manifest_path=MANIFEST_PATH, skip_ids=None):
+    """Losslessly extract unchanged item tiles from `atlas_path` into `dst_dir`
+    using exact pixel bounds derived from `ItemIconAtlas.lua`."""
+    from PIL import Image
+
+    if not os.path.exists(atlas_path):
+        sys.exit(f'Item icon atlas not found: {atlas_path}')
+
+    width, height, tile_size, padding, uvs = parse_manifest(manifest_path)
+    if width <= 0 or height <= 0 or tile_size <= 0 or padding < 0:
+        sys.exit(
+            f'Invalid atlas metadata in {manifest_path}: '
+            f'width={width}, height={height}, tileSize={tile_size}, padding={padding}'
+        )
+
+    skip = set(skip_ids or ())
+    os.makedirs(dst_dir, exist_ok=True)
+    extracted = 0
+    with Image.open(atlas_path) as im:
+        atlas = im.convert('RGBA')
+        if atlas.size != (width, height):
+            sys.exit(
+                f'Atlas size mismatch: {atlas_path} is {atlas.size[0]}x{atlas.size[1]} '
+                f'but {manifest_path} declares {width}x{height}'
+            )
+        for iid, (u0, v0, u1, v1) in sorted(uvs.items()):
+            if iid in skip:
+                continue
+            x0 = round(u0 * width)
+            y0 = round(v0 * height)
+            x1 = round(u1 * width)
+            y1 = round(v1 * height)
+            if (x1 - x0) != tile_size or (y1 - y0) != tile_size:
+                sys.exit(
+                    f'Unexpected tile bounds for item {iid} in {manifest_path}: '
+                    f'({x0}, {y0}, {x1}, {y1}) does not match tileSize={tile_size}'
+                )
+            if x0 < 0 or y0 < 0 or x1 > width or y1 > height:
+                sys.exit(
+                    f'Out-of-bounds tile for item {iid} in {manifest_path}: '
+                    f'({x0}, {y0}, {x1}, {y1}) outside {width}x{height}'
+                )
+            tile = atlas.crop((x0, y0, x1, y1))
+            tile.save(os.path.join(dst_dir, f'{iid}.png'))
+            extracted += 1
+    return extracted
+
+
+def _validate_external_dir(path, flag):
+    """Ensure an optional standalone/pack-only directory is outside `res/tex2d/item/`."""
+    resolved = os.path.realpath(path)
+    out_real = os.path.realpath(OUT)
+    try:
+        inside = os.path.commonpath([resolved, out_real]) == out_real
+    except ValueError:
+        inside = False
+    if inside:
+        sys.exit(f'{flag} directory must be outside {os.path.relpath(OUT, ROOT)}: {path}')
+    return resolved
 
 
 def pack_atlas(items, src_dir, atlas_path=ATLAS_PATH, manifest_path=MANIFEST_PATH, gutter=GUTTER):
@@ -162,7 +255,7 @@ def pack_atlas(items, src_dir, atlas_path=ATLAS_PATH, manifest_path=MANIFEST_PAT
     )
 
 
-def sheet(items, path, src_dir=OUT):
+def sheet(items, path, src_dir):
     from PIL import Image, ImageDraw
     cols = 16
     rows = (len(items) + cols - 1) // cols
@@ -178,12 +271,35 @@ def sheet(items, path, src_dir=OUT):
     im.save(path)
 
 
+def _render_and_pack(items, mods, pick, work_dir, jobs, gutter, sheet_path, is_partial):
+    if is_partial:
+        skip_ids = {it['id'] for it in pick}
+        extracted = extract_atlas_tiles(work_dir, skip_ids=skip_ids)
+        print(f'Extracted {extracted} unchanged tiles from {os.path.relpath(ATLAS_PATH, ROOT)}', flush=True)
+    with Pool(jobs) as pool:
+        for iid, name, model, dt in pool.imap_unordered(
+            job, [(it, mods.get(it['name']), work_dir) for it in pick]
+        ):
+            print(f'{iid:4d} {name:34s} {model:12s} {dt:5.1f}s', flush=True)
+    pack_atlas(items, work_dir, gutter=gutter)
+    if sheet_path:
+        sheet(items, sheet_path, src_dir=work_dir)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('only', nargs='*', help='item ids or names')
+    ap.add_argument('only', nargs='*', help='item ids or names (re-renders only these and repacks existing atlas)')
     ap.add_argument('--sheet', help='write a contact sheet of every item here')
-    ap.add_argument('--standalone', action='store_true', help='also write standalone res/tex2d/item/<id>.png files')
-    ap.add_argument('--pack-only', action='store_true', help='pack existing PNGs into the atlas without rendering')
+    ap.add_argument(
+        '--standalone',
+        metavar='DIR',
+        help='also write standalone <id>.png files into DIR (must be outside res/tex2d/item/)',
+    )
+    ap.add_argument(
+        '--pack-only',
+        metavar='DIR',
+        help='pack existing <id>.png files from DIR into the atlas without rendering (must be outside res/tex2d/item/)',
+    )
     ap.add_argument('--gutter', type=int, default=GUTTER, help='edge-clamped gutter pixels around each tile')
     ap.add_argument('--jobs', type=int, default=os.cpu_count())
     a = ap.parse_args()
@@ -191,33 +307,23 @@ def main():
     os.makedirs(OUT, exist_ok=True)
 
     if a.pack_only:
-        pack_atlas(items, OUT, gutter=a.gutter)
+        src_dir = _validate_external_dir(a.pack_only, '--pack-only')
+        pack_atlas(items, src_dir, gutter=a.gutter)
         if a.sheet:
-            sheet(items, a.sheet, src_dir=OUT)
+            sheet(items, a.sheet, src_dir=src_dir)
         return
 
     pick = [it for it in items if not a.only or str(it['id']) in a.only or it['name'] in a.only]
-    write_standalone = a.standalone or bool(a.only)
-    if write_standalone:
-        render_dir = OUT
-        with Pool(a.jobs) as pool:
-            for iid, name, model, dt in pool.imap_unordered(
-                job, [(it, mods.get(it['name']), render_dir) for it in pick]
-            ):
-                print(f'{iid:4d} {name:34s} {model:12s} {dt:5.1f}s', flush=True)
-        pack_atlas(items, render_dir, gutter=a.gutter)
-        if a.sheet:
-            sheet(items, a.sheet, src_dir=render_dir)
+    if a.only and not pick:
+        sys.exit(f'No items matched: {", ".join(a.only)}')
+
+    if a.standalone:
+        standalone_dir = _validate_external_dir(a.standalone, '--standalone')
+        os.makedirs(standalone_dir, exist_ok=True)
+        _render_and_pack(items, mods, pick, standalone_dir, a.jobs, a.gutter, a.sheet, bool(a.only))
     else:
         with tempfile.TemporaryDirectory(prefix='item_renders_') as tmp_dir:
-            with Pool(a.jobs) as pool:
-                for iid, name, model, dt in pool.imap_unordered(
-                    job, [(it, mods.get(it['name']), tmp_dir) for it in pick]
-                ):
-                    print(f'{iid:4d} {name:34s} {model:12s} {dt:5.1f}s', flush=True)
-            pack_atlas(items, tmp_dir, gutter=a.gutter)
-            if a.sheet:
-                sheet(items, a.sheet, src_dir=tmp_dir)
+            _render_and_pack(items, mods, pick, tmp_dir, a.jobs, a.gutter, a.sheet, bool(a.only))
 
 
 if __name__ == '__main__':

@@ -767,6 +767,7 @@ local function setGuns(game, contract, hunt)
             })
         if gun then
             guns[#guns + 1] = gun
+            ---@return NpcAction
             gun.mind = function(self)
                 local ship, here = game.playerShip, game:shipPosition()
                 if hunt.guns and ship and here and Common.playerSeen(game)
@@ -832,6 +833,7 @@ local function launch(game, contract, hunt)
         if drone then
             drone.minor = true
             out[#out + 1] = drone
+            ---@return NpcAction
             drone.mind = function()
                 local ship = game.playerShip
                 if ship and Common.playerSeen(game) then

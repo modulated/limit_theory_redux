@@ -325,8 +325,6 @@
     <div class="card" id="c-verts"><div class="label">Vertices / Frame</div><div class="value">-</div><div class="sub">GPU vertex load</div></div>
     <div class="card" id="c-commands"><div class="label">Render Commands / f</div><div class="value">-</div><div class="sub"></div></div>
     <div class="card" id="c-shader"><div class="label">Shader Binds</div><div class="value">-</div><div class="sub">total / redundant / distinct</div></div>
-    <div class="card" id="c-texbind"><div class="label">Texture Binds</div><div class="value">-</div><div class="sub">calls / skipped</div></div>
-    <div class="card" id="c-uniform"><div class="label">Uniform Cache</div><div class="value">-</div><div class="sub">hits / misses</div></div>
     <div class="card" id="c-procmem"><div class="label">Process Memory</div><div class="value">-</div><div class="sub">growth / virtual</div></div>
     <div class="card" id="c-gcmem"><div class="label">Lua GC Memory</div><div class="value">-</div><div class="sub">step / emergency</div></div>
     <div class="card" id="c-sendblock"><div class="label">Channel / Sync</div><div class="value">-</div><div class="sub">high-water / send block</div></div>
@@ -738,7 +736,6 @@ function computeDiagnosis() {
   if ((last.shader_bind_commands || 0) > 50 && (last.shader_redundant_binds / last.shader_bind_commands) > 0.4) {
     notes.push(`Redundant shader binds: ${fmt(last.shader_redundant_binds)}/${fmt(last.shader_bind_commands)}.`);
   }
-  if ((last.uniform_cache_misses || 0) > 200) notes.push(`Uniform cache misses: ${fmt(last.uniform_cache_misses)}/f.`);
   if ((last.channel_high_water || 0) > 6000) notes.push(`Render command channel near capacity (${last.channel_high_water}/8192).`);
 
   if (computedTree && computedTree.flat.length) {
@@ -1472,12 +1469,6 @@ async function poll() {
     $('c-shader').querySelector('.sub').textContent = `${redPct.toFixed(0)}% redundant (${fmt(s.shader_redundant_binds)})`;
     $('c-shader').className = 'card ' + (redPct > 60 ? 'bad' : redPct > 25 ? 'warn' : 'good');
 
-    $('c-texbind').querySelector('.value').textContent = `${fmt(s.texture_bind_calls)} / ${fmt(s.texture_binds_skipped)}`;
-    $('c-texbind').querySelector('.sub').textContent = `invalidations ${fmt(s.texture_cache_invalidations)}`;
-
-    $('c-uniform').querySelector('.value').textContent = `${fmt(s.uniform_cache_hits)} / ${fmt(s.uniform_cache_misses)}`;
-    $('c-uniform').className = 'card ' + (s.uniform_cache_misses > 100 ? 'warn' : 'good');
-
     $('c-sendblock').querySelector('.value').textContent = `${fmt(s.channel_high_water)} / 8192`;
     $('c-sendblock').querySelector('.sub').textContent = `blocked ${fmt(s.send_blocked_us)} µs (${fmt(s.send_block_count)}x) · fif ${fmt(s.frames_in_flight)}`;
     $('c-sendblock').className = 'card ' + (s.channel_high_water >= 8000 ? 'bad' : s.channel_high_water >= 4000 ? 'warn' : 'good');
@@ -1658,7 +1649,7 @@ async function copyAISummary() {
     `- **Breakdown:** main_starve=${(d.starveMs || 0).toFixed(2)}ms (${(d.starvePct || 0).toFixed(0)}%), render_exec=${(d.renderExecMs || 0).toFixed(2)}ms (${(d.execPct || 0).toFixed(0)}%), present=${(d.presentMs || 0).toFixed(2)}ms` + (d.gpuMs != null ? `, gpu=${d.gpuMs.toFixed(2)}ms` : ''),
   ];
   if (last) {
-    lines.push(`- **Render Load:** commands=${last.commands}/f, draws=${last.draw_calls}/f (mesh=${last.draw_mesh_calls}, imm=${last.draw_immediate_calls}, inst=${last.draw_instanced_calls}), verts=${fmt(last.vertices_drawn)}, state=${last.state_changes}, shader_binds=${last.shader_bind_commands} (${last.shader_redundant_binds} redundant, ${last.shader_distinct_programs} distinct), uniform_misses=${last.uniform_cache_misses}, channel_hw=${last.channel_high_water}/8192`);
+    lines.push(`- **Render Load:** commands=${last.commands}/f, draws=${last.draw_calls}/f (mesh=${last.draw_mesh_calls}, imm=${last.draw_immediate_calls}, inst=${last.draw_instanced_calls}), verts=${fmt(last.vertices_drawn)}, state=${last.state_changes}, shader_binds=${last.shader_bind_commands} (${last.shader_redundant_binds} redundant, ${last.shader_distinct_programs} distinct), channel_hw=${last.channel_high_water}/8192`);
   }
   if (procMemHistory.length > 1) {
     const n = procMemHistory.length;

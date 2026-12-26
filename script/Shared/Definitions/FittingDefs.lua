@@ -27,7 +27,7 @@ local Weapon = Enums.Weapon
 local Size = Weapon.MountSizeClass
 
 local FIELDS = { "id", "name", "item", "slot", "description", "weapon", "size", "class", "effects", "ability", "tool",
-    "prize", "blackMarket", "forbidden", "line", "rank", "pattern", "keystone" }
+    "prize", "blackMarket", "conclave", "forbidden", "line", "rank", "pattern", "keystone" }
 -- A module's size class (EVE's S/M/L/capital): it fits a hull of that class
 -- or bigger (Shared/Definitions/HullDefs.lua); a C module only a capital
 local CLASSES = { S = true, M = true, L = true, C = true }
@@ -73,6 +73,8 @@ for _, f in ipairs(Fields.of(file, "modules.toml"):subList("module", "module", F
         prize = f:optBool("prize"),
         -- Sold only by pirate fences (no recipe makes it; data-check knows)
         blackMarket = f:optBool("blackMarket"),
+        -- Sold only by the Conclave's observatories (no recipe makes it; data-check knows)
+        conclave = f:optBool("conclave"),
         -- Outlawed everywhere: found, or built from a recipe found
         forbidden = f:optBool("forbidden"),
     }
@@ -87,7 +89,7 @@ for _, f in ipairs(Fields.of(file, "modules.toml"):subList("module", "module", F
     -- fitting and then builds it (SovereignResearch; no recipe makes it)
     def.pattern = f:optStr("pattern")
     -- Won, sold by a fence, awarded or researched: kept off the markets and the haulers
-    if def.prize or def.line or def.pattern or def.forbidden then item.prize = true end
+    if def.prize or def.line or def.pattern or def.forbidden or def.conclave then item.prize = true end
     if slot == Slot.Weapon then
         def.sizeClass = Size[f:oneOf("size", Size)]
         if f:get("effects") or f:get("ability") or f:get("keystone") then
