@@ -5,6 +5,7 @@ local ModuleTraits = require("Modules.Constructs.Systems.ModuleTraits")
 local FeedbackCue = require("Shared.Audio.FeedbackCue")
 local Units = require("Shared.Units")
 local Factions = require("Modules.NPC.Factions")
+local FittingDefinition = require("Shared.Types.FittingDefinition")
 
 --- The modules that do something on command.
 ---
@@ -198,6 +199,25 @@ end
 
 ---@alias AbilityFittingLike FittingDefinition|{ displayName?: string, ability: { key: string, cooldown?: number, duration?: number, magnitude?: number } }
 
+--- Resolve a human-readable label for an active module: `fitting.displayName`
+--- first, then the generic fallback descriptor in `FittingDefinition.ABILITIES`,
+--- then the raw `abilityKey`.
+---@param fitting AbilityFittingLike|nil
+---@param abilityKey? string
+---@return string
+local function abilityLabel(fitting, abilityKey)
+    local displayName = fitting and fitting.displayName
+    if type(displayName) == "string" and displayName ~= "" then
+        return displayName
+    end
+    local key = abilityKey or (fitting and fitting.ability and fitting.ability.key)
+    local descriptor = key and FittingDefinition.ABILITIES[key] or nil
+    if descriptor and type(descriptor.name) == "string" and descriptor.name ~= "" then
+        return descriptor.name
+    end
+    return key or "Module"
+end
+
 --- Whether any bank of a capacitor has room for charge.
 ---@param capacitor WeaponCapacitorComponent
 ---@return boolean
@@ -255,16 +275,17 @@ HANDLERS.shieldBoost = function(ship, fitting, game)
     end
     local restored = math.min(maximum - current, maximum * (fitting.ability.magnitude or 0.5) * mult)
     defense:setCurrentShield(current + restored)
+    local label = abilityLabel(fitting, "shieldBoost")
     if overcharged then
         emitAbilityFeedback(ship, game,
-            string.format("Shield booster (Aegis Phial): +%d shield, regen unlocked",
-                math.floor(restored)),
+            string.format("%s (Aegis Phial): +%d shield, regen unlocked",
+                label, math.floor(restored)),
             { 0.45, 0.95, 1.0 })
     else
         emitAbilityFeedback(ship, game,
-            string.format("Shield booster: +%d shield", math.floor(restored)),
+            string.format("%s: +%d shield", label, math.floor(restored)),
             { 0.6, 0.9, 1.0 },
-            "shield booster surge",
+            string.format("%s surge", label),
             { 0.55, 0.88, 1.0 })
     end
     return true
@@ -280,11 +301,12 @@ HANDLERS.afterburner = function(ship, fitting, game)
     local flight = ship:get(ConstructComponents.ShipFlightControl)
     if not flight then return false, "nothing to burn with" end
     flight.abilityThrustScale = fitting.ability.magnitude or 2.0
+    local label = abilityLabel(fitting, "afterburner")
     emitAbilityFeedback(ship, game,
-        string.format("Emberwake Burner: %g× thrust for %gs",
-            flight.abilityThrustScale, fitting.ability.duration or 5),
+        string.format("%s: %g× thrust for %gs",
+            label, flight.abilityThrustScale, fitting.ability.duration or 5),
         { 0.6, 0.9, 1.0 },
-        "afterburner surge",
+        string.format("%s surge", label),
         { 0.6, 0.9, 1.0 })
     return true
 end
@@ -303,10 +325,11 @@ HANDLERS.repairPulse = function(ship, fitting, game)
     if current >= maximum then return false, "the hull needs no repair" end
     local repaired = math.min(maximum - current, maximum * (fitting.ability.magnitude or 0.2))
     health:setCurrentHealth(current + repaired)
+    local label = abilityLabel(fitting, "repairPulse")
     emitAbilityFeedback(ship, game,
-        string.format("Repair pulse: +%d hull", math.floor(repaired)),
+        string.format("%s: +%d hull", label, math.floor(repaired)),
         { 0.6, 0.9, 1.0 },
-        "hull repair pulse",
+        string.format("%s active", label),
         { 0.6, 0.9, 1.0 })
     return true
 end
@@ -349,14 +372,15 @@ end
 ---@return boolean, string|nil
 HANDLERS.chaff = function(ship, fitting, game)
     local flight = ship:get(ConstructComponents.ShipFlightControl)
-    if not flight then return false, "Flight systems are offline." end
+    if not flight then return false, "flight systems are offline" end
     local mag = fitting.ability.magnitude or 0.55
     flight.chaffStrength = mag
+    local label = abilityLabel(fitting, "chaff")
     emitAbilityFeedback(ship, game,
-        string.format("Mirage Shroud deployed: -%d%% incoming accuracy for %gs",
-            math.floor(mag * 100 + 0.5), fitting.ability.duration or 6),
+        string.format("%s deployed: -%d%% incoming accuracy for %gs",
+            label, math.floor(mag * 100 + 0.5), fitting.ability.duration or 6),
         { 0.55, 0.92, 1.0 },
-        "chaff shroud deployed",
+        string.format("%s deployed", label),
         { 0.55, 0.92, 1.0 })
     return true
 end
@@ -376,9 +400,10 @@ HANDLERS.gravTether = function(ship, fitting, game)
     local dur = fitting.ability.duration or 8
     tgtFlight.gravTetherScale = math.max(0.25, 1.0 - slow)
     tgtFlight.gravTetherUntil = Engine:getTime() + dur
+    local label = abilityLabel(fitting, "gravTether")
     emitAbilityFeedback(ship, game,
-        string.format("Maelstrom Anchor locked: -%d%% target thrust for %gs",
-            math.floor(slow * 100 + 0.5), dur),
+        string.format("%s locked: -%d%% target thrust for %gs",
+            label, math.floor(slow * 100 + 0.5), dur),
         { 0.45, 0.85, 1.0 })
     return true
 end
@@ -390,15 +415,16 @@ end
 ---@return boolean, string|nil
 HANDLERS.fireControl = function(ship, fitting, game)
     local flight = ship:get(ConstructComponents.ShipFlightControl)
-    if not flight then return false, "Flight systems are offline." end
+    if not flight then return false, "flight systems are offline" end
     local boost = fitting.ability.magnitude or 0.45
     flight.fireControlTrack = 1.0 + boost
     flight.fireControlRange = 1.0 + boost * 0.55
+    local label = abilityLabel(fitting, "fireControl")
     emitAbilityFeedback(ship, game,
-        string.format("Aether Sightline active: +%d%% tracking for %gs",
-            math.floor(boost * 100 + 0.5), fitting.ability.duration or 8),
+        string.format("%s active: +%d%% tracking for %gs",
+            label, math.floor(boost * 100 + 0.5), fitting.ability.duration or 8),
         { 0.55, 0.95, 0.85 },
-        "fire control overclock",
+        string.format("%s active", label),
         { 0.55, 0.95, 0.85 })
     return true
 end
@@ -410,14 +436,15 @@ end
 ---@return boolean, string|nil
 HANDLERS.weaponOverclock = function(ship, fitting, game)
     local flight = ship:get(ConstructComponents.ShipFlightControl)
-    if not flight then return false, "Flight systems are offline." end
+    if not flight then return false, "flight systems are offline" end
     local boost = fitting.ability.magnitude or 0.35
     flight.weaponOverclockDmg = 1.0 + boost
+    local label = abilityLabel(fitting, "weaponOverclock")
     emitAbilityFeedback(ship, game,
-        string.format("Fury Conduit engaged: +%d%% weapon damage for %gs",
-            math.floor(boost * 100 + 0.5), fitting.ability.duration or 7),
+        string.format("%s engaged: +%d%% weapon damage for %gs",
+            label, math.floor(boost * 100 + 0.5), fitting.ability.duration or 7),
         { 1.0, 0.72, 0.35 },
-        "weapon overclock active",
+        string.format("%s engaged", label),
         { 1.0, 0.68, 0.30 })
     return true
 end
@@ -430,14 +457,15 @@ end
 ---@return boolean, string|nil
 HANDLERS.damageBarrier = function(ship, fitting, game)
     local flight = ship:get(ConstructComponents.ShipFlightControl)
-    if not flight then return false, "Flight systems are offline." end
+    if not flight then return false, "flight systems are offline" end
     local reduction = math.min(0.80, math.max(0.10, fitting.ability.magnitude or 0.60))
     flight.damageBarrierMult = 1.0 - reduction
+    local label = abilityLabel(fitting, "damageBarrier")
     emitAbilityFeedback(ship, game,
-        string.format("Aegis Bastion braced: -%d%% incoming damage for %gs",
-            math.floor(reduction * 100 + 0.5), fitting.ability.duration or 5),
+        string.format("%s braced: -%d%% incoming damage for %gs",
+            label, math.floor(reduction * 100 + 0.5), fitting.ability.duration or 5),
         { 0.45, 0.90, 1.0 },
-        "damage barrier raised",
+        string.format("%s braced", label),
         { 0.45, 0.90, 1.0 })
     return true
 end
@@ -452,7 +480,7 @@ HANDLERS.gravField = function(ship, fitting, game)
     local PhysicsComponents = require("Modules.Physics.Components")
     local tr = ship:get(PhysicsComponents.Transform)
     local pos = tr and tr:getPos()
-    if not pos then return false, "Cannot determine ship position." end
+    if not pos then return false, "cannot determine ship position" end
     local slow = math.min(0.65, math.max(0.15, fitting.ability.magnitude or 0.40))
     local dur = fitting.ability.duration or 8
     local radius = 2.5 -- 25 km
@@ -475,11 +503,12 @@ HANDLERS.gravField = function(ship, fitting, game)
         end
     end
     if count == 0 then return false, "no ships within 25 km" end
+    local label = abilityLabel(fitting, "gravField")
     emitAbilityFeedback(ship, game,
-        string.format("Millstone Array: slowed %d ship%s by %d%% for %gs",
-            count, count == 1 and "" or "s", math.floor(slow * 100 + 0.5), dur),
+        string.format("%s: slowed %d ship%s by %d%% for %gs",
+            label, count, count == 1 and "" or "s", math.floor(slow * 100 + 0.5), dur),
         { 0.45, 0.85, 1.0 },
-        "graviton tether pulse",
+        string.format("%s active", label),
         { 0.45, 0.85, 1.0 })
     return true
 end
@@ -494,7 +523,7 @@ HANDLERS.interdictPulse = function(ship, fitting, game)
     local PhysicsComponents = require("Modules.Physics.Components")
     local tr = ship:get(PhysicsComponents.Transform)
     local pos = tr and tr:getPos()
-    if not pos then return false, "Cannot determine ship position." end
+    if not pos then return false, "cannot determine ship position" end
     local dur = fitting.ability.duration or 10
     local radius = 3.0 -- 30 km
     local count = 0
@@ -517,11 +546,12 @@ HANDLERS.interdictPulse = function(ship, fitting, game)
         end
     end
     if count == 0 then return false, "no targets within 30 km" end
+    local label = abilityLabel(fitting, "interdictPulse")
     emitAbilityFeedback(ship, game,
-        string.format("Interdiction Pulse: pinned %d ship%s for %gs",
-            count, count == 1 and "" or "s", dur),
+        string.format("%s: pinned %d ship%s for %gs",
+            label, count, count == 1 and "" or "s", dur),
         { 1.0, 0.68, 0.35 },
-        "interdiction pulse",
+        string.format("%s active", label),
         { 1.0, 0.68, 0.35 })
     return true
 end
@@ -537,8 +567,9 @@ HANDLERS.cloakField = function(ship, fitting, game)
     local maxC = (Config.game and Config.game.cloak and Config.game.cloak.maxCharge) or 30
     game.cloak.charge = math.min(maxC, (game.cloak.charge or 0) + bonus)
     game:setCloak(true)
+    local label = abilityLabel(fitting, "cloakField")
     emitAbilityFeedback(ship, game,
-        string.format("Nocturne Veil engaged (+%gs charge)", bonus),
+        string.format("%s engaged (+%gs charge)", label, bonus),
         { 0.55, 0.85, 1.0 })
     return true
 end
@@ -558,8 +589,11 @@ HANDLERS.onboardRefine = function(ship, fitting, game)
     if not hold then return false, "no cargo hold" end
 
     local yieldMult = math.max(0.25, math.min(0.95, fitting.ability.magnitude or 0.75))
-    local refinedBatches, totalProduced = 0, 0
-    local lastName = nil
+    local refinedBatches = 0
+    ---@type table<integer, { name: string, qty: integer }>
+    local producedById = {}
+    ---@type integer[]
+    local producedOrder = {}
 
     for _, recipe in ipairs(Productions:getAll()) do
         if recipe.class == "Refinery" and recipe.inputs and #recipe.inputs == 1 and recipe.outputs then
@@ -576,8 +610,17 @@ HANDLERS.onboardRefine = function(ship, fitting, game)
                             local qty = math.floor(runs * out.count * yieldMult)
                             if qty > 0 then
                                 hold:add(out.item.id, qty)
-                                totalProduced = totalProduced + qty
-                                lastName = out.item.displayName or out.item.name
+                                local outId = out.item.id
+                                local existing = producedById[outId]
+                                if not existing then
+                                    producedOrder[#producedOrder + 1] = outId
+                                    producedById[outId] = {
+                                        name = out.item.displayName or out.item.name or "materials",
+                                        qty = qty,
+                                    }
+                                else
+                                    existing.qty = existing.qty + qty
+                                end
                             end
                         end
                     end
@@ -590,10 +633,18 @@ HANDLERS.onboardRefine = function(ship, fitting, game)
     if refinedBatches == 0 then
         return false, "no refinable ore in cargo hold"
     end
+    ---@type string[]
+    local summaryParts = {}
+    for _, outId in ipairs(producedOrder) do
+        local entry = producedById[outId]
+        summaryParts[#summaryParts + 1] = string.format("%d %s", entry.qty, entry.name)
+    end
+    local outputSummary = #summaryParts > 0 and table.concat(summaryParts, ", ") or "0 materials"
+    local label = abilityLabel(fitting, "onboardRefine")
     emitAbilityFeedback(ship, game,
-        string.format("Orbital Foundry refined %d batch%s into %d %s (%d%% mobile yield)",
-            refinedBatches, refinedBatches == 1 and "" or "es",
-            totalProduced, lastName or "materials", math.floor(yieldMult * 100 + 0.5)),
+        string.format("%s refined %d batch%s into %s (%d%% mobile yield)",
+            label, refinedBatches, refinedBatches == 1 and "" or "es",
+            outputSummary, math.floor(yieldMult * 100 + 0.5)),
         { 0.95, 0.80, 0.40 })
     return true
 end
@@ -605,7 +656,7 @@ end
 ---@return boolean, string|nil
 HANDLERS.barrowAnchor = function(ship, fitting, game)
     local flight = ship:get(ConstructComponents.ShipFlightControl)
-    if not flight then return false, "Flight systems are offline." end
+    if not flight then return false, "flight systems are offline" end
     local cut = fitting.ability.magnitude or 0.65
     flight.rooted = 1 - cut
     emitAbilityFeedback(ship, game, string.format("Barrow Anchor down: -%d%% damage taken for %gs, engines cut",
@@ -888,7 +939,7 @@ end
 ---@return boolean, string|nil
 HANDLERS.vesperBell = function(ship, fitting, game)
     local here = game:shipPosition()
-    if not here then return false, "Cannot determine ship position." end
+    if not here then return false, "cannot determine ship position" end
     if game.cloak and game.cloak.active then game:setCloak(false) end
     local SignalTracker = require("Modules.Sensors.SignalTracker")
     local near = shipsWithin(game, require("Modules.Constructs.Systems.Deception").REACH.bell)
@@ -1022,7 +1073,7 @@ end
 ---@return boolean, string|nil
 HANDLERS.siegeAnchors = function(ship, fitting, game)
     local flight = ship:get(ConstructComponents.ShipFlightControl)
-    if not flight then return false, "Flight systems are offline." end
+    if not flight then return false, "flight systems are offline" end
     local more = fitting.ability.magnitude or 0.6
     flight.siegeRange = 1 + more
     emitAbilityFeedback(ship, game, string.format("Anchors down: guns reach %d%% farther for %gs, engines cut",
@@ -1114,8 +1165,9 @@ local ABILITY_CUES = {
 
 AbilitySystem.CUES = ABILITY_CUES
 
---- Fire an ability, if one is fitted for it (or supplied via `fittingOverride`
---- for NPCs) and it is not cooling down.
+--- Fire an ability, using `fittingOverride` when supplied (e.g. the clicked
+--- action-bar module or an NPC tactical ability) or otherwise the first fitted
+--- module for `abilityKey`, when it is not cooling down.
 ---@param ship Entity
 ---@param abilityKey string
 ---@param game Meridian|nil the game state (for messages and for what it knows)
@@ -1125,15 +1177,15 @@ function AbilitySystem:trigger(ship, abilityKey, game, fittingOverride)
     if not ship or not ship:isValid() then return false, "no ship" end
     local loadout = ship:get(ConstructComponents.Loadout)
     ---@type AbilityFittingLike|nil
-    local fitting = (loadout and loadout:findAbility(abilityKey)) or fittingOverride
+    local fitting = fittingOverride or (loadout and loadout:findAbility(abilityKey))
     if not fitting or not fitting.ability then return false, "nothing fitted for that" end
 
     local entry = self:slot(ship, abilityKey)
     if entry.timer > 0 then
-        return false, string.format("%s: %.0fs", fitting.displayName or abilityKey, entry.timer)
+        return false, string.format("%s: %.0fs", abilityLabel(fitting, abilityKey), entry.timer)
     end
     local handler = HANDLERS[abilityKey]
-    if not handler then return false, "This module cannot be activated." end
+    if not handler then return false, "this module cannot be activated" end
 
     local fired, reason = handler(ship, fitting, game)
     if not fired then return false, reason end

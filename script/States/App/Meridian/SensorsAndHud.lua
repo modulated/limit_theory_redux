@@ -107,7 +107,7 @@ function Meridian:fireFitting(index, ref)
         end
         return
     end
-    local fired, reason = AbilitySystem:trigger(self.playerShip, fitting.ability.key, self)
+    local fired, reason = AbilitySystem:trigger(self.playerShip, fitting.ability.key, self, fitting)
     if not fired and reason then
         local formatted = Copy.sentence(reason)
         if formatted ~= "" then

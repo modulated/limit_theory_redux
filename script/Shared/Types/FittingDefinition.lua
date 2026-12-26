@@ -277,7 +277,7 @@ FittingDefinition.STATS = {
 --- (as AbilitySystem applies it).
 FittingDefinition.ABILITIES = {
     shieldBoost = {
-        name = "Shield Boost",
+        name = "Shield Surge",
         ---@param a { magnitude?: number, duration?: number }
         ---@return string
         effect = function(a)
@@ -285,7 +285,7 @@ FittingDefinition.ABILITIES = {
         end,
     },
     afterburner = {
-        name = "Emberwake Burner",
+        name = "Thrust Surge",
         ---@param a { magnitude?: number, duration?: number }
         ---@return string
         effect = function(a)
@@ -317,7 +317,7 @@ FittingDefinition.ABILITIES = {
         end,
     },
     chaff = {
-        name = "Mirage Shroud",
+        name = "Decoy Shroud",
         ---@param a { magnitude?: number, duration?: number }
         ---@return string
         effect = function(a)
@@ -375,7 +375,7 @@ FittingDefinition.ABILITIES = {
         effect = function() return "sends out drones that mend you or a friend, or calls them back" end,
     },
     interdictPulse = {
-        name = "Interdiction Pulse",
+        name = "Warp Snare",
         ---@param a { magnitude?: number, duration?: number }
         ---@return string
         effect = function(a)
@@ -589,7 +589,7 @@ FittingDefinition.ABILITIES = {
         end,
     },
     onboardRefine = {
-        name = "Onboard Refinery",
+        name = "Mobile Refining",
         ---@param a { magnitude?: number, duration?: number }
         ---@return string
         effect = function(a)
@@ -678,7 +678,11 @@ function FittingDefinition:attributes()
     local ability = self.ability
     if ability then
         local kind = FittingDefinition.ABILITIES[ability.key]
-        out[#out + 1] = { label = "Active: " .. (kind and kind.name or tostring(ability.key)),
+        local displayName = self.displayName
+        local labelName = (type(displayName) == "string" and displayName ~= "") and displayName
+            or (kind and kind.name)
+            or tostring(ability.key)
+        out[#out + 1] = { label = "Active: " .. labelName,
             value = kind and kind.effect(ability) or "", tone = "good" }
         out[#out + 1] = { label = "Cooldown", value = string.format("%gs", ability.cooldown or 0), tone = "normal" }
     end
