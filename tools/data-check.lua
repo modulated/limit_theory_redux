@@ -268,6 +268,7 @@ local HULL_CLASS_ORDER = { "S", "M", "L", "C" }
 local hullBands = {}
 ---@type table<string, { hull: HullDefinition, item: ItemDefinition }>
 local hullByName = {}
+---@type number
 local maxFreighterHold = 6400
 for _, h in ipairs(Hulls:getAll()) do
     local item = Items:getDefinition(h.itemId)
