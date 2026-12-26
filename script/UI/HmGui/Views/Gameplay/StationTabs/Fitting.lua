@@ -7,6 +7,7 @@ local FitPreview = require("UI.HmGui.Views.Gameplay.StationTabs.FitPreview")
 local ShipPlan = require("UI.HmGui.Views.Gameplay.StationTabs.ShipPlan")
 local E = require("UI.HmGui.Styles.EdgeStyle").color
 local ItemTiers = require("Shared.Definitions.ItemTiers")
+local UiGlossary = require("Shared.Definitions.UiGlossary")
 local ItemTooltip = require("UI.HmGui.Components.Hud.ItemTooltip")
 local RichText = require("UI.HmGui.Components.Hud.RichText")
 local WeaponGroupTable = require("UI.HmGui.Components.WeaponGroupTable")
@@ -422,15 +423,15 @@ function StationTabs.fitting(_station, W, H)
     local class = loadout.hullClass or "S"
     for slot = 1, loadout:getModuleSlots() do
         inside[#inside + 1] = { kind = "module", id = "module:" .. slot, slot = slot, size = class,
-            label = "Module " .. slot, fitted = loadout:getModule(slot) }
+            label = UiGlossary.slotBadge("module") .. " " .. slot, fitted = loadout:getModule(slot) }
     end
     for slot = 1, loadout:getAuxiliarySlots() do
         inside[#inside + 1] = { kind = "auxiliary", id = "aux:" .. slot, slot = slot, size = class,
-            label = "Auxiliary " .. slot, fitted = loadout:getAuxiliary(slot) }
+            label = UiGlossary.slotBadge("auxiliary") .. " " .. slot, fitted = loadout:getAuxiliary(slot) }
     end
     for slot = 1, loadout:getKeystoneSlots() do
         inside[#inside + 1] = { kind = "keystone", id = "key:" .. slot, slot = slot, size = class,
-            label = "Keystone", fitted = loadout:getKeystone(slot) }
+            label = UiGlossary.slotBadge("keystone"), fitted = loadout:getKeystone(slot) }
     end
     ---@type FittingSlotRow[]
     local slots = {}
