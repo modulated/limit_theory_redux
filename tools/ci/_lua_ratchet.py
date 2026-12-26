@@ -8,20 +8,22 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import NamedTuple
 
 _TAG_RE = re.compile(r"---@(param|return|field|type|cast|overload|alias|generic)\b(.*)$")
-_PARAM_HEAD_RE = re.compile(r"^(?:[A-Za-z_][A-Za-z0-9_]*|\.\.\.)\??\s+")
+_PARAM_HEAD_RE = re.compile(r"(?:[A-Za-z_][A-Za-z0-9_]*|\.\.\.)\??\s+")
 _FIELD_HEAD_RE = re.compile(
-    r"^(?:(?:public|private|protected|package)\s+)?"
+    r"(?:(?:public|private|protected|package)\s+)?"
     r"(?:(?P<bracket>\[[^\]]+\])|[A-Za-z_][A-Za-z0-9_]*)\??\s+"
 )
-_CAST_HEAD_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.\[\]]*\s+(?:[+-]\s*)?")
-_ALIAS_HEAD_RE = re.compile(r"^(?P<name>[A-Za-z_][A-Za-z0-9_]*)\s+")
+_CAST_HEAD_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_.\[\]]*\s+(?:[+-]\s*)?")
+_ALIAS_HEAD_RE = re.compile(r"(?P<name>[A-Za-z_][A-Za-z0-9_]*)\s+")
 _GENERIC_NAME_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
-_IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\??")
+_IDENT_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\??")
 _LONG_OPEN_RE = re.compile(r"\[(=*)\[")
 _INLINE_AS_HEAD_RE = re.compile(r"^\s*(@as)\b")
 _STRING_LIT_RE = re.compile(r'"[^"]*"|\'[^\']*\'')
+_SCAN_TYPE_SKIP_RE = re.compile(r"[^\s,\"'<>()\[\]{}#]+")
 
 
 def scan_one_type(s: str, start: int) -> int:
@@ -29,7 +31,13 @@ def scan_one_type(s: str, start: int) -> int:
     n = len(s)
     i = start
     depth = 0
+    skip_match = _SCAN_TYPE_SKIP_RE.match
     while i < n:
+        m = skip_match(s, i)
+        if m is not None:
+            i = m.end()
+            if i >= n:
+                break
         ch = s[i]
         if ch in "\"'":
             quote = ch
@@ -89,45 +97,45 @@ def type_spans(
         i += 1
 
     if tag == "param":
-        m = _PARAM_HEAD_RE.match(rest[i:])
+        m = _PARAM_HEAD_RE.match(rest, i)
         if not m:
             return []
-        i += m.end()
+        i = m.end()
         end = scan_one_type(rest, i)
         return [(base_offset + i, base_offset + end)] if end > i else []
 
     if tag == "field":
-        m = _FIELD_HEAD_RE.match(rest[i:])
+        m = _FIELD_HEAD_RE.match(rest, i)
         if not m:
             return []
         spans: list[tuple[int, int]] = []
         if m.group("bracket"):
             # Include bracketed index key type (e.g. `---@field [any] string`)
-            b_start = i + m.start("bracket") + 1
-            b_end = i + m.end("bracket") - 1
+            b_start = m.start("bracket") + 1
+            b_end = m.end("bracket") - 1
             if b_end > b_start:
                 spans.append((base_offset + b_start, base_offset + b_end))
-        i += m.end()
+        i = m.end()
         end = scan_one_type(rest, i)
         if end > i:
             spans.append((base_offset + i, base_offset + end))
         return spans
 
     if tag == "cast":
-        m = _CAST_HEAD_RE.match(rest[i:])
+        m = _CAST_HEAD_RE.match(rest, i)
         if not m:
             return []
-        i += m.end()
+        i = m.end()
         end = scan_one_type(rest, i)
         return [(base_offset + i, base_offset + end)] if end > i else []
 
     if tag == "alias":
-        m = _ALIAS_HEAD_RE.match(rest[i:])
+        m = _ALIAS_HEAD_RE.match(rest, i)
         if not m:
             return []
         if excluded_aliases and m.group("name") in excluded_aliases:
             return []
-        i += m.end()
+        i = m.end()
         end = scan_one_type(rest, i)
         return [(base_offset + i, base_offset + end)] if end > i else []
 
@@ -199,9 +207,9 @@ def type_spans(
             i += 1
             continue
         # Optional return value name before a comma (e.g. `---@return string key, any val`)
-        m = _IDENT_RE.match(rest[i:])
+        m = _IDENT_RE.match(rest, i)
         if m:
-            j = i + m.end()
+            j = m.end()
             while j < n and rest[j].isspace():
                 j += 1
             if j < n and rest[j] == ",":
@@ -213,6 +221,8 @@ def type_spans(
 
 def inline_as_spans(line: str) -> list[tuple[int, int, int]]:
     """Return (at_offset, start, end) offsets of type expressions inside inline `--[[@as ...]]` casts."""
+    if "@as" not in line:
+        return []
     spans: list[tuple[int, int, int]] = []
     n = len(line)
     i = 0
@@ -268,6 +278,14 @@ def _find_doc_tag(line: str) -> tuple[str, str, int] | None:
 
     Returns `(tag, rest, base_offset)` if found, or `None`.
     """
+    if "---@" not in line:
+        return None
+    stripped = line.lstrip()
+    if stripped.startswith("---@"):
+        m = _TAG_RE.match(line, len(line) - len(stripped))
+        if m:
+            return (m.group(1), m.group(2), m.start(2))
+        return None
     n = len(line)
     i = 0
     while i < n:
@@ -312,38 +330,114 @@ def _find_doc_tag(line: str) -> tuple[str, str, int] | None:
 
 def mask_string_literals(segment: str) -> str:
     """Replace quoted string literal types with spaces of equal length."""
+    if '"' not in segment and "'" not in segment:
+        return segment
     return _STRING_LIT_RE.sub(lambda m: " " * len(m.group(0)), segment)
+
+
+class AnnotationLineSpans(NamedTuple):
+    """Pre-extracted masked type spans for a single Lua source line."""
+
+    line_no: int
+    stripped: str
+    doc_tag: str | None
+    alias_name: str | None
+    doc_spans: tuple[tuple[int, str], ...]
+    as_spans: tuple[tuple[int, str], ...]
+
+
+_TUPLE_NEW = tuple.__new__
+
+
+def extract_annotation_spans(text: str) -> tuple[AnnotationLineSpans, ...]:
+    """Extract all doc-comment and inline `--[[@as ...]]` masked type spans once per file."""
+    if "---@" not in text and "@as" not in text:
+        return ()
+    entries: list[AnnotationLineSpans] = []
+    append = entries.append
+    span_cls = AnnotationLineSpans
+    tuple_new = _TUPLE_NEW
+    for line_no, line in enumerate(text.splitlines(), start=1):
+        has_doc = "---@" in line
+        has_as = "@as" in line
+        if not has_doc and not has_as:
+            continue
+        doc_tag_name: str | None = None
+        alias_name: str | None = None
+        doc_spans: tuple[tuple[int, str], ...] = ()
+        if has_doc:
+            doc_tag = _find_doc_tag(line)
+            if doc_tag is not None:
+                tag, rest, base_offset = doc_tag
+                doc_tag_name = tag
+                if tag == "alias":
+                    m_alias = _ALIAS_HEAD_RE.match(rest.lstrip())
+                    if m_alias:
+                        alias_name = m_alias.group("name")
+                raw_doc_spans = type_spans(tag, rest, base_offset)
+                if raw_doc_spans:
+                    if len(raw_doc_spans) == 1:
+                        s0, e0 = raw_doc_spans[0]
+                        doc_spans = ((s0, mask_string_literals(line[s0:e0])),)
+                    else:
+                        doc_spans = tuple(
+                            (start, mask_string_literals(line[start:end]))
+                            for start, end in raw_doc_spans
+                        )
+        as_spans: tuple[tuple[int, str], ...] = ()
+        if has_as:
+            raw_as_spans = inline_as_spans(line)
+            if raw_as_spans:
+                if len(raw_as_spans) == 1:
+                    _, s0, e0 = raw_as_spans[0]
+                    as_spans = ((s0, mask_string_literals(line[s0:e0])),)
+                else:
+                    as_spans = tuple(
+                        (start, mask_string_literals(line[start:end]))
+                        for _at_offset, start, end in raw_as_spans
+                    )
+        if doc_spans or as_spans:
+            append(
+                tuple_new(
+                    span_cls,
+                    (line_no, line.strip(), doc_tag_name, alias_name, doc_spans, as_spans),
+                )
+            )
+    return tuple(entries)
 
 
 def scan_token(
     text: str,
     token_re: re.Pattern[str],
     excluded_aliases: frozenset[str] | set[str] | None = None,
+    *,
+    spans: Sequence[AnnotationLineSpans] | None = None,
 ) -> list[tuple[int, int, str, str]]:
     """Find every LuaLS type annotation line matching `token_re` inside a type expression.
 
     Returns `(line_no, col_1based, tag, stripped_line)` tuples, ignoring prose
     descriptions and quoted string literal types.
     """
+    line_spans = extract_annotation_spans(text) if spans is None else spans
     found: list[tuple[int, int, str, str]] = []
-    for line_no, line in enumerate(text.splitlines(), start=1):
+    for entry in line_spans:
         matched = False
-        doc_tag = _find_doc_tag(line)
-        if doc_tag is not None:
-            tag, rest, base_offset = doc_tag
-            for start, end in type_spans(tag, rest, base_offset, excluded_aliases=excluded_aliases):
-                segment = mask_string_literals(line[start:end])
+        if (
+            entry.doc_tag is not None
+            and entry.doc_spans
+            and not (excluded_aliases and entry.alias_name in excluded_aliases)
+        ):
+            for start, segment in entry.doc_spans:
                 hit = token_re.search(segment)
                 if hit:
-                    found.append((line_no, start + hit.start() + 1, tag, line.strip()))
+                    found.append((entry.line_no, start + hit.start() + 1, entry.doc_tag, entry.stripped))
                     matched = True
                     break
-        if not matched:
-            for _at_offset, start, end in inline_as_spans(line):
-                segment = mask_string_literals(line[start:end])
+        if not matched and entry.as_spans:
+            for start, segment in entry.as_spans:
                 hit = token_re.search(segment)
                 if hit:
-                    found.append((line_no, start + hit.start() + 1, "as", line.strip()))
+                    found.append((entry.line_no, start + hit.start() + 1, "as", entry.stripped))
                     break
     return found
 

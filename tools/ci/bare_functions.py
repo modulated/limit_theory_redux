@@ -27,9 +27,10 @@ Every finding is enforced strictly with zero allowance.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 
-from _lua_ratchet import _find_doc_tag, inline_as_spans, mask_string_literals, type_spans
+from _lua_ratchet import AnnotationLineSpans, extract_annotation_spans
 
 EXCLUDED_VALUE_UNION_ALIASES: frozenset[str] = frozenset({
     "RefValue",
@@ -173,7 +174,9 @@ def _find_untyped_fun_param(segment: str) -> int | None:
 
 def _find_in_segment(segment: str) -> int | None:
     """Return the 0-based offset of a bare `function` token or untyped `fun(...)` param/return."""
-    bare_hit = _BARE_FUNCTION_RE.search(segment)
+    if "fun" not in segment:
+        return None
+    bare_hit = _BARE_FUNCTION_RE.search(segment) if "function" in segment else None
     untyped_offset = _find_untyped_fun_param(segment)
     if bare_hit is not None and untyped_offset is not None:
         return min(bare_hit.start(), untyped_offset)
@@ -182,31 +185,33 @@ def _find_in_segment(segment: str) -> int | None:
     return untyped_offset
 
 
-def scan(text: str) -> list[BareFunction]:
+def scan(
+    text: str,
+    *,
+    spans: Sequence[AnnotationLineSpans] | None = None,
+) -> list[BareFunction]:
     """Every `---@param`, `---@return`, `---@field`, `---@type`, `---@cast`, `---@overload`, `---@alias`, or `--[[@as ...]]` with a bare `function` type or untyped `fun(...)` param/return."""
+    if "fun" not in text:
+        return []
+    line_spans = extract_annotation_spans(text) if spans is None else spans
     found: list[BareFunction] = []
-    for line_no, line in enumerate(text.splitlines(), start=1):
+    for entry in line_spans:
         matched = False
-        doc_tag = _find_doc_tag(line)
-        if doc_tag is not None:
-            tag, rest, base_offset = doc_tag
-            for start, end in type_spans(
-                tag,
-                rest,
-                base_offset,
-                excluded_aliases=EXCLUDED_VALUE_UNION_ALIASES,
-            ):
-                segment = mask_string_literals(line[start:end])
+        if (
+            entry.doc_tag is not None
+            and entry.doc_spans
+            and entry.alias_name not in EXCLUDED_VALUE_UNION_ALIASES
+        ):
+            for start, segment in entry.doc_spans:
                 offset = _find_in_segment(segment)
                 if offset is not None:
-                    found.append(BareFunction(line=line_no, col=start + offset + 1, tag=tag, snippet=line.strip()))
+                    found.append(BareFunction(line=entry.line_no, col=start + offset + 1, tag=entry.doc_tag, snippet=entry.stripped))
                     matched = True
                     break
-        if not matched:
-            for _at_offset, start, end in inline_as_spans(line):
-                segment = mask_string_literals(line[start:end])
+        if not matched and entry.as_spans:
+            for start, segment in entry.as_spans:
                 offset = _find_in_segment(segment)
                 if offset is not None:
-                    found.append(BareFunction(line=line_no, col=start + offset + 1, tag="as", snippet=line.strip()))
+                    found.append(BareFunction(line=entry.line_no, col=start + offset + 1, tag="as", snippet=entry.stripped))
                     break
     return found

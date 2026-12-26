@@ -20,6 +20,7 @@ Every finding is enforced strictly with zero allowance.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from _lua_ratchet import type_spans
@@ -42,31 +43,34 @@ class UnannotatedPcallCapture:
 
 
 def _parse_lhs_targets(
-    code: list[untyped_params.Token],
+    stream: untyped_params.TokenStream,
     eq_index: int,
 ) -> tuple[list[str], int] | None:
     """Walk backwards from `=` to extract `(target_names, stmt_line)`."""
+    vals = stream.vals
+    line_of = stream.line_of
+    name_chars = untyped_params._NAME_FIRST_CHARS
     j = eq_index - 1
     if j < 0:
         return None
 
     targets_rev: list[str] = []
-    stmt_line = code[eq_index].line
+    stmt_line = line_of(eq_index)
 
     while j >= 0:
-        tok = code[j]
-        if tok.kind == "name" and tok.value not in _STMT_KEYWORDS:
-            targets_rev.append(tok.value)
-            stmt_line = tok.line
+        val = vals[j]
+        if val[0] in name_chars and val not in _STMT_KEYWORDS:
+            targets_rev.append(val)
+            stmt_line = line_of(j)
             j -= 1
-        elif tok.kind == "op" and tok.value == "]":
+        elif val == "]":
             # Indexed LHS like `t[k]`: skip balanced `[...]` back to base.
             depth = 1
             j -= 1
             while j >= 0 and depth > 0:
-                if code[j].kind == "op" and code[j].value == "]":
+                if vals[j] == "]":
                     depth += 1
-                elif code[j].kind == "op" and code[j].value == "[":
+                elif vals[j] == "[":
                     depth -= 1
                 j -= 1
             if depth != 0:
@@ -77,35 +81,35 @@ def _parse_lhs_targets(
 
         # Skip any member/index chain prefix on this LHS target (`a.b.c`, `a[k].b`).
         while j >= 0:
-            if code[j].kind == "op" and code[j].value == ".":
+            if vals[j] == ".":
                 j -= 1
-                if j >= 0 and code[j].kind == "name" and code[j].value not in _STMT_KEYWORDS:
-                    stmt_line = code[j].line
+                if j >= 0 and vals[j][0] in name_chars and vals[j] not in _STMT_KEYWORDS:
+                    stmt_line = line_of(j)
                     j -= 1
                 else:
                     break
-            elif code[j].kind == "op" and code[j].value == "]":
+            elif vals[j] == "]":
                 depth = 1
                 j -= 1
                 while j >= 0 and depth > 0:
-                    if code[j].kind == "op" and code[j].value == "]":
+                    if vals[j] == "]":
                         depth += 1
-                    elif code[j].kind == "op" and code[j].value == "[":
+                    elif vals[j] == "[":
                         depth -= 1
                     j -= 1
-                if j >= 0 and code[j].kind == "name" and code[j].value not in _STMT_KEYWORDS:
-                    stmt_line = code[j].line
+                if j >= 0 and vals[j][0] in name_chars and vals[j] not in _STMT_KEYWORDS:
+                    stmt_line = line_of(j)
                     j -= 1
                 else:
                     break
             else:
                 break
 
-        if j >= 0 and code[j].kind == "op" and code[j].value == ",":
+        if j >= 0 and vals[j] == ",":
             j -= 1
             continue
-        if j >= 0 and code[j].kind == "name" and code[j].value == "local":
-            stmt_line = code[j].line
+        if j >= 0 and vals[j] == "local":
+            stmt_line = line_of(j)
         break
 
     if not targets_rev:
@@ -124,30 +128,38 @@ def _has_covering_type_doc(doc: list[str], required_count: int) -> bool:
     return False
 
 
-def scan(text: str) -> list[UnannotatedPcallCapture]:
+def scan(
+    text: str,
+    *,
+    tokens: untyped_params.TokenStream | Sequence[untyped_params.Token] | None = None,
+    lines: Sequence[str] | None = None,
+) -> list[UnannotatedPcallCapture]:
     """Every unannotated `pcall`/`xpcall` capture binding non-underscore result vars."""
-    lines = text.splitlines()
-    if untyped_params._is_meta_file(lines):
+    if "pcall" not in text:
+        return []
+    src_lines = text.splitlines() if lines is None else lines
+    if untyped_params._is_meta_file(src_lines):
         return []
 
-    code = list(untyped_params.tokenize(text))
-    n = len(code)
+    stream = untyped_params._as_token_stream(text, tokens)
+    vals = stream.vals
+    n = len(vals)
     found: list[UnannotatedPcallCapture] = []
 
-    for i, tok in enumerate(code):
-        if tok.kind != "name" or tok.value not in ("pcall", "xpcall"):
+    for i, val in enumerate(vals):
+        if val != "pcall" and val != "xpcall":
             continue
         # Skip method/field access (`obj.pcall(...)`, `obj:pcall(...)`).
-        if i > 0 and code[i - 1].kind == "op" and code[i - 1].value in (".", ":"):
+        if i > 0 and vals[i - 1] in (".", ":"):
             continue
         # Must be a call expression.
-        if i + 1 >= n or code[i + 1].kind != "op" or code[i + 1].value != "(":
+        if i + 1 >= n or vals[i + 1] != "(":
             continue
         # Must be directly assigned via `=`.
-        if i == 0 or code[i - 1].kind != "op" or code[i - 1].value != "=":
+        if i == 0 or vals[i - 1] != "=":
             continue
 
-        parsed = _parse_lhs_targets(code, i - 1)
+        parsed = _parse_lhs_targets(stream, i - 1)
         if parsed is None:
             continue
         targets, stmt_line = parsed
@@ -161,7 +173,7 @@ def scan(text: str) -> list[UnannotatedPcallCapture]:
             continue
 
         required_types = non_underscore_indices[-1] + 1
-        doc = untyped_params._doc_block(lines, stmt_line)
+        doc = untyped_params._doc_block(src_lines, stmt_line)
         if _has_covering_type_doc(doc, required_types):
             continue
 
@@ -169,8 +181,8 @@ def scan(text: str) -> list[UnannotatedPcallCapture]:
         found.append(
             UnannotatedPcallCapture(
                 line=stmt_line,
-                col=untyped_params._col_of(lines, stmt_line),
-                call=tok.value,
+                col=untyped_params._col_of(src_lines, stmt_line),
+                call=val,
                 vars=captured_vars,
             )
         )

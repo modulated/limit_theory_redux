@@ -16,6 +16,7 @@ Every finding is enforced strictly with zero allowance.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import untyped_params
@@ -24,6 +25,7 @@ _RETURN_DOC_RE = re.compile(r"^---@return\s+\S")
 _BLOCK_OPENERS = frozenset(("if", "do", "repeat"))
 _END_OPENERS = frozenset(("function", "if", "do"))
 _BARE_RETURN_FOLLOW = frozenset(("end", "else", "elseif", "until"))
+_INTERESTING = frozenset(("function", "if", "do", "repeat", "end", "until", "return"))
 
 
 @dataclass(frozen=True)
@@ -49,54 +51,63 @@ def _has_return_doc(doc: list[str]) -> bool:
     )
 
 
-def scan(text: str) -> list[MissingReturn]:
+def scan(
+    text: str,
+    *,
+    tokens: untyped_params.TokenStream | Sequence[untyped_params.Token] | None = None,
+    lines: Sequence[str] | None = None,
+) -> list[MissingReturn]:
     """Every value-returning named Lua function whose doc block omits a return contract."""
-    lines = text.splitlines()
-    if untyped_params._is_meta_file(lines):
+    if "function" not in text or "return" not in text:
+        return []
+    src_lines = text.splitlines() if lines is None else lines
+    if untyped_params._is_meta_file(src_lines):
         return []
 
-    code = list(untyped_params.tokenize(text))
-    n = len(code)
+    stream = untyped_params._as_token_stream(text, tokens)
+    vals = stream.vals
+    line_of = stream.line_of
+    n = len(vals)
     block_stack: list[str] = []
     func_stack: list[_FunctionFrame] = []
     found: list[MissingReturn] = []
+    interesting = _INTERESTING
+    block_openers = _BLOCK_OPENERS
+    end_openers = _END_OPENERS
+    bare_return_follow = _BARE_RETURN_FOLLOW
+    name_chars = untyped_params._NAME_FIRST_CHARS
 
-    for i, tok in enumerate(code):
-        if tok.kind != "name":
+    for i, val in enumerate(vals):
+        if val not in interesting:
             continue
 
-        val = tok.value
         if val == "function":
             j = i + 1
             name: str | None = None
-            if j < n and code[j].kind == "name":
+            if j < n and vals[j][0] in name_chars:
                 parts: list[str] = []
-                while j < n and (code[j].kind == "name" or code[j].value in (".", ":")):
-                    parts.append(code[j].value)
+                while j < n and (vals[j][0] in name_chars or vals[j] in (".", ":")):
+                    parts.append(vals[j])
                     j += 1
-                if j < n and code[j].value == "(":
+                if j < n and vals[j] == "(":
                     name = "".join(parts)
-            stmt_line = (
-                code[i - 1].line
-                if (i >= 1 and code[i - 1].kind == "name" and code[i - 1].value == "local")
-                else tok.line
-            )
+            stmt_line = line_of(i - 1) if (i >= 1 and vals[i - 1] == "local") else line_of(i)
             block_stack.append("function")
             func_stack.append(_FunctionFrame(name=name, line=stmt_line))
-        elif val in _BLOCK_OPENERS:
+        elif val in block_openers:
             block_stack.append(val)
         elif val == "end":
-            if block_stack and block_stack[-1] in _END_OPENERS:
+            if block_stack and block_stack[-1] in end_openers:
                 opener = block_stack.pop()
                 if opener == "function" and func_stack:
                     frame = func_stack.pop()
                     if frame.name is not None and frame.returns_value:
-                        doc = untyped_params._doc_block(lines, frame.line)
+                        doc = untyped_params._doc_block(src_lines, frame.line)
                         if not _has_return_doc(doc):
                             found.append(
                                 MissingReturn(
                                     line=frame.line,
-                                    col=untyped_params._col_of(lines, frame.line),
+                                    col=untyped_params._col_of(src_lines, frame.line),
                                     name=frame.name,
                                 )
                             )
@@ -105,12 +116,8 @@ def scan(text: str) -> list[MissingReturn]:
                 block_stack.pop()
         elif val == "return":
             if func_stack:
-                nxt = code[i + 1] if i + 1 < n else None
-                is_bare = (
-                    nxt is None
-                    or (nxt.kind == "op" and nxt.value == ";")
-                    or (nxt.kind == "name" and nxt.value in _BARE_RETURN_FOLLOW)
-                )
+                nxt = vals[i + 1] if i + 1 < n else None
+                is_bare = nxt is None or nxt == ";" or nxt in bare_return_follow
                 if not is_bare:
                     func_stack[-1].returns_value = True
 

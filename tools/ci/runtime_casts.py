@@ -55,6 +55,8 @@ def _scan_line(line: str) -> tuple[list[tuple[int, int, int]], tuple[int, str] |
       - inline `--[=[@as ...]=]` spans as `(at_offset, type_start, type_end)`
       - optional `(col_offset, rhs_after_tag)` for a standalone or trailing `---@cast`
     """
+    if "@as" not in line and "---@cast" not in line:
+        return [], None
     as_spans: list[tuple[int, int, int]] = []
     cast_hit: tuple[int, str] | None = None
     n = len(line)
@@ -145,6 +147,8 @@ def _is_narrowing_cast(rhs: str) -> bool:
 def scan(text: str, rel_path: str = "script/") -> list[RuntimeCast]:
     """Scan a Lua file for unchecked inline `--[[@as ...]]` casts and full-override `---@cast` directives."""
     check_all_as = rel_path.startswith(RUNTIME_AS_PREFIXES)
+    if "---@cast" not in text and (not check_all_as or "@as" not in text):
+        return []
     found: list[RuntimeCast] = []
     for line_no, line in enumerate(text.splitlines(), start=1):
         as_spans, cast_hit = _scan_line(line)

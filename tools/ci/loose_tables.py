@@ -18,9 +18,10 @@ Every finding is enforced strictly with zero allowance.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 
-from _lua_ratchet import scan_token
+from _lua_ratchet import AnnotationLineSpans, scan_token
 
 _BARE_TABLE_RE = re.compile(r"(?<![\w.])table(?![\w.<])")
 
@@ -33,9 +34,13 @@ class LooseTable:
     snippet: str
 
 
-def scan(text: str) -> list[LooseTable]:
+def scan(
+    text: str,
+    *,
+    spans: Sequence[AnnotationLineSpans] | None = None,
+) -> list[LooseTable]:
     """Every `---@param`, `---@return`, `---@field`, `---@type`, `---@cast`, `---@overload`, `---@alias`, or `--[[@as ...]]` with a bare `table` type."""
     return [
         LooseTable(line=line_no, col=col, tag=tag, snippet=snippet)
-        for line_no, col, tag, snippet in scan_token(text, _BARE_TABLE_RE)
+        for line_no, col, tag, snippet in scan_token(text, _BARE_TABLE_RE, spans=spans)
     ]

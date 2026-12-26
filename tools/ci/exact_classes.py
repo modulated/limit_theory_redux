@@ -71,9 +71,13 @@ def _block_has_dynamic_indexer(lines: list[str], class_idx: int) -> bool:
 
 def scan(text: str) -> list[NonExactClass]:
     """Every `---@class` lacking `exact` unless its consecutive `---@field` block has a non-integer dynamic `[K]` indexer."""
+    if "---@class" not in text:
+        return []
     lines = text.splitlines()
     found: list[NonExactClass] = []
     for idx, line in enumerate(lines):
+        if "---@class" not in line:
+            continue
         m = _CLASS_RE.match(line)
         if not m:
             continue

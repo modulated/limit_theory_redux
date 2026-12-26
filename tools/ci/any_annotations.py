@@ -17,9 +17,10 @@ Every finding is enforced strictly with zero allowance.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 
-from _lua_ratchet import inline_as_spans, mask_string_literals, scan_token
+from _lua_ratchet import AnnotationLineSpans, inline_as_spans, mask_string_literals, scan_token
 
 _ANY_TOKEN_RE = re.compile(r"(?<![\w.])any(?![\w.])")
 
@@ -34,6 +35,8 @@ class AnyAnnotation:
 
 def find_inline_as_any(line: str) -> int | None:
     """Return 1-based column of `@as` if `line` has an inline `--[[@as ...]]` containing `any`."""
+    if "@as" not in line or "any" not in line:
+        return None
     for at_offset, start, end in inline_as_spans(line):
         segment = mask_string_literals(line[start:end])
         if _ANY_TOKEN_RE.search(segment):
@@ -41,9 +44,13 @@ def find_inline_as_any(line: str) -> int | None:
     return None
 
 
-def scan(text: str) -> list[AnyAnnotation]:
+def scan(
+    text: str,
+    *,
+    spans: Sequence[AnnotationLineSpans] | None = None,
+) -> list[AnyAnnotation]:
     """Every `---@param`, `---@return`, `---@field`, `---@type`, `---@cast`, `---@overload`, `---@alias`, or `--[[@as ...]]` with an `any` type."""
     return [
         AnyAnnotation(line=line_no, col=col, tag=tag, snippet=snippet)
-        for line_no, col, tag, snippet in scan_token(text, _ANY_TOKEN_RE)
+        for line_no, col, tag, snippet in scan_token(text, _ANY_TOKEN_RE, spans=spans)
     ]

@@ -16,9 +16,10 @@ Every finding is enforced strictly with zero allowance.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 
-from _lua_ratchet import scan_token
+from _lua_ratchet import AnnotationLineSpans, scan_token
 
 _CATCHALL_ALIAS_RE = re.compile(r"(?<![\w.])(?:TableVal|TableKey|TableValue)(?![\w.])")
 
@@ -31,9 +32,13 @@ class CatchallAlias:
     snippet: str
 
 
-def scan(text: str) -> list[CatchallAlias]:
+def scan(
+    text: str,
+    *,
+    spans: Sequence[AnnotationLineSpans] | None = None,
+) -> list[CatchallAlias]:
     """Every `---@param`, `---@return`, `---@field`, `---@type`, `---@cast`, `---@overload`, `---@alias`, or `--[[@as ...]]` using `TableVal`, `TableKey`, or `TableValue`."""
     return [
         CatchallAlias(line=line_no, col=col, tag=tag, snippet=snippet)
-        for line_no, col, tag, snippet in scan_token(text, _CATCHALL_ALIAS_RE)
+        for line_no, col, tag, snippet in scan_token(text, _CATCHALL_ALIAS_RE, spans=spans)
     ]

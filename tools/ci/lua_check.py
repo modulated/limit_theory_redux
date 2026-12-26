@@ -43,6 +43,7 @@ from typing import Callable, Iterable, Sequence
 from urllib.parse import unquote, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _lua_ratchet  # noqa: E402
 import any_annotations  # noqa: E402
 import bare_functions  # noqa: E402
 import catchall_aliases  # noqa: E402
@@ -114,9 +115,25 @@ class Diagnostic:
     message: str
 
 
+_RESOLVED_ROOT_CACHE: tuple[Path, Path] | None = None
+LuaFileSnapshot = tuple[tuple[str, str], ...]
+_AnnotationSpansCache = dict[str, tuple[_lua_ratchet.AnnotationLineSpans, ...]]
+_TokenizedFileCache = dict[str, tuple[list[str], untyped_params.TokenStream]]
+
+
+def _resolved_repo_root() -> Path:
+    global _RESOLVED_ROOT_CACHE
+    cached = _RESOLVED_ROOT_CACHE
+    if cached is not None and cached[0] == REPO_ROOT:
+        return cached[1]
+    resolved = REPO_ROOT.resolve()
+    _RESOLVED_ROOT_CACHE = (REPO_ROOT, resolved)
+    return resolved
+
+
 def normalize_rel_path(path: Path) -> str:
     try:
-        rel = path.resolve().relative_to(REPO_ROOT.resolve())
+        rel = path.resolve().relative_to(_resolved_repo_root())
         return rel.as_posix()
     except ValueError:
         return path.as_posix()
@@ -184,6 +201,62 @@ def list_checked_lua_files() -> list[Path]:
     return sorted(files)
 
 
+def load_checked_lua_snapshot(target_set: set[str] | None = None) -> LuaFileSnapshot:
+    """Read checked Lua files once into an immutable `(rel_path, text)` snapshot."""
+    entries: list[tuple[str, str]] = []
+    for path in list_checked_lua_files():
+        rel = normalize_rel_path(path)
+        if target_set is not None and rel not in target_set:
+            continue
+        entries.append((rel, path.read_text(encoding="utf-8", errors="replace")))
+    return tuple(entries)
+
+
+def _iter_checked_lua_texts(
+    files: LuaFileSnapshot | None,
+    target_set: set[str] | None = None,
+) -> Iterable[tuple[str, str]]:
+    if files is not None:
+        if target_set is None:
+            return files
+        return ((rel, text) for rel, text in files if rel in target_set)
+    entries: list[tuple[str, str]] = []
+    for path in list_checked_lua_files():
+        rel = normalize_rel_path(path)
+        if target_set is not None and rel not in target_set:
+            continue
+        entries.append((rel, path.read_text(encoding="utf-8", errors="replace")))
+    return entries
+
+
+def _get_annotation_spans(
+    rel: str,
+    text: str,
+    cache: _AnnotationSpansCache | None,
+) -> tuple[_lua_ratchet.AnnotationLineSpans, ...]:
+    if cache is None:
+        return _lua_ratchet.extract_annotation_spans(text)
+    spans = cache.get(rel)
+    if spans is None:
+        spans = _lua_ratchet.extract_annotation_spans(text)
+        cache[rel] = spans
+    return spans
+
+
+def _get_tokenized_file(
+    rel: str,
+    text: str,
+    cache: _TokenizedFileCache | None,
+) -> tuple[list[str], untyped_params.TokenStream]:
+    if cache is None:
+        return text.splitlines(), untyped_params._tokenize_stream(text)
+    entry = cache.get(rel)
+    if entry is None:
+        entry = (text.splitlines(), untyped_params._tokenize_stream(text))
+        cache[rel] = entry
+    return entry
+
+
 def is_checked_path(rel_file: str) -> bool:
     return any(rel_file.startswith(f"{d}/") for d in CHECKED_DIRS)
 
@@ -240,22 +313,43 @@ PCALL_REQUIRE_LITERAL_RE = re.compile(
 BLOCK_COMMENT_RE = re.compile(r"--\[(=*)\[.*?\]\1\]", re.DOTALL)
 
 
-def module_exists(module_name: str, repo_root: Path = REPO_ROOT) -> bool:
+def module_exists(
+    module_name: str,
+    repo_root: Path = REPO_ROOT,
+    cache: dict[str, bool] | None = None,
+) -> bool:
+    if cache is not None and module_name in cache:
+        return cache[module_name]
     if module_name in BUILTIN_LUA_MODULES:
-        return True
-    rel = module_name.replace(".", "/")
-    return any((repo_root / pat.format(m=rel)).is_file() for pat in REQUIRE_SEARCH_PATTERNS)
+        exists = True
+    else:
+        rel = module_name.replace(".", "/")
+        exists = any((repo_root / pat.format(m=rel)).is_file() for pat in REQUIRE_SEARCH_PATTERNS)
+    if cache is not None:
+        cache[module_name] = exists
+    return exists
 
 
-def find_missing_requires(rel_path: str, text: str, repo_root: Path = REPO_ROOT) -> list[Diagnostic]:
+def find_missing_requires(
+    rel_path: str,
+    text: str,
+    repo_root: Path = REPO_ROOT,
+    module_exists_cache: dict[str, bool] | None = None,
+) -> list[Diagnostic]:
     """Every literal `require(...)` or `pcall(require, ...)` whose target module does not exist on disk."""
+    if "require" not in text:
+        return []
     stripped = BLOCK_COMMENT_RE.sub(lambda m: "\n" * m.group(0).count("\n"), text)
     found: list[Diagnostic] = []
     for number, line in enumerate(stripped.splitlines(), start=1):
+        if "require" not in line:
+            continue
         code = re.sub(r"--.*$", "", line)
+        if "require" not in code:
+            continue
         for match in REQUIRE_LITERAL_RE.finditer(code):
             module_name = match.group(2) if match.group(2) is not None else match.group(4)
-            if not module_exists(module_name, repo_root):
+            if not module_exists(module_name, repo_root, module_exists_cache):
                 found.append(Diagnostic(
                     "require-check",
                     rel_path,
@@ -269,7 +363,7 @@ def find_missing_requires(rel_path: str, text: str, repo_root: Path = REPO_ROOT)
             module_name = match.group(2)
             if module_name in OPTIONAL_LUA_MODULES:
                 continue
-            if not module_exists(module_name, repo_root):
+            if not module_exists(module_name, repo_root, module_exists_cache):
                 found.append(Diagnostic(
                     "require-check",
                     rel_path,
@@ -282,13 +376,14 @@ def find_missing_requires(rel_path: str, text: str, repo_root: Path = REPO_ROOT)
     return found
 
 
-def check_requires(target_set: set[str] | None) -> list[Diagnostic]:
+def check_requires(
+    target_set: set[str] | None,
+    files: LuaFileSnapshot | None = None,
+) -> list[Diagnostic]:
     found: list[Diagnostic] = []
-    for path in list_checked_lua_files():
-        rel = normalize_rel_path(path)
-        if target_set is not None and rel not in target_set:
-            continue
-        found.extend(find_missing_requires(rel, path.read_text(encoding="utf-8", errors="replace")))
+    exists_cache: dict[str, bool] = {}
+    for rel, text in _iter_checked_lua_texts(files, target_set):
+        found.extend(find_missing_requires(rel, text, repo_root=REPO_ROOT, module_exists_cache=exists_cache))
     return found
 
 
@@ -324,11 +419,15 @@ def suppression_files() -> list[Path]:
 
 def find_suppressions(rel_path: str, text: str) -> list[Diagnostic]:
     """Every line of `text` that tells a checker to look away."""
+    if "any" not in text and "@diagnostic" not in text and "luacheck" not in text:
+        return []
     patterns = SUPPRESSION_PATTERNS
     if rel_path.startswith(f"{META_MANUAL_DIR}/"):
         patterns = (*SUPPRESSION_PATTERNS, *META_MANUAL_SUPPRESSION_PATTERNS)
     found: list[Diagnostic] = []
     for number, line in enumerate(text.splitlines(), start=1):
+        if "any" not in line and "@diagnostic" not in line and "luacheck" not in line:
+            continue
         matched = False
         for pattern, message in patterns:
             match = pattern.search(line)
@@ -352,8 +451,17 @@ def find_suppressions(rel_path: str, text: str) -> list[Diagnostic]:
     return found
 
 
-def check_suppressions(target_set: set[str] | None) -> list[Diagnostic]:
+def check_suppressions(
+    target_set: set[str] | None,
+    files: LuaFileSnapshot | None = None,
+) -> list[Diagnostic]:
     found: list[Diagnostic] = []
+    if files is not None:
+        for rel, text in files:
+            if target_set is not None and rel not in target_set:
+                continue
+            found.extend(find_suppressions(rel, text))
+        return found
     for path in suppression_files():
         rel = normalize_rel_path(path)
         if target_set is not None and rel not in target_set:
@@ -365,18 +473,25 @@ def check_suppressions(target_set: set[str] | None) -> list[Diagnostic]:
 # --------------------------------------------------------------------------- untyped parameters
 
 
-def scan_untyped_params() -> dict[str, list[untyped_params.UntypedParam]]:
+def scan_untyped_params(
+    files: LuaFileSnapshot | None = None,
+    tokenized: _TokenizedFileCache | None = None,
+) -> dict[str, list[untyped_params.UntypedParam]]:
     """Every checked file's functions with parameters of no declared type."""
-    found = {}
-    for path in list_checked_lua_files():
-        rel = normalize_rel_path(path)
+    found: dict[str, list[untyped_params.UntypedParam]] = {}
+    for rel, text in _iter_checked_lua_texts(files):
         # Enforce both table-literal functions and inline Class/Subclass
         # constructors globally across 100% of checked Lua files (including
         # `tools/tests/`).
+        if "function" not in text:
+            continue
+        lines, tokens = _get_tokenized_file(rel, text, tokenized)
         hits = untyped_params.scan(
-            path.read_text(encoding="utf-8", errors="replace"),
+            text,
             check_table_funcs=True,
             check_class_ctors=True,
+            tokens=tokens,
+            lines=lines,
         )
         if hits:
             found[rel] = hits
@@ -386,9 +501,16 @@ def scan_untyped_params() -> dict[str, list[untyped_params.UntypedParam]]:
 def check_untyped_params(
     target_set: set[str] | None,
     found: dict[str, list[untyped_params.UntypedParam]] | None = None,
+    files: LuaFileSnapshot | None = None,
+    tokenized: _TokenizedFileCache | None = None,
 ) -> list[Diagnostic]:
     """Strict zero-tolerance check (untyped_params.py): every untyped parameter fails."""
-    hits_by_file = scan_untyped_params() if found is None else found
+    if found is not None:
+        hits_by_file = found
+    elif files is None and tokenized is None:
+        hits_by_file = scan_untyped_params()
+    else:
+        hits_by_file = scan_untyped_params(files=files, tokenized=tokenized)
     diags: list[Diagnostic] = []
     for rel in sorted(hits_by_file):
         if target_set is not None and rel not in target_set:
@@ -403,16 +525,38 @@ def check_untyped_params(
 # --------------------------------------------------------------------------- missing returns
 
 
-def scan_missing_returns() -> dict[str, list[missing_returns.MissingReturn]]:
+_MISSING_RETURNS_PREFIXES = (
+    f"{SCRIPT_DIR}/",
+    f"{TOOLS_DIR}/",
+    f"{FFI_EXT_DIR}/",
+    f"{FFI_COMMON_DIR}/",
+)
+
+
+def scan_missing_returns(
+    files: LuaFileSnapshot | None = None,
+    tokenized: _TokenizedFileCache | None = None,
+) -> dict[str, list[missing_returns.MissingReturn]]:
     """Every non-meta Lua file's value-returning named functions without `---@return`."""
-    files = list_script_lua_files()
-    files.extend((REPO_ROOT / TOOLS_DIR).rglob("*.lua"))
-    files.extend((REPO_ROOT / FFI_EXT_DIR).rglob("*.lua"))
-    files.extend((REPO_ROOT / FFI_COMMON_DIR).rglob("*.lua"))
     found: dict[str, list[missing_returns.MissingReturn]] = {}
-    for path in sorted(files):
-        rel = normalize_rel_path(path)
-        hits = missing_returns.scan(path.read_text(encoding="utf-8", errors="replace"))
+    if files is not None:
+        entries: Iterable[tuple[str, str]] = (
+            (rel, text) for rel, text in files if rel.startswith(_MISSING_RETURNS_PREFIXES)
+        )
+    else:
+        paths = list_script_lua_files()
+        paths.extend((REPO_ROOT / TOOLS_DIR).rglob("*.lua"))
+        paths.extend((REPO_ROOT / FFI_EXT_DIR).rglob("*.lua"))
+        paths.extend((REPO_ROOT / FFI_COMMON_DIR).rglob("*.lua"))
+        entries = (
+            (normalize_rel_path(path), path.read_text(encoding="utf-8", errors="replace"))
+            for path in sorted(paths)
+        )
+    for rel, text in entries:
+        if "function" not in text or "return" not in text:
+            continue
+        lines, tokens = _get_tokenized_file(rel, text, tokenized)
+        hits = missing_returns.scan(text, tokens=tokens, lines=lines)
         if hits:
             found[rel] = hits
     return found
@@ -421,9 +565,16 @@ def scan_missing_returns() -> dict[str, list[missing_returns.MissingReturn]]:
 def check_missing_returns(
     target_set: set[str] | None,
     found: dict[str, list[missing_returns.MissingReturn]] | None = None,
+    files: LuaFileSnapshot | None = None,
+    tokenized: _TokenizedFileCache | None = None,
 ) -> list[Diagnostic]:
     """Strict zero-tolerance check (missing_returns.py): every value-returning named function without `---@return` fails."""
-    hits_by_file = scan_missing_returns() if found is None else found
+    if found is not None:
+        hits_by_file = found
+    elif files is None and tokenized is None:
+        hits_by_file = scan_missing_returns()
+    else:
+        hits_by_file = scan_missing_returns(files=files, tokenized=tokenized)
     diags: list[Diagnostic] = []
     for rel in sorted(hits_by_file):
         if target_set is not None and rel not in target_set:
@@ -439,12 +590,15 @@ def check_missing_returns(
 # --------------------------------------------------------------------------- loose tables
 
 
-def scan_loose_tables() -> dict[str, list[loose_tables.LooseTable]]:
+def scan_loose_tables(
+    files: LuaFileSnapshot | None = None,
+    annotation_spans: _AnnotationSpansCache | None = None,
+) -> dict[str, list[loose_tables.LooseTable]]:
     """Every checked file's bare `table` annotations (including auto-generated meta/)."""
-    found = {}
-    for path in list_checked_lua_files():
-        rel = normalize_rel_path(path)
-        hits = loose_tables.scan(path.read_text(encoding="utf-8", errors="replace"))
+    found: dict[str, list[loose_tables.LooseTable]] = {}
+    for rel, text in _iter_checked_lua_texts(files):
+        spans = _get_annotation_spans(rel, text, annotation_spans)
+        hits = loose_tables.scan(text, spans=spans)
         if hits:
             found[rel] = hits
     return found
@@ -453,9 +607,16 @@ def scan_loose_tables() -> dict[str, list[loose_tables.LooseTable]]:
 def check_loose_tables(
     target_set: set[str] | None,
     found: dict[str, list[loose_tables.LooseTable]] | None = None,
+    files: LuaFileSnapshot | None = None,
+    annotation_spans: _AnnotationSpansCache | None = None,
 ) -> list[Diagnostic]:
     """Strict zero-tolerance check (loose_tables.py): every bare `table` fails."""
-    hits_by_file = scan_loose_tables() if found is None else found
+    if found is not None:
+        hits_by_file = found
+    elif files is None and annotation_spans is None:
+        hits_by_file = scan_loose_tables()
+    else:
+        hits_by_file = scan_loose_tables(files=files, annotation_spans=annotation_spans)
     diags: list[Diagnostic] = []
     for rel in sorted(hits_by_file):
         if target_set is not None and rel not in target_set:
@@ -472,12 +633,15 @@ def check_loose_tables(
 # --------------------------------------------------------------------------- any annotations
 
 
-def scan_any_annotations() -> dict[str, list[any_annotations.AnyAnnotation]]:
+def scan_any_annotations(
+    files: LuaFileSnapshot | None = None,
+    annotation_spans: _AnnotationSpansCache | None = None,
+) -> dict[str, list[any_annotations.AnyAnnotation]]:
     """Every checked file's explicit `any` type annotations (including auto-generated meta/)."""
-    found = {}
-    for path in list_checked_lua_files():
-        rel = normalize_rel_path(path)
-        hits = any_annotations.scan(path.read_text(encoding="utf-8", errors="replace"))
+    found: dict[str, list[any_annotations.AnyAnnotation]] = {}
+    for rel, text in _iter_checked_lua_texts(files):
+        spans = _get_annotation_spans(rel, text, annotation_spans)
+        hits = any_annotations.scan(text, spans=spans)
         if hits:
             found[rel] = hits
     return found
@@ -486,9 +650,16 @@ def scan_any_annotations() -> dict[str, list[any_annotations.AnyAnnotation]]:
 def check_any_annotations(
     target_set: set[str] | None,
     found: dict[str, list[any_annotations.AnyAnnotation]] | None = None,
+    files: LuaFileSnapshot | None = None,
+    annotation_spans: _AnnotationSpansCache | None = None,
 ) -> list[Diagnostic]:
     """Strict zero-tolerance check (any_annotations.py): every explicit `any` fails."""
-    hits_by_file = scan_any_annotations() if found is None else found
+    if found is not None:
+        hits_by_file = found
+    elif files is None and annotation_spans is None:
+        hits_by_file = scan_any_annotations()
+    else:
+        hits_by_file = scan_any_annotations(files=files, annotation_spans=annotation_spans)
     diags: list[Diagnostic] = []
     for rel in sorted(hits_by_file):
         if target_set is not None and rel not in target_set:
@@ -505,12 +676,15 @@ def check_any_annotations(
 # --------------------------------------------------------------------------- catch-all aliases
 
 
-def scan_catchall_aliases() -> dict[str, list[catchall_aliases.CatchallAlias]]:
+def scan_catchall_aliases(
+    files: LuaFileSnapshot | None = None,
+    annotation_spans: _AnnotationSpansCache | None = None,
+) -> dict[str, list[catchall_aliases.CatchallAlias]]:
     """Every checked file's catch-all alias (`TableVal`, `TableKey`, `TableValue`) annotations."""
-    found = {}
-    for path in list_checked_lua_files():
-        rel = normalize_rel_path(path)
-        hits = catchall_aliases.scan(path.read_text(encoding="utf-8", errors="replace"))
+    found: dict[str, list[catchall_aliases.CatchallAlias]] = {}
+    for rel, text in _iter_checked_lua_texts(files):
+        spans = _get_annotation_spans(rel, text, annotation_spans)
+        hits = catchall_aliases.scan(text, spans=spans)
         if hits:
             found[rel] = hits
     return found
@@ -519,9 +693,16 @@ def scan_catchall_aliases() -> dict[str, list[catchall_aliases.CatchallAlias]]:
 def check_catchall_aliases(
     target_set: set[str] | None,
     found: dict[str, list[catchall_aliases.CatchallAlias]] | None = None,
+    files: LuaFileSnapshot | None = None,
+    annotation_spans: _AnnotationSpansCache | None = None,
 ) -> list[Diagnostic]:
     """Strict zero-tolerance check (catchall_aliases.py): every catch-all alias fails."""
-    hits_by_file = scan_catchall_aliases() if found is None else found
+    if found is not None:
+        hits_by_file = found
+    elif files is None and annotation_spans is None:
+        hits_by_file = scan_catchall_aliases()
+    else:
+        hits_by_file = scan_catchall_aliases(files=files, annotation_spans=annotation_spans)
     diags: list[Diagnostic] = []
     for rel in sorted(hits_by_file):
         if target_set is not None and rel not in target_set:
@@ -538,12 +719,15 @@ def check_catchall_aliases(
 # --------------------------------------------------------------------------- explicit unknown
 
 
-def scan_explicit_unknown() -> dict[str, list[explicit_unknown.ExplicitUnknown]]:
+def scan_explicit_unknown(
+    files: LuaFileSnapshot | None = None,
+    annotation_spans: _AnnotationSpansCache | None = None,
+) -> dict[str, list[explicit_unknown.ExplicitUnknown]]:
     """Every checked file's explicit `unknown` type annotations."""
-    found = {}
-    for path in list_checked_lua_files():
-        rel = normalize_rel_path(path)
-        hits = explicit_unknown.scan(path.read_text(encoding="utf-8", errors="replace"))
+    found: dict[str, list[explicit_unknown.ExplicitUnknown]] = {}
+    for rel, text in _iter_checked_lua_texts(files):
+        spans = _get_annotation_spans(rel, text, annotation_spans)
+        hits = explicit_unknown.scan(text, spans=spans)
         if hits:
             found[rel] = hits
     return found
@@ -552,9 +736,16 @@ def scan_explicit_unknown() -> dict[str, list[explicit_unknown.ExplicitUnknown]]
 def check_explicit_unknown(
     target_set: set[str] | None,
     found: dict[str, list[explicit_unknown.ExplicitUnknown]] | None = None,
+    files: LuaFileSnapshot | None = None,
+    annotation_spans: _AnnotationSpansCache | None = None,
 ) -> list[Diagnostic]:
     """Strict zero-tolerance check (explicit_unknown.py): every explicit `unknown` fails."""
-    hits_by_file = scan_explicit_unknown() if found is None else found
+    if found is not None:
+        hits_by_file = found
+    elif files is None and annotation_spans is None:
+        hits_by_file = scan_explicit_unknown()
+    else:
+        hits_by_file = scan_explicit_unknown(files=files, annotation_spans=annotation_spans)
     diags: list[Diagnostic] = []
     for rel in sorted(hits_by_file):
         if target_set is not None and rel not in target_set:
@@ -571,12 +762,15 @@ def check_explicit_unknown(
 # --------------------------------------------------------------------------- bare functions
 
 
-def scan_bare_functions() -> dict[str, list[bare_functions.BareFunction]]:
+def scan_bare_functions(
+    files: LuaFileSnapshot | None = None,
+    annotation_spans: _AnnotationSpansCache | None = None,
+) -> dict[str, list[bare_functions.BareFunction]]:
     """Every checked file's bare `function` type annotations (including auto-generated meta/)."""
-    found = {}
-    for path in list_checked_lua_files():
-        rel = normalize_rel_path(path)
-        hits = bare_functions.scan(path.read_text(encoding="utf-8", errors="replace"))
+    found: dict[str, list[bare_functions.BareFunction]] = {}
+    for rel, text in _iter_checked_lua_texts(files):
+        spans = _get_annotation_spans(rel, text, annotation_spans)
+        hits = bare_functions.scan(text, spans=spans)
         if hits:
             found[rel] = hits
     return found
@@ -585,9 +779,16 @@ def scan_bare_functions() -> dict[str, list[bare_functions.BareFunction]]:
 def check_bare_functions(
     target_set: set[str] | None,
     found: dict[str, list[bare_functions.BareFunction]] | None = None,
+    files: LuaFileSnapshot | None = None,
+    annotation_spans: _AnnotationSpansCache | None = None,
 ) -> list[Diagnostic]:
     """Strict zero-tolerance check (bare_functions.py): every bare `function` fails."""
-    hits_by_file = scan_bare_functions() if found is None else found
+    if found is not None:
+        hits_by_file = found
+    elif files is None and annotation_spans is None:
+        hits_by_file = scan_bare_functions()
+    else:
+        hits_by_file = scan_bare_functions(files=files, annotation_spans=annotation_spans)
     diags: list[Diagnostic] = []
     for rel in sorted(hits_by_file):
         if target_set is not None and rel not in target_set:
@@ -604,12 +805,13 @@ def check_bare_functions(
 # --------------------------------------------------------------------------- exact classes
 
 
-def scan_exact_classes() -> dict[str, list[exact_classes.NonExactClass]]:
+def scan_exact_classes(
+    files: LuaFileSnapshot | None = None,
+) -> dict[str, list[exact_classes.NonExactClass]]:
     """Every checked file's non-exact `---@class` declarations (including auto-generated meta/)."""
-    found = {}
-    for path in list_checked_lua_files():
-        rel = normalize_rel_path(path)
-        hits = exact_classes.scan(path.read_text(encoding="utf-8", errors="replace"))
+    found: dict[str, list[exact_classes.NonExactClass]] = {}
+    for rel, text in _iter_checked_lua_texts(files):
+        hits = exact_classes.scan(text)
         if hits:
             found[rel] = hits
     return found
@@ -618,9 +820,15 @@ def scan_exact_classes() -> dict[str, list[exact_classes.NonExactClass]]:
 def check_exact_classes(
     target_set: set[str] | None,
     found: dict[str, list[exact_classes.NonExactClass]] | None = None,
+    files: LuaFileSnapshot | None = None,
 ) -> list[Diagnostic]:
     """Strict zero-tolerance check (exact_classes.py): every non-exact `---@class` fails."""
-    hits_by_file = scan_exact_classes() if found is None else found
+    if found is not None:
+        hits_by_file = found
+    elif files is None:
+        hits_by_file = scan_exact_classes()
+    else:
+        hits_by_file = scan_exact_classes(files=files)
     diags: list[Diagnostic] = []
     for rel in sorted(hits_by_file):
         if target_set is not None and rel not in target_set:
@@ -636,12 +844,13 @@ def check_exact_classes(
 # --------------------------------------------------------------------------- runtime casts
 
 
-def scan_runtime_casts() -> dict[str, list[runtime_casts.RuntimeCast]]:
+def scan_runtime_casts(
+    files: LuaFileSnapshot | None = None,
+) -> dict[str, list[runtime_casts.RuntimeCast]]:
     """Every checked file's unchecked runtime casts (including auto-generated meta/)."""
-    found = {}
-    for path in list_checked_lua_files():
-        rel = normalize_rel_path(path)
-        hits = runtime_casts.scan(path.read_text(encoding="utf-8", errors="replace"), rel)
+    found: dict[str, list[runtime_casts.RuntimeCast]] = {}
+    for rel, text in _iter_checked_lua_texts(files):
+        hits = runtime_casts.scan(text, rel)
         if hits:
             found[rel] = hits
     return found
@@ -650,9 +859,15 @@ def scan_runtime_casts() -> dict[str, list[runtime_casts.RuntimeCast]]:
 def check_runtime_casts(
     target_set: set[str] | None,
     found: dict[str, list[runtime_casts.RuntimeCast]] | None = None,
+    files: LuaFileSnapshot | None = None,
 ) -> list[Diagnostic]:
     """Strict zero-tolerance check (runtime_casts.py): every unchecked runtime cast fails."""
-    hits_by_file = scan_runtime_casts() if found is None else found
+    if found is not None:
+        hits_by_file = found
+    elif files is None:
+        hits_by_file = scan_runtime_casts()
+    else:
+        hits_by_file = scan_runtime_casts(files=files)
     diags: list[Diagnostic] = []
     for rel in sorted(hits_by_file):
         if target_set is not None and rel not in target_set:
@@ -669,12 +884,17 @@ def check_runtime_casts(
 # --------------------------------------------------------------------------- pcall captures
 
 
-def scan_pcall_captures() -> dict[str, list[pcall_captures.UnannotatedPcallCapture]]:
+def scan_pcall_captures(
+    files: LuaFileSnapshot | None = None,
+    tokenized: _TokenizedFileCache | None = None,
+) -> dict[str, list[pcall_captures.UnannotatedPcallCapture]]:
     """Every non-meta Lua file's unannotated `pcall`/`xpcall` result captures."""
     found: dict[str, list[pcall_captures.UnannotatedPcallCapture]] = {}
-    for path in list_checked_lua_files():
-        rel = normalize_rel_path(path)
-        hits = pcall_captures.scan(path.read_text(encoding="utf-8", errors="replace"))
+    for rel, text in _iter_checked_lua_texts(files):
+        if "pcall" not in text:
+            continue
+        lines, tokens = _get_tokenized_file(rel, text, tokenized)
+        hits = pcall_captures.scan(text, tokens=tokens, lines=lines)
         if hits:
             found[rel] = hits
     return found
@@ -683,9 +903,16 @@ def scan_pcall_captures() -> dict[str, list[pcall_captures.UnannotatedPcallCaptu
 def check_pcall_captures(
     target_set: set[str] | None,
     found: dict[str, list[pcall_captures.UnannotatedPcallCapture]] | None = None,
+    files: LuaFileSnapshot | None = None,
+    tokenized: _TokenizedFileCache | None = None,
 ) -> list[Diagnostic]:
     """Strict zero-tolerance check (pcall_captures.py): every unannotated `pcall`/`xpcall` capture fails."""
-    hits_by_file = scan_pcall_captures() if found is None else found
+    if found is not None:
+        hits_by_file = found
+    elif files is None and tokenized is None:
+        hits_by_file = scan_pcall_captures()
+    else:
+        hits_by_file = scan_pcall_captures(files=files, tokenized=tokenized)
     diags: list[Diagnostic] = []
     for rel in sorted(hits_by_file):
         if target_set is not None and rel not in target_set:
@@ -702,12 +929,17 @@ def check_pcall_captures(
 # --------------------------------------------------------------------------- empty tables
 
 
-def scan_empty_tables() -> dict[str, list[empty_tables.EmptyTable]]:
+def scan_empty_tables(
+    files: LuaFileSnapshot | None = None,
+    tokenized: _TokenizedFileCache | None = None,
+) -> dict[str, list[empty_tables.EmptyTable]]:
     """Every non-meta Lua file's unannotated non-module empty local table declarations."""
     found: dict[str, list[empty_tables.EmptyTable]] = {}
-    for path in list_checked_lua_files():
-        rel = normalize_rel_path(path)
-        hits = empty_tables.scan(path.read_text(encoding="utf-8", errors="replace"))
+    for rel, text in _iter_checked_lua_texts(files):
+        if "{" not in text or "local" not in text:
+            continue
+        lines, tokens = _get_tokenized_file(rel, text, tokenized)
+        hits = empty_tables.scan(text, tokens=tokens, lines=lines)
         if hits:
             found[rel] = hits
     return found
@@ -716,9 +948,16 @@ def scan_empty_tables() -> dict[str, list[empty_tables.EmptyTable]]:
 def check_empty_tables(
     target_set: set[str] | None,
     found: dict[str, list[empty_tables.EmptyTable]] | None = None,
+    files: LuaFileSnapshot | None = None,
+    tokenized: _TokenizedFileCache | None = None,
 ) -> list[Diagnostic]:
     """Strict zero-tolerance check (empty_tables.py): every unannotated non-module `local x = {}` fails."""
-    hits_by_file = scan_empty_tables() if found is None else found
+    if found is not None:
+        hits_by_file = found
+    elif files is None and tokenized is None:
+        hits_by_file = scan_empty_tables()
+    else:
+        hits_by_file = scan_empty_tables(files=files, tokenized=tokenized)
     diags: list[Diagnostic] = []
     for rel in sorted(hits_by_file):
         if target_set is not None and rel not in target_set:
@@ -1832,80 +2071,84 @@ def main(argv: Sequence[str] | None = None) -> int:
     pcall_capture_diags: list[Diagnostic] = []
     empty_table_diags: list[Diagnostic] = []
     if not args.skip_python_checks:
+        file_snapshot = load_checked_lua_snapshot(target_set)
+        annotation_spans_cache: _AnnotationSpansCache = {}
+        tokenized_cache: _TokenizedFileCache = {}
+
         print("\n=== missing requires ===")
-        require_diags = check_requires(target_set)
+        require_diags = check_requires(target_set, files=file_snapshot)
         for d in require_diags:
             print(f"{d.file}:{d.line}:{d.col}: [ERROR] ({d.code}) {d.message}")
         print(f"found {len(require_diags)} missing require(s).")
 
         print("\n=== suppressions ===")
-        suppression_diags = check_suppressions(target_set)
+        suppression_diags = check_suppressions(target_set, files=file_snapshot)
         for d in suppression_diags:
             print(f"{d.file}:{d.line}:{d.col}: [ERROR] ({d.code}) {d.message}")
         print(f"found {len(suppression_diags)} suppression(s).")
 
         print("\n=== untyped parameters ===")
-        untyped_diags = check_untyped_params(target_set)
+        untyped_diags = check_untyped_params(target_set, files=file_snapshot, tokenized=tokenized_cache)
         for d in untyped_diags:
             print(f"{d.file}:{d.line}:{d.col}: [ERROR] ({d.code}) {d.message}")
         print(f"found {len(untyped_diags)} untyped parameter(s).")
 
         print("\n=== missing returns ===")
-        missing_return_diags = check_missing_returns(target_set)
+        missing_return_diags = check_missing_returns(target_set, files=file_snapshot, tokenized=tokenized_cache)
         for d in missing_return_diags:
             print(f"{d.file}:{d.line}:{d.col}: [ERROR] ({d.code}) {d.message}")
         print(f"found {len(missing_return_diags)} missing ---@return annotation(s).")
 
         print("\n=== loose tables ===")
-        loose_table_diags = check_loose_tables(target_set)
+        loose_table_diags = check_loose_tables(target_set, files=file_snapshot, annotation_spans=annotation_spans_cache)
         for d in loose_table_diags:
             print(f"{d.file}:{d.line}:{d.col}: [ERROR] ({d.code}) {d.message}")
         print(f"found {len(loose_table_diags)} bare `table` annotation(s).")
 
         print("\n=== any annotations ===")
-        any_annotation_diags = check_any_annotations(target_set)
+        any_annotation_diags = check_any_annotations(target_set, files=file_snapshot, annotation_spans=annotation_spans_cache)
         for d in any_annotation_diags:
             print(f"{d.file}:{d.line}:{d.col}: [ERROR] ({d.code}) {d.message}")
         print(f"found {len(any_annotation_diags)} `any` annotation(s).")
 
         print("\n=== catch-all aliases ===")
-        catchall_alias_diags = check_catchall_aliases(target_set)
+        catchall_alias_diags = check_catchall_aliases(target_set, files=file_snapshot, annotation_spans=annotation_spans_cache)
         for d in catchall_alias_diags:
             print(f"{d.file}:{d.line}:{d.col}: [ERROR] ({d.code}) {d.message}")
         print(f"found {len(catchall_alias_diags)} catch-all alias annotation(s).")
 
         print("\n=== explicit unknown ===")
-        explicit_unknown_diags = check_explicit_unknown(target_set)
+        explicit_unknown_diags = check_explicit_unknown(target_set, files=file_snapshot, annotation_spans=annotation_spans_cache)
         for d in explicit_unknown_diags:
             print(f"{d.file}:{d.line}:{d.col}: [ERROR] ({d.code}) {d.message}")
         print(f"found {len(explicit_unknown_diags)} explicit `unknown` annotation(s).")
 
         print("\n=== bare functions ===")
-        bare_function_diags = check_bare_functions(target_set)
+        bare_function_diags = check_bare_functions(target_set, files=file_snapshot, annotation_spans=annotation_spans_cache)
         for d in bare_function_diags:
             print(f"{d.file}:{d.line}:{d.col}: [ERROR] ({d.code}) {d.message}")
         print(f"found {len(bare_function_diags)} bare `function` annotation(s).")
 
         print("\n=== exact classes ===")
-        exact_class_diags = check_exact_classes(target_set)
+        exact_class_diags = check_exact_classes(target_set, files=file_snapshot)
         for d in exact_class_diags:
             print(f"{d.file}:{d.line}:{d.col}: [ERROR] ({d.code}) {d.message}")
         print(f"found {len(exact_class_diags)} non-exact `---@class` annotation(s).")
 
         print("\n=== runtime casts ===")
-        runtime_cast_diags = check_runtime_casts(target_set)
+        runtime_cast_diags = check_runtime_casts(target_set, files=file_snapshot)
         for d in runtime_cast_diags:
             print(f"{d.file}:{d.line}:{d.col}: [ERROR] ({d.code}) {d.message}")
         print(f"found {len(runtime_cast_diags)} unchecked runtime cast(s).")
 
         print("\n=== pcall captures ===")
-        pcall_capture_diags = check_pcall_captures(target_set)
+        pcall_capture_diags = check_pcall_captures(target_set, files=file_snapshot, tokenized=tokenized_cache)
         for d in pcall_capture_diags:
             print(f"{d.file}:{d.line}:{d.col}: [ERROR] ({d.code}) {d.message}")
         print(f"found {len(pcall_capture_diags)} unannotated pcall/xpcall capture(s).")
 
         print("\n=== empty tables ===")
-        empty_table_diags = check_empty_tables(target_set)
+        empty_table_diags = check_empty_tables(target_set, files=file_snapshot, tokenized=tokenized_cache)
         for d in empty_table_diags:
             print(f"{d.file}:{d.line}:{d.col}: [ERROR] ({d.code}) {d.message}")
         print(f"found {len(empty_table_diags)} unannotated empty local table(s).")
