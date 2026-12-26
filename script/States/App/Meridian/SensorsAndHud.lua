@@ -669,7 +669,7 @@ function Meridian:mapNpcs()
         local reveal = Config.game.debug and Config.game.debug.revealShips
         -- (a bounty target that has cloaked is one signal among its false copies)
         local hidden = contract ~= nil and BountyTricks.hidden(record)
-        if hidden then detectAt = math.max(detectAt, d) end
+        if hidden and d > detectAt then detectAt = d end
         if not hidden and (reveal or npc.faction == Factions.Player or d <= identifyAt or Deception.revealed(self, record)
             or (d <= detectAt and SignalTracker:isIdentified(key))
             -- (what is targeted stays known for as long as its lock holds)
