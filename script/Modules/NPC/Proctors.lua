@@ -7,6 +7,18 @@ local NpcLifecycle = require("Modules.NPC.NpcLifecycle")
 local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
 local Reputation = require("Modules.NPC.Reputation")
 local ShipVoice = require("Shared.Audio.ShipVoice")
+local StateMachine = require("Shared.Helpers.StateMachine")
+
+---@alias ProctorActivePhase "asking"|"hunting"|"leaving"
+---@alias ProctorPhase "idle"|ProctorActivePhase
+
+---@type table<string, table<string, boolean>>
+local PHASE_TRANSITIONS = {
+    idle = { asking = true },
+    asking = { hunting = true, leaving = true, idle = true },
+    hunting = { leaving = true, idle = true },
+    leaving = { idle = true },
+}
 
 --- The Vesperate's hunters (Config.game.proctors). Once a stray has been
 --- noticed aboard the player's ship they come for them, every so often: a
@@ -25,11 +37,25 @@ local ShipVoice = require("Shared.Audio.ShipVoice")
 ---@field reset fun()
 ---@field hostile fun(faction: string): boolean
 ---@field asking fun(game: Meridian): number|nil
+---@field hailBucket fun(): "proctor_asking"|"proctor_hunting"|"proctor_leaving"
 ---@field reward fun(stray: NavigatorHeld): integer
 ---@field handOver fun(game: Meridian)
 ---@field job fun(): NpcAction
 ---@field update fun(game: Meridian, dt: number)
 local Proctors = { phase = nil, deadline = 0, timer = nil, records = {}, name = nil }
+
+---@param state string
+---@return ProctorActivePhase|nil
+local function asPhase(state)
+    if state == "asking" or state == "hunting" or state == "leaving" then
+        return state
+    end
+    return nil
+end
+
+local phaseFsm = StateMachine.new("Proctors", "idle", PHASE_TRANSITIONS, function(_from, to)
+    Proctors.phase = asPhase(to)
+end)
 
 local WARN = { 1.0, 0.45, 0.35 }
 local NAMES = { "Aldous Crane", "Sabine Thrall", "Merrick Vole", "Agnes Hallow", "Tiberon Sleet", "Odile Marsh" }
@@ -41,6 +67,7 @@ local rng = nil
 local function cfg() return Config.game.proctors end
 
 function Proctors.reset()
+    phaseFsm:reset("idle")
     Proctors.phase, Proctors.deadline, Proctors.timer = nil, 0, nil
     Proctors.records, Proctors.name = {}, nil
     rng = nil
@@ -50,26 +77,38 @@ end
 ---@param faction string
 ---@return boolean
 function Proctors.hostile(faction)
-    return faction == Factions.Vesperate and Proctors.phase == "hunting"
+    return faction == Factions.Vesperate and phaseFsm:is("hunting")
 end
 
 --- Seconds the Proctor still waits for the stray; nil when nobody asks.
 ---@param game Meridian
 ---@return number|nil
 function Proctors.asking(game)
-    if Proctors.phase ~= "asking" or not Navigators.stray() then return nil end
+    if not phaseFsm:is("asking") or not Navigators.stray() then return nil end
     return math.max(0, Proctors.deadline - (game.simTime or 0))
+end
+
+--- Comms hail bucket for the current encounter phase.
+---@return "proctor_asking"|"proctor_hunting"|"proctor_leaving"
+function Proctors.hailBucket()
+    if phaseFsm:is("asking") then return "proctor_asking" end
+    if phaseFsm:is("hunting") then return "proctor_hunting" end
+    return "proctor_leaving"
 end
 
 --- Move to a phase: their ships get new orders, and who shoots whom follows.
 ---@param game Meridian
----@param phase "asking"|"hunting"|"leaving"
-local function turn(game, phase)
-    Proctors.phase = phase
+---@param to ProctorPhase
+---@param why string|nil
+---@return boolean
+local function turn(game, to, why)
+    local from = phaseFsm:get()
+    if not phaseFsm:to(to, why) or from == to then return false end
     for _, record in ipairs(Proctors.records) do
         if NpcLifecycle:isAlive(record) then record.pilot:clearActions(record) end
     end
     game:refreshHostilities()
+    return true
 end
 
 --- What the Vesperate pays for a stray.
@@ -98,7 +137,7 @@ function Proctors.handOver(game)
         faction = Factions.Vesperate,
         channelCooldown = 0.0,
     })
-    if Proctors.phase then turn(game, "leaving") end
+    if not phaseFsm:is("idle") then turn(game, "leaving", "stray handed over") end
 end
 
 --- What a Proctor's ship does next (Think).
@@ -106,8 +145,8 @@ end
 function Proctors.job()
     local game = Meridian
     local ship = game and game.playerShip
-    if Proctors.phase == "hunting" and ship then return Actions.Attack(ship) end
-    if Proctors.phase == "asking" and ship then return Actions.Orbit(ship, 2.2, 50, 8, "Waiting for an answer") end
+    if phaseFsm:is("hunting") and ship then return Actions.Attack(ship) end
+    if phaseFsm:is("asking") and ship then return Actions.Orbit(ship, 2.2, 50, 8, "Waiting for an answer") end
     local gates = game and game.jumpGates or {}
     if #gates > 0 then return Actions.LeaveSystem(gates[1]) end
     return Actions.Wait(20)
@@ -136,7 +175,7 @@ local function arrive(game, stray)
     end
     if #Proctors.records == 0 then return end
     Proctors.deadline = (game.simTime or 0) + c.grace
-    turn(game, "asking")
+    turn(game, "asking", "proctors arrived")
     local text = Comms.formatProctorEvent(game, "arrive", {
         callsign = Proctors.name,
         target = stray.name,
@@ -169,22 +208,26 @@ function Proctors.update(game, dt)
         if not NpcLifecycle:isAlive(Proctors.records[i]) then table.remove(Proctors.records, i) end
     end
     local stray = Navigators.stray()
-    if Proctors.phase then
+    if not phaseFsm:is("idle") then
         if #Proctors.records == 0 then
-            Proctors.phase, Proctors.timer = nil, nil
-            game:refreshHostilities()
-        elseif Proctors.phase == "leaving" then
+            Proctors.timer = nil
+            turn(game, "idle", "all proctor ships gone")
+        elseif phaseFsm:is("leaving") then
             return
         elseif not stray or game.docked or game.playerDead then
-            turn(game, "leaving")
-        elseif Proctors.phase == "asking" and ((game.simTime or 0) >= Proctors.deadline or hurt()) then
-            turn(game, "hunting")
-            local text = Comms.formatProctorEvent(game, "hunting", {
-                callsign = Proctors.name or "Proctor",
-                target = stray.name,
-                seed = tostring(Proctors.name or "proctor") .. ":hunting:" .. tostring(stray.name),
-            })
-            game:alert("PROCTORS", text, WARN)
+            turn(game, "leaving", not stray and "no stray aboard" or (game.docked and "player docked" or "player dead"))
+        elseif phaseFsm:is("asking") then
+            local expired = (game.simTime or 0) >= Proctors.deadline
+            if expired or hurt() then
+                if turn(game, "hunting", expired and "grace expired" or "fired upon") then
+                    local text = Comms.formatProctorEvent(game, "hunting", {
+                        callsign = Proctors.name or "Proctor",
+                        target = stray.name,
+                        seed = tostring(Proctors.name or "proctor") .. ":hunting:" .. tostring(stray.name),
+                    })
+                    game:alert("PROCTORS", text, WARN)
+                end
+            end
         end
         return
     end

@@ -366,8 +366,9 @@ function StationTabs.cartographics(_station, W, H)
                         notify(StationFrame.failureText("Cannot hand in", err), false)
                     end
                 else
-                    k.expiresAt = g.simTime or 0
-                    notify("Survey expedition abandoned.", false)
+                    if ContractBoard:abandon(k) then
+                        notify("Survey expedition abandoned.", false)
+                    end
                 end
             end
             Gui:endContainer()

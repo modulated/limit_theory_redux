@@ -10,6 +10,7 @@ local AppActions          = require('Input.ActionBindings.AppActions')
 --- (see DeviceBindings in Input/ActionBinding.lua).
 ---@class (exact) ControlsHelp
 ---@field keyOf fun(binding: ActionBinding): string|nil
+---@field interactKey fun(): string
 ---@field formatText fun(text: string): string
 ---@field groups fun(): ControlsHelpGroup[]
 local ControlsHelp = {}
@@ -175,6 +176,13 @@ function ControlsHelp.keyOf(binding)
     local control = def and ((def.keyboard and def.keyboard[1]) or (def.mouse and def.mouse[1]))
     if not control then return nil end
     return controlText(control)
+end
+
+--- The key bound to the primary world interact action (`GeneralActions.Interact`),
+--- defaulting to `"F"` when unbound.
+---@return string
+function ControlsHelp.interactKey()
+    return ControlsHelp.keyOf(GeneralActions.Interact) or "F"
 end
 
 --- Replace `{key:Table.Action|Fallback}` tokens with the active key label from

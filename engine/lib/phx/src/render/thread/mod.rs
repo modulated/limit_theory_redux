@@ -5,7 +5,6 @@ mod command_executor_wgpu;
 mod config;
 mod error;
 mod gpu_timing;
-mod instance_data;
 #[cfg(test)]
 mod layout_parity;
 mod render_command;
@@ -30,7 +29,6 @@ pub use command_executor::*;
 pub use config::*;
 pub use error::*;
 pub use gpu_timing::*;
-pub use instance_data::*;
 pub use render_command::*;
 pub use render_thread::*;
 pub use renderer_data::*;

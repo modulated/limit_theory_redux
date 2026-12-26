@@ -40,7 +40,6 @@ local ExplorationData = require("Shared.Data.ExplorationData")
 local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
 local DrawEx = require("UI.DrawEx")
 local ControlsHelp = require("Input.ControlsHelp")
-local GeneralActions = require("Input.ActionBindings.GeneralActions")
 local EdgeStyle = require("UI.HmGui.Styles.EdgeStyle")
 local LabelSlots = require("UI.LabelSlots")
 
@@ -145,7 +144,7 @@ local function describe(game, e)
         return keyHint(mount, info.verb, info.toolName), color
     elseif e.anomaly then
         if d > FAR then return nil end
-        local interactKey = ControlsHelp.keyOf(GeneralActions.Interact) or "F"
+        local interactKey = ControlsHelp.interactKey()
         return string.format("Fly in, then %s to enter", interactKey), VIOLET
     end
     return nil

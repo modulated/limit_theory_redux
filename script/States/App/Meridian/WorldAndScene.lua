@@ -1294,7 +1294,8 @@ function Meridian:spawnStations()
         -- The first still standing is the system's trade hub
         local isHub = #self.stations == 0 and stationArchetype ~= "hideout"
         local _, hostilityIdx = self:currentHostility()
-        local remnantLine = isHub and require("Modules.Economy.Managers.RemnantOps").supplies(self.galaxy,
+        local RemnantOps = require("Modules.Economy.Managers.RemnantOps")
+        local remnantLine = isHub and RemnantOps.supplies(self.galaxy,
             self.currentSystemId or 1, hostilityIdx) or nil
         local station = StationGenerator:createStation(rng:get31(), {
             archetype = stationArchetype,
@@ -1324,6 +1325,9 @@ function Meridian:spawnStations()
         local op = isHub and LunarOps.at(self.currentSystemId or 1)
         station.lunarMineral = op and op.itemId or nil
         station.remnantSupply = remnantLine
+        station.gatefireSupply = isHub
+            and (remnantLine ~= nil or RemnantOps.hasNearbySupply(self.galaxy, self.currentSystemId or 1, hostilityIdx))
+            or nil
         ProductionSystem:assign(station, rng, isHub or station.stationArchetype == "shipyard", oreIds, station.stationArchetype)
         StationTradeSystem:stock(station, rng, oreIds)
 

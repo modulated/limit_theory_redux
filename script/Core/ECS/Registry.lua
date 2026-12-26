@@ -15,6 +15,7 @@ local NameComponent     = require("Modules.Core.Components.NameComponent")
 ---@field isTradeHub boolean|nil
 ---@field lunarMineral integer|nil the moon mineral a lunar operation supplies it with (a capital's trade hub: LunarOps)
 ---@field remnantSupply integer|nil Raw Remnant, at a trade hub its system's rifts keep supplied (RemnantOps)
+---@field gatefireSupply boolean|nil whether a trade hub has local or neighbouring rift supply for Gatefire (RemnantOps)
 ---@field isHideout boolean|nil
 ---@field systemHostility integer|nil
 ---@field systemRuleset string|nil

@@ -32,7 +32,7 @@ class TestUiTypographyCheck(unittest.TestCase):
             'Gui:text("x", Cache.Font("FiraMono", 11), C.dim)\n'
             'local f = Cache.Font("Roboto", math.max(8, px(12)))\n'
         )
-        hits = check.check_source("script/UI/HmGui/Views/Gameplay/StationFrame.lua", src)
+        hits = check.check_source("script/UI/HmGui/Views/Gameplay/StationFrame/State.lua", src)
         self.assertEqual(len(hits), 4)
         self.assertEqual([h[1] for h in hits], [1, 2, 3, 4])
 
@@ -47,7 +47,7 @@ class TestUiTypographyCheck(unittest.TestCase):
         hits = check.check_source("script/UI/HmGui/Views/Gameplay/CleanPanel.lua", src)
         self.assertEqual(hits, [])
         sf_hits = check.check_source(
-            "script/UI/HmGui/Views/Gameplay/StationFrame.lua",
+            "script/UI/HmGui/Views/Gameplay/StationFrame/State.lua",
             'local f = Cache.Font("Roboto", math.max(11, px(12)))\n',
         )
         self.assertEqual(sf_hits, [])
@@ -122,9 +122,9 @@ class TestUiTypographyCheck(unittest.TestCase):
         self.assertEqual(len(hits), 3)
         self.assertEqual([h[1] for h in hits], [1, 4, 5])
 
-        # StationFrame.lua is allowlisted for Cache.Font (uses px() screen scaling)
+        # StationFrame/State.lua is allowlisted for Cache.Font (uses px() screen scaling)
         sf_src = 'local f = Cache.Font("Roboto", math.max(11, px(12)))\n'
-        self.assertEqual(check.check_source("script/UI/HmGui/Views/Gameplay/StationFrame.lua", sf_src), [])
+        self.assertEqual(check.check_source("script/UI/HmGui/Views/Gameplay/StationFrame/State.lua", sf_src), [])
 
 
 if __name__ == "__main__":

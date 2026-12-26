@@ -162,7 +162,8 @@ local ContractBoard = {
 --- Contract lifecycle:
 ---
 ---   active ---> ready ---> completed
----     |  |  |                 ^
+---     |  |  |     |           ^
+---     |  |  |     '---------> void
 ---     |  |  '-----------------+
 ---     |  '------> failed
 ---     '---------> expired
@@ -187,6 +188,7 @@ local CONTRACT_TRANSITIONS = {
     },
     [ContractLifecycleState.Ready] = {
         [ContractLifecycleState.Completed] = true,
+        [ContractLifecycleState.Void]      = true,
     },
     [ContractLifecycleState.Completed] = {},
     [ContractLifecycleState.Failed]    = {},
@@ -218,6 +220,7 @@ local function createContractLifecycle(k, initial)
             or to == ContractLifecycleState.Failed
             or to == ContractLifecycleState.Expired
             or to == ContractLifecycleState.Void then
+            k.ready = nil
             k.expiresAt = nil
         end
     end)
@@ -1984,6 +1987,60 @@ function ContractBoard:finish(contract, success, faction, game)
     end
 end
 
+--- Reclaim carried contract cargo from the player's hold and station hangars.
+---@param k Contract
+local function reclaimContractCargo(k)
+    local itemId = k.itemId
+    if not (ContractBoard.carries(k.kind) and itemId) then return end
+    local need = k.units or 0
+    local hold = PlayerCargo:get()
+    need = need - hold:remove(itemId, need)
+    if need > 0 then
+        for _, rec in pairs(PlayerFactories.stations or {}) do
+            if rec.hangar then
+                need = need - rec.hangar:remove(itemId, need)
+                if need <= 0 then break end
+            end
+        end
+    end
+end
+
+--- Abandon an active or ready contract immediately, voiding its lifecycle and
+--- reclaiming carried cargo or releasing its convoy / mark reference.
+---@param contract Contract|nil
+---@return boolean abandoned
+function ContractBoard:abandon(contract)
+    if not contract or ContractBoard.isTerminal(contract) then
+        return false
+    end
+    local idx = nil
+    for i, k in ipairs(self.contracts) do
+        if k == contract then
+            idx = i
+            break
+        end
+    end
+    if not idx then
+        return false
+    end
+    local fsm = ensureContractLifecycle(contract)
+    if not fsm:to(ContractLifecycleState.Void, "contract abandoned") then
+        return false
+    end
+    table.remove(self.contracts, idx)
+    reclaimContractCargo(contract)
+    if contract.kind == "escort" then
+        if contract.record and contract.record.convoy then
+            ConvoyLifecycle.transition(contract.record.convoy, ConvoyLifecycleState.Abandoned, "contract abandoned")
+        end
+        ContractBoard.releaseConvoy(contract)
+        contract.record = nil
+    elseif ContractBoard.isMark(contract.kind) then
+        contract.record = nil
+    end
+    return true
+end
+
 ------------------------------------------------------------------------------
 -- Each step: deadlines
 
@@ -2005,20 +2062,9 @@ function ContractBoard:update(game, dt)
             fsm:to(ContractLifecycleState.Expired, "deadline expired")
             k.expiresAt = nil
             table.remove(self.contracts, i)
-            local itemId = k.itemId
-            if ContractBoard.carries(k.kind) and itemId then
+            if ContractBoard.carries(k.kind) and k.itemId then
                 -- The cargo is no longer theirs to deliver (check hold and station hangars)
-                local need = k.units or 0
-                local hold = PlayerCargo:get()
-                need = need - hold:remove(itemId, need)
-                if need > 0 then
-                    for _, rec in pairs(PlayerFactories.stations or {}) do
-                        if rec.hangar then
-                            need = need - rec.hangar:remove(itemId, need)
-                            if need <= 0 then break end
-                        end
-                    end
-                end
+                reclaimContractCargo(k)
                 out[#out + 1] = { text = string.format("%s contract to %s failed: the deposit of %s is forfeit.",
                     KIND_NAMES[k.kind], k.destLabel or "?", PlayerWallet.format(k.collateral or 0)), color = { 1.0, 0.45, 0.35 } }
             elseif ContractBoard.isMark(k.kind) then

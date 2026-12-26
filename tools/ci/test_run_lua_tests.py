@@ -130,7 +130,7 @@ def test_passing_and_failing_exit_codes_and_cwd():
 
         calls: list[tuple[list[str], str]] = []
 
-        def ok_runner(cmd, cwd=None, check=False):
+        def ok_runner(cmd, cwd=None, check=False, **_kwargs):
             calls.append((cmd, cwd))
             return subprocess.CompletedProcess(cmd, 0)
 
@@ -144,13 +144,13 @@ def test_passing_and_failing_exit_codes_and_cwd():
                 runner=ok_runner,
             )
         assert rc == 0
-        assert calls == [
+        assert sorted(calls) == [
             (["luajit", "tools/test_a.lua"], str(root)),
             (["luajit", "tools/test_b.lua"], str(root)),
         ]
         assert "::group::" not in out_buf.getvalue()
 
-        def failing_runner(cmd, cwd=None, check=False):
+        def failing_runner(cmd, cwd=None, check=False, **_kwargs):
             code = 1 if cmd[1] == "tools/test_a.lua" else 0
             return subprocess.CompletedProcess(cmd, code)
 
@@ -175,9 +175,8 @@ def test_github_actions_log_groups():
         tools_dir.mkdir(parents=True)
         (tools_dir / "test_one.lua").write_text("", encoding="utf-8")
 
-        def ok_runner(cmd, cwd=None, check=False):
-            print("suite output")
-            return subprocess.CompletedProcess(cmd, 0)
+        def ok_runner(cmd, cwd=None, check=False, **_kwargs):
+            return subprocess.CompletedProcess(cmd, 0, stdout="suite output\n", stderr="")
 
         out_buf = io.StringIO()
         with redirect_stdout(out_buf):
@@ -201,7 +200,7 @@ def test_missing_luajit_returns_nonzero():
         tools_dir.mkdir(parents=True)
         (tools_dir / "test_one.lua").write_text("", encoding="utf-8")
 
-        def missing_runner(cmd, cwd=None, check=False):
+        def missing_runner(cmd, cwd=None, check=False, **_kwargs):
             raise FileNotFoundError(cmd[0])
 
         out_buf = io.StringIO()

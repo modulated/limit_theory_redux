@@ -110,23 +110,21 @@ void main() {
     // Apply pre-exposure
     color = color * preExposure;
     
-    // Apply preset (branchless with multiplication by mode flags)
-    vec3 neutral = color;
-    vec3 cinematic = ColorGradeCinematic(color);
-    vec3 space = ColorGradeSpace(color);
-    vec3 warm = ColorGradeWarm(color);
-    vec3 cool = ColorGradeCool(color);
-    vec3 vibrant = ColorGradeVibrant(color);
-    vec3 bleach = ColorGradeBleach(color);
-    
-    // Branchless selection (only one will be 1.0, rest are 0.0)
-    color = neutral * float(mode == 0) +
-            cinematic * float(mode == 1) +
-            space * float(mode == 2) +
-            warm * float(mode == 3) +
-            cool * float(mode == 4) +
-            vibrant * float(mode == 5) +
-            bleach * float(mode == 6);
+    // Apply preset (uniform mode dispatch — no wave divergence; mode 0 or
+    // out-of-range values leave color unchanged as Neutral)
+    if (mode == 1) {
+        color = ColorGradeCinematic(color);
+    } else if (mode == 2) {
+        color = ColorGradeSpace(color);
+    } else if (mode == 3) {
+        color = ColorGradeWarm(color);
+    } else if (mode == 4) {
+        color = ColorGradeCool(color);
+    } else if (mode == 5) {
+        color = ColorGradeVibrant(color);
+    } else if (mode == 6) {
+        color = ColorGradeBleach(color);
+    }
     
     // Apply adjustments (simplified - always apply, use 0.0 defaults)
     color = applyTemperature(color, temperature);

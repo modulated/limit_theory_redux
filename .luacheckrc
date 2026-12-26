@@ -509,6 +509,6 @@ read_globals = {
     "Tex1D", "Tex2D", "Tex3D", "TexCube", "TexFormat", "TexGen",
     "TextAlignment", "TextData", "TextStyle", "TexUsage", "TexView",
     "Time", "TimeStamp", "Topology",
-    "Triangle", "VertexLayout", "WindowMode",
+    "VertexLayout", "WindowMode",
     "WorkerId",
 }

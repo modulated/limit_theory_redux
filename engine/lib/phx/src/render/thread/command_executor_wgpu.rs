@@ -66,10 +66,10 @@ use tracing::{error, warn};
 use crate::render::thread::ExecutorStats;
 use crate::render::{
     BindEntry, BindGroupId, BlendMode, BlockLayout, BufferId, CommandReply, CompareFn, CullFace,
-    ImmLayout, InstanceData, LoadOp, MipFilter, PassCmd, PassCommands, PassInputs, PipelineDesc,
-    PipelineId, RenderCommand, RenderPassDesc, RenderStats, ResourceId, ReturnedBuffer,
-    ReturnedChunk, SamplerDesc, SamplerFilter, SamplerId, ShaderLayout, TexDesc, TexFormat,
-    TexRegion, TexUsages, TexView, TexWrapMode, Topology, VertexFormat, ViewDim,
+    ImmLayout, LoadOp, MipFilter, PassCmd, PassCommands, PassInputs, PipelineDesc, PipelineId,
+    RenderCommand, RenderPassDesc, RenderStats, ResourceId, ReturnedBuffer, ReturnedChunk,
+    SamplerDesc, SamplerFilter, SamplerId, ShaderLayout, TexDesc, TexFormat, TexRegion, TexUsages,
+    TexView, TexWrapMode, Topology, VertexFormat, ViewDim,
 };
 use crate::window::PresentMode;
 
