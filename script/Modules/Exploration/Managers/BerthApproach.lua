@@ -571,8 +571,9 @@ function BerthApproach.begin(game, dock)
     if not approachFsm:is(ApproachState.Idle) then return false end
     local ship = game.playerShip
     if not ship then return false end
-    local capital = CapitalBerths.isCapitalHull()
-    if capital and not CapitalBerths.berthForDock(dock) then return false end
+    local berth = CapitalBerths.eligibleBerth(dock)
+    local capital = berth ~= nil
+    if not capital and CapitalBerths.isCapitalHull() then return false end
     -- The controls go first: letting go of the drive changes the ship's speed
     game:clearArrivalAction()
     game:stopAllHarvesting({ force = true })
@@ -581,7 +582,6 @@ function BerthApproach.begin(game, dock)
     local rb = ship:get(PhysicsComponents.RigidBody):getRigidBody()
     local _, _, z = halfSizes(ship)
     local speed, forward = rb:getSpeed(), rb:getRot():getForward()
-    local berth = capital and CapitalBerths.berthForDock(dock) or nil
     local DockGlide = require("Modules.NPC.Managers.DockGlide")
     if berth then
         DockGlide.makeRoom(berth)

@@ -105,7 +105,7 @@
 ---@field public _postSimTunnel integer|nil
 ---@field public _prevDriveState string|nil
 ---@field public _simTunnel integer|nil
----@field public arrivalAction { kind: string, entity?: Entity, kind_?: string, anchor?: OutpostAnchor, dockTimer?: number, plan?: HarvestPlan, settle?: number }|nil
+---@field public arrivalAction { kind: string, entity?: Entity, kind_?: string, anchor?: OutpostAnchor, plan?: HarvestPlan, settle?: number }|nil
 ---@field public cfg { defaultSeed: integer, shipSpawnOffset: number, starSpawnOffset: number, maxStations: integer, stationScale: number, stationOrbitMult: number }
 ---@field public confirmation { kind: string, faction?: string, anywhere?: boolean, title: string, lines: string[], confirm: string, cancel: string, onConfirm: fun(), onCancel?: fun() }
 ---@field public constructManager ConstructManager|nil
