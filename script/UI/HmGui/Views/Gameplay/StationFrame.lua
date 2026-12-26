@@ -705,7 +705,7 @@ function StationFrame.button(label, opts)
         pad = 14
     end
     Gui:setPadding(px(pad), 0)
-    local hover = enabled and Gui:isMouseOver(FocusType.Mouse) and not ScrollBar.anyHovered()
+    local hover = EdgeStyle.hover(enabled)
     -- Pressed: it lights up, and pulses brighter as it is clicked
     local glow = enabled and Motion.press("sf.button|" .. label, hover and not opts.hold) or 0
     ---@type Color
@@ -837,7 +837,7 @@ function StationFrame.segmented(options, current, opts)
         Gui:beginStackContainer()
         Gui:setFixedHeight(px(opts.height or 26))
         Gui:setPadding(px(opts.pad or 10), 0)
-        local hover = not on and Gui:isMouseOver(FocusType.Mouse)
+        local hover = EdgeStyle.hover(not on)
         Gui:setBackgroundColor(on and C.SELECT or (hover and C.HOVER or C.NONE))
         plainTxt(o.label, F.BODY_SEMI, opts.size or 12, on and C.ACCENT or (hover and C.TEXT or C.DIM))
         Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
@@ -872,7 +872,7 @@ function StationFrame.filters(list, current, width)
         Gui:beginStackContainer()
         if width then Gui:setFixedWidth(px(width)) end
         Gui:setFixedHeight(px(28))
-        local hover = Gui:isMouseOver(FocusType.Mouse)
+        local hover = EdgeStyle.hover(not on)
         plainTxt(f.label, F.BODY_SEMI, 13, (on or hover) and C.TEXT or C.DIM)
         Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
         if on then
@@ -1154,7 +1154,7 @@ function StationFrame.columns(cols, padX, sortState)
             Gui:setFixedWidth(px(c[1]))
             Gui:setPadding(0, px(2))
             Gui:setChildrenAlignment(align, AlignVertical.Center)
-            local hover = Gui:isMouseOver(FocusType.Mouse)
+            local hover = EdgeStyle.hover()
             if hover then Gui:setBackgroundColor(C.HOVER) end
             plainTxt(label, F.BODY_SEMI, StationFrame.type.label, active and C.VALUE or (hover and C.TEXT or C.DIM))
             Gui:setAlignment(align, AlignVertical.Center)
@@ -1353,6 +1353,7 @@ function StationFrame.row(height, selected, padX, spacing)
     -- The keyboard's cursor, in the list with the keys
     local keyed, enter = StationFrame.navSlot()
     local mouseOver = hover
+    if mouseOver then EdgeStyle.wantInteractCursor() end
     if keyed then
         hover = true
         Gui:setBorderWidth(1)
@@ -2169,7 +2170,7 @@ local function tabStrip(args)
         Gui:beginStackContainer()
         Gui:setFixedHeight(px(TABS_H))
         Gui:setPadding(px(tabPad), 0)
-        local hover = Gui:isMouseOver(FocusType.Mouse)
+        local hover = EdgeStyle.hover(not active and args.onTab ~= nil)
         plainTxt(tab.label, F.BODY_SEMI, 13, active and C.TEXT or (hover and C.SUB or C.DIM))
         Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
         if active then

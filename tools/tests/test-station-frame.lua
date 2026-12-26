@@ -317,6 +317,13 @@ HeadlessEnv.setPreload("UI.HmGui.Styles.EdgeStyle", function()
         ---@param a? number
         ---@return Color
         rgb = function(t, a) return Color(t[1], t[2], t[3], a or 1) end,
+        ---@param enabled boolean|nil
+        ---@return boolean
+        hover = function(enabled)
+            if enabled == false then return false end
+            return Gui:isMouseOver(FocusType.Mouse)
+        end,
+        wantInteractCursor = function() end,
     }
 end)
 HeadlessEnv.setPreload("Shared.Definitions.ItemTiers", function()
