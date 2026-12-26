@@ -26,6 +26,14 @@ function copy_game_files {
         res script engine/lib/phx/script | tar -xf - -C "${destination}"
 }
 
+# Copy the project license and NOTICE files into a 'licenses' subdirectory of
+# the given destination folder.
+function copy_license_files {
+    local destination="${1:?copy_license_files <folder>}"
+    mkdir -p "${destination}/licenses"
+    cp LICENSE-APACHE-2.0 LICENSE-MIT UNLICENSE-ORIGINAL.txt NOTICE "${destination}/licenses/"
+}
+
 # Create a macOS app bundle in the destination directory (default: 'bin').
 function create_app_bundle {
     local destination
@@ -57,6 +65,9 @@ EOF
 
     echo "Copying data files..."
     copy_game_files "$destination/Meridian.app/Contents"
+
+    echo "Copying license files..."
+    copy_license_files "$destination/Meridian.app/Contents/Resources"
 
     echo "Copying binary..."
     cp -a "${destination}/meridian${binsuffix}" "$destination/Meridian.app/Contents/MacOS/meridian"

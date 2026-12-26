@@ -24,7 +24,7 @@ for file in "${binaries[@]}"; do
     fi
 done
 
-mkdir -p "${dest}/licenses"
+mkdir -p "${dest}"
 cp "${binaries[@]}" "${dest}/"
 copy_game_files "${dest}"
-cp LICENSE-APACHE-2.0 LICENSE-MIT UNLICENSE-ORIGINAL.txt NOTICE "${dest}/licenses/"
+copy_license_files "${dest}"
