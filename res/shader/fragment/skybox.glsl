@@ -36,7 +36,8 @@ void main() {
 
   // Only the filaments shimmer: what stands out from the gas about it
   float l = lum(c);
-  float around = lum(textureLod(envMap, at, 5.0).xyz);
+  float envMaxLod = log2(max(float(textureSize(envMap, 0).x), 1.0));
+  float around = lum(textureLod(envMap, at, max(envMaxLod - 6.0, 0.0)).xyz);
   float filament = smoothstep(0.0, 0.12, l - 0.8 * around);
   c *= 1.0 + kShimmer * filament * shimmer(V);
 

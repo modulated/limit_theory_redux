@@ -47,6 +47,7 @@ function Freight.reset()
     Freight.glut = {}
 end
 
+---@return ConfigGameFreight
 local function cfg() return Config.game.freight end
 
 ---@param id integer

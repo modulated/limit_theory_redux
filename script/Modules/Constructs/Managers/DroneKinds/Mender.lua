@@ -6,6 +6,7 @@ local CoreComponents = require("Modules.Core.Components")
 
 --- Repair Drones: they fly to the ship, or to the friend near it that is
 --- worst off, and mend its hull and shield while they are by it.
+---@return { count: integer, range: number, reach: number, hull: number, shield: number }
 local function cfg() return Config.game.drones.repairDrone end
 
 --- How whole a ship is: its hull, or its shield if that is worse off.

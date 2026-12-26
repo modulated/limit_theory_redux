@@ -22,23 +22,15 @@ function Loader.defineType()
             uint64              Payload_GetLua             (Payload const*);
             Payload*            Payload_FromBool           (bool value);
             bool                Payload_GetBool            (Payload const*);
-            Payload*            Payload_FromI8             (int8 value);
             int8                Payload_GetI8              (Payload const*);
-            Payload*            Payload_FromU8             (uint8 value);
             uint8               Payload_GetU8              (Payload const*);
-            Payload*            Payload_FromI16            (int16 value);
             int16               Payload_GetI16             (Payload const*);
-            Payload*            Payload_FromU16            (uint16 value);
             uint16              Payload_GetU16             (Payload const*);
-            Payload*            Payload_FromI32            (int value);
             int                 Payload_GetI32             (Payload const*);
-            Payload*            Payload_FromU32            (uint32 value);
             uint32              Payload_GetU32             (Payload const*);
             Payload*            Payload_FromI64            (int64 value);
             int64               Payload_GetI64             (Payload const*);
-            Payload*            Payload_FromU64            (uint64 value);
             uint64              Payload_GetU64             (Payload const*);
-            Payload*            Payload_FromF32            (float value);
             float               Payload_GetF32             (Payload const*);
             Payload*            Payload_FromF64            (double value);
             double              Payload_GetF64             (Payload const*);
@@ -46,23 +38,16 @@ function Loader.defineType()
             cstr                Payload_GetString          (Payload const*);
             Payload*            Payload_FromBoolArray      (bool const* value, uint64 value_size);
             uint64              Payload_GetBoolArrayAddr   (Payload const*);
-            Payload*            Payload_FromI8Array        (int8 const* value, uint64 value_size);
             uint64              Payload_GetI8ArrayAddr     (Payload const*);
             Payload*            Payload_FromU8Array        (uint8 const* value, uint64 value_size);
             uint64              Payload_GetU8ArrayAddr     (Payload const*);
-            Payload*            Payload_FromI16Array       (int16 const* value, uint64 value_size);
             uint64              Payload_GetI16ArrayAddr    (Payload const*);
-            Payload*            Payload_FromU16Array       (uint16 const* value, uint64 value_size);
             uint64              Payload_GetU16ArrayAddr    (Payload const*);
-            Payload*            Payload_FromI32Array       (int const* value, uint64 value_size);
             uint64              Payload_GetI32ArrayAddr    (Payload const*);
-            Payload*            Payload_FromU32Array       (uint32 const* value, uint64 value_size);
             uint64              Payload_GetU32ArrayAddr    (Payload const*);
             Payload*            Payload_FromI64Array       (int64 const* value, uint64 value_size);
             uint64              Payload_GetI64ArrayAddr    (Payload const*);
-            Payload*            Payload_FromU64Array       (uint64 const* value, uint64 value_size);
             uint64              Payload_GetU64ArrayAddr    (Payload const*);
-            Payload*            Payload_FromF32Array       (float const* value, uint64 value_size);
             uint64              Payload_GetF32ArrayAddr    (Payload const*);
             Payload*            Payload_FromF64Array       (double const* value, uint64 value_size);
             uint64              Payload_GetF64ArrayAddr    (Payload const*);
@@ -85,40 +70,8 @@ function Loader.defineType()
                 local _instance = libphx.Payload_FromBool(value)
                 return Core.ManagedObject(_instance, libphx.Payload_Free)
             end,
-            FromI8             = function(value)
-                local _instance = libphx.Payload_FromI8(value)
-                return Core.ManagedObject(_instance, libphx.Payload_Free)
-            end,
-            FromU8             = function(value)
-                local _instance = libphx.Payload_FromU8(value)
-                return Core.ManagedObject(_instance, libphx.Payload_Free)
-            end,
-            FromI16            = function(value)
-                local _instance = libphx.Payload_FromI16(value)
-                return Core.ManagedObject(_instance, libphx.Payload_Free)
-            end,
-            FromU16            = function(value)
-                local _instance = libphx.Payload_FromU16(value)
-                return Core.ManagedObject(_instance, libphx.Payload_Free)
-            end,
-            FromI32            = function(value)
-                local _instance = libphx.Payload_FromI32(value)
-                return Core.ManagedObject(_instance, libphx.Payload_Free)
-            end,
-            FromU32            = function(value)
-                local _instance = libphx.Payload_FromU32(value)
-                return Core.ManagedObject(_instance, libphx.Payload_Free)
-            end,
             FromI64            = function(value)
                 local _instance = libphx.Payload_FromI64(value)
-                return Core.ManagedObject(_instance, libphx.Payload_Free)
-            end,
-            FromU64            = function(value)
-                local _instance = libphx.Payload_FromU64(value)
-                return Core.ManagedObject(_instance, libphx.Payload_Free)
-            end,
-            FromF32            = function(value)
-                local _instance = libphx.Payload_FromF32(value)
                 return Core.ManagedObject(_instance, libphx.Payload_Free)
             end,
             FromF64            = function(value)
@@ -133,40 +86,12 @@ function Loader.defineType()
                 local _instance = libphx.Payload_FromBoolArray(value, value_size)
                 return Core.ManagedObject(_instance, libphx.Payload_Free)
             end,
-            FromI8Array        = function(value, value_size)
-                local _instance = libphx.Payload_FromI8Array(value, value_size)
-                return Core.ManagedObject(_instance, libphx.Payload_Free)
-            end,
             FromU8Array        = function(value, value_size)
                 local _instance = libphx.Payload_FromU8Array(value, value_size)
                 return Core.ManagedObject(_instance, libphx.Payload_Free)
             end,
-            FromI16Array       = function(value, value_size)
-                local _instance = libphx.Payload_FromI16Array(value, value_size)
-                return Core.ManagedObject(_instance, libphx.Payload_Free)
-            end,
-            FromU16Array       = function(value, value_size)
-                local _instance = libphx.Payload_FromU16Array(value, value_size)
-                return Core.ManagedObject(_instance, libphx.Payload_Free)
-            end,
-            FromI32Array       = function(value, value_size)
-                local _instance = libphx.Payload_FromI32Array(value, value_size)
-                return Core.ManagedObject(_instance, libphx.Payload_Free)
-            end,
-            FromU32Array       = function(value, value_size)
-                local _instance = libphx.Payload_FromU32Array(value, value_size)
-                return Core.ManagedObject(_instance, libphx.Payload_Free)
-            end,
             FromI64Array       = function(value, value_size)
                 local _instance = libphx.Payload_FromI64Array(value, value_size)
-                return Core.ManagedObject(_instance, libphx.Payload_Free)
-            end,
-            FromU64Array       = function(value, value_size)
-                local _instance = libphx.Payload_FromU64Array(value, value_size)
-                return Core.ManagedObject(_instance, libphx.Payload_Free)
-            end,
-            FromF32Array       = function(value, value_size)
-                local _instance = libphx.Payload_FromF32Array(value, value_size)
                 return Core.ManagedObject(_instance, libphx.Payload_Free)
             end,
             FromF64Array       = function(value, value_size)

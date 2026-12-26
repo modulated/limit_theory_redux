@@ -819,6 +819,7 @@ function Meridian:endGame()
 end
 
 
+---@return boolean
 function Meridian:isTravelGame()
     return self.scenario ~= nil and self.scenario.stations ~= false and self.scenario.combat ~= false
 end
@@ -1912,7 +1913,11 @@ end
 local Deps = require('States.App.Meridian.Deps')
 for _, modName in ipairs({
     'SaveAndLifecycle',
-    'HarvestingAndTools',
+    'HarvestingFsm',
+    'MiningAndCarving',
+    'SalvageAndZones',
+    'ActionBarAndWeapons',
+    'LunarOperations',
     'DockingAndMarket',
     'DebugAndFleet',
     'OverviewAndAutopilot',
