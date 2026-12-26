@@ -43,6 +43,7 @@ Config.ui                        = {}
 ---@class (exact) ConfigWeapons
 Config.weapons                   = {}
 
+---@return integer
 function Config.getCurrentTimestamp()
     local utc = os.date("!*t")
     if type(utc) == "table" then

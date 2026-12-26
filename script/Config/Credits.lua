@@ -22,6 +22,7 @@ local styleHeader = { font = { size = 18, weight = 750, family = "Unageo" }, bru
 local styleName = { font = { size = 14, family = "Unageo" }, brush = Color(1, 1, 1, 1) }
 local styleTeams = { font = { size = 10, family = "Unageo" }, brush = Color(1, 1, 1, 0.5) }
 
+---@return { [1]: string, [2]: { font: { size: number, weight?: number, family: string }, brush: Color } }[]
 function Config.credits:formatted()
     ---@type { [1]: string, [2]: { font: { size: number, weight?: number, family: string }, brush: Color } }[]
     local formattedTbl = {}

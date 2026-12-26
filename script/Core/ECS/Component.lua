@@ -19,6 +19,7 @@ local Component = Class("Component", initComponent)
 
 -- One `__tostring` for every component class.
 -- JIT note: a closure made per call (`function` inside a hot function) is FNEW, which LuaJIT can't compile.
+---@return string
 local function componentToString(self)
     return format("%s(%s)", self.componentName or "Unnamed", tostring(self:getGuid()))
 end

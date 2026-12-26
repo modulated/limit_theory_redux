@@ -30,6 +30,7 @@ function Control.GamepadAxis(button)
         expn = 1.0,
     }
     
+    ---@return ControlBind
     function bind:invert()
         self.mult = -self.mult
         return self
@@ -62,6 +63,7 @@ end
 ---@return ControlBind
 function Control.MouseX()
     local bind = { type = Enums.ControlType.MouseX, mult = 1.0 }
+    ---@return ControlBind
     function bind:invert() self.mult = -self.mult; return self end
     ---@param value number
     ---@return ControlBind
@@ -72,6 +74,7 @@ end
 ---@return ControlBind
 function Control.MouseY()
     local bind = { type = Enums.ControlType.MouseY, mult = 1.0 }
+    ---@return ControlBind
     function bind:invert() self.mult = -self.mult; return self end
     ---@param value number
     ---@return ControlBind
@@ -82,6 +85,7 @@ end
 ---@return ControlBind
 function Control.MouseDX()
     local bind = { type = Enums.ControlType.MouseDX, mult = 1.0 }
+    ---@return ControlBind
     function bind:invert() self.mult = -self.mult; return self end
     ---@param value number
     ---@return ControlBind
@@ -92,6 +96,7 @@ end
 ---@return ControlBind
 function Control.MouseDY()
     local bind = { type = Enums.ControlType.MouseDY, mult = 1.0 }
+    ---@return ControlBind
     function bind:invert() self.mult = -self.mult; return self end
     ---@param value number
     ---@return ControlBind
@@ -102,6 +107,7 @@ end
 ---@return ControlBind
 function Control.MouseWheel()
     local bind = { type = Enums.ControlType.MouseWheel, mult = 1.0 }
+    ---@return ControlBind
     function bind:invert() self.mult = -self.mult; return self end
     ---@param value number
     ---@return ControlBind

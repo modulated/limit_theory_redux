@@ -1,21 +1,8 @@
 {
   "_comment": "Value-returning named Lua functions without `---@return` per file, from before the rule (tools/ci/missing_returns.py). Counts only go down: add `---@return` (or `---@type fun(...)` / `---@overload fun(...)`) to value-returning functions, then run python3 tools/ci/lua_check.py --update-missing-returns-baseline",
   "files": {
-    "engine/lib/phx/script/ffi_ext/Vec3.lua": 1,
-    "script/Config/App.lua": 1,
-    "script/Config/Credits.lua": 1,
-    "script/Config/Scenarios/SensorTestbed.lua": 1,
-    "script/Config/Scenarios/SensorTestbedSetups.lua": 3,
-    "script/Core/CFFI/Type.lua": 5,
-    "script/Core/ECS/Component.lua": 1,
-    "script/Core/ECS/Registry.lua": 6,
-    "script/Core/Util/Distribution.lua": 1,
-    "script/Core/Util/ErrorHandler.lua": 1,
-    "script/Core/Util/GC.lua": 3,
-    "script/Input/Control.lua": 6,
     "script/Modules/Constructs/Managers/DroneKinds/Mender.lua": 1,
     "script/Modules/Economy/Managers/Freight.lua": 1,
-    "script/Modules/Exploration/Managers/SalvageSites.lua": 3,
     "script/Modules/NPC/Encounters/Drifter.lua": 1,
     "script/States/App/Meridian.lua": 1,
     "script/UI/HmGui/Views/Gameplay/InGame.lua": 2

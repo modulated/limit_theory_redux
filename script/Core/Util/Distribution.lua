@@ -86,6 +86,7 @@ function Distribution:sample(rng)
     return self.values[#self.values]
 end
 
+---@return string
 function Distribution:__tostring()
     self:refresh()
     local lines = { 'Distribution {' }

@@ -174,6 +174,7 @@ function TypeT:ensureMeta()
     end
 end
 
+---@return integer
 function TypeT:getAlign()
     return ffi.alignof(self.name)
 end
@@ -184,16 +185,19 @@ function TypeT:getField(name)
     return self.fieldTable[name]
 end
 
+---@return table<string, CFFIMetaValue>
 function TypeT:getIndexTable()
     self:ensureMeta()
     return self.metatable.__index
 end
 
+---@return CFFIMetatable
 function TypeT:getMetatable()
     self:ensureMeta()
     return self.metatable
 end
 
+---@return ffi.ctype*
 function TypeT:getMetatype()
     self:ensureMeta()
     return self.metatype
@@ -286,6 +290,7 @@ function TypeT.__newindex(t, k, v)
     end
 end
 
+---@return string
 function TypeT:__tostring()
     return string.format('[CType %s]', self.niceName)
 end
