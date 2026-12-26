@@ -36,6 +36,7 @@ do -- Global Symbol Table
         Print        = libphx.Error_Print,
     }
 
+    ---@type FfiMetatable<ErrorModule>
     local mt = {}
 
     if onDef_Error then onDef_Error(Error, mt) end
