@@ -30,6 +30,21 @@ local LOD_RANGES = {
     { 10000000, 1e16 },
 }
 
+--- Radius-normalized LOD distance ranges (multiples of worldRadius) for
+--- entity rendering in RenderCoreSystem (which queries LodMesh:get with
+--- d^2 / worldRadius^2). The final tier is unbounded so far asteroids stay
+--- on lod7 instead of falling back to lod0.
+local ENTITY_LOD_RANGES = {
+    { 0,   15 },
+    { 15,  30 },
+    { 30,  60 },
+    { 60,  120 },
+    { 120, 240 },
+    { 240, 480 },
+    { 480, 960 },
+    { 960, math.huge },
+}
+
 --- Expose the LOD ranges (single source of truth) for the belt renderer,
 --- benchmark tooling and the asteroid mesh generator.
 ---@return { [1]: number, [2]: number }[] Array of { min, max } raw-unit ranges (LOD 0 first)
@@ -111,6 +126,8 @@ end
 
 ---@type table<number, Mesh>
 local lodCache = {}
+---@type table<integer, LodMesh>
+local entityLodPool = {}
 
 --- Get a cached Mesh for a pool variant at a specific 0-based LOD level
 --- (0 = highest detail, 2..3 = lightweight chunk for flying fragments).
@@ -132,6 +149,31 @@ function AsteroidMeshPool:getLod(index, lodLevel)
     return m
 end
 
+--- Get a cached radius-normalized LodMesh for a pool variant, suitable for
+--- RenderComponent (RenderCoreSystem queries with d^2 / worldRadius^2).
+---@param index integer 1-based pool index (wraps)
+---@return LodMesh|nil
+function AsteroidMeshPool:getEntityLodMesh(index)
+    if poolSize == 0 then self:init() end
+    if poolSize == 0 then return nil end
+    local vIdx = ((math.floor(index or 1) - 1) % poolSize) + 1
+    if entityLodPool[vIdx] then return entityLodPool[vIdx] end
+    if not pool[vIdx] then return nil end
+    local lm = LodMesh.Create()
+    local added = false
+    for lod = 0, LOD_COUNT - 1 do
+        local mesh = self:getLod(vIdx, lod)
+        if mesh then
+            local r = ENTITY_LOD_RANGES[lod + 1]
+            lm:add(mesh, r[1], r[2])
+            added = true
+        end
+    end
+    if not added then return nil end
+    entityLodPool[vIdx] = lm
+    return lm
+end
+
 --- Get pool size
 ---@return integer
 function AsteroidMeshPool:getSize()
@@ -142,6 +184,7 @@ end
 function AsteroidMeshPool:clear()
     pool = {}
     lodCache = {}
+    entityLodPool = {}
     poolSize = 0
 end
 
