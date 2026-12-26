@@ -906,15 +906,20 @@ local function oreRows(belt)
     return rows
 end
 
---- The system's resources for the legend: its asteroid fields, and how many
---- of its gas fields and radiation zones are charted. A rift counts only once
---- it is: until then the map does not say what its signal is.
+--- The system's resources for the legend: its asteroid fields (or asteroid
+--- belts if no dense fields are present), and how many of its gas fields and
+--- radiation zones are charted. A rift counts only once it is: until then the
+--- map does not say what its signal is.
 ---@param state SystemMapState
 ---@return { kind: string, label: string, value: string }[]
 local function resourceCounts(state)
-    local fields = 0
+    local fields, belts = 0, 0
     for _, e in ipairs(state.entities) do
-        if e.belt then fields = fields + 1 end
+        if e.belt then
+            fields = fields + 1
+        elseif e.isBelt and not e.isRing then
+            belts = belts + 1
+        end
     end
     ---@type table<ZoneKind, integer>
     local all = { gas = 0, radiation = 0, rift = 0 }
@@ -930,6 +935,8 @@ local function resourceCounts(state)
     local rows = {}
     if fields > 0 then
         rows[#rows + 1] = { kind = "asteroid", label = "Asteroid fields", value = tostring(fields) }
+    elseif belts > 0 then
+        rows[#rows + 1] = { kind = "asteroid", label = "Asteroid belts", value = tostring(belts) }
     end
     if all.gas > 0 then
         rows[#rows + 1] = { kind = "gas", label = "Gas fields", value = charted.gas .. " of " .. all.gas }
@@ -945,58 +952,77 @@ local function resourceCounts(state)
     return rows
 end
 
---- Top-left System Map legend panel matching Galaxy Map's EdgeStyle glass chrome.
+--- Top-left System Map legend panel matching Galaxy Map's EdgeStyle glass chrome,
+--- bounded to the available height between top and bottom bars.
 ---@param state SystemMapState
+---@param availH number maximum total panel height in design pixels
 ---@param rects { x: number, y: number, w: number, h: number }[]
 ---@return boolean over
-local function drawSystemLegend(state, rects)
-    local planets, belts, stations, gates = 0, 0, 0, 0
+local function drawSystemLegend(state, availH, rects)
+    local planets, stations, gates = 0, 0, 0
     for _, e in ipairs(state.entities) do
         if e.isPlanet then planets = planets + 1
-        elseif e.isBelt and not e.isRing then belts = belts + 1
         elseif e.isStation then stations = stations + 1
         elseif e.isGate then gates = gates + 1 end
     end
 
+    local resources = resourceCounts(state)
     local innerW = LEGEND_W - PANEL_PAD_X * 2
+    local chromeOverhead = 2 + PANEL_PAD_Y * 2
+    local maxBodyH = math.max(60, availH - chromeOverhead)
+    local estBodyH = (20 + 3 * 24 + 9)
+        + (#resources > 0 and (20 + #resources * 24 + 9) or 0)
+        + (3 * 24 + 20)
+    local measureKey = "systemLegend:" .. tostring(#resources)
+    local targetBodyH = measuredBodyH[measureKey] or estBodyH
+    local bodyH = math.max(48, math.min(maxBodyH, targetBodyH))
+
     local over = beginPanel(LEGEND_W, AlignHorizontal.Left, AlignVertical.Top)
 
-    E.label("IN THIS SYSTEM", C.teal)
-    kvRow("Planets", tostring(planets), innerW)
-    kvRow("Belts", tostring(belts), innerW)
-    kvRow("Stations", tostring(stations), innerW)
-    kvRow("Gates", tostring(gates), innerW)
+    local needY, paneScale = E.scrollPane("systemMapLegend", bodyH, function(contentW)
+        local w = contentW or innerW
+        E.label("IN THIS SYSTEM", C.teal)
+        kvRow("Planets", tostring(planets), w)
+        kvRow("Stations", tostring(stations), w)
+        kvRow("Gates", tostring(gates), w)
 
-    E.hairline(innerW)
+        E.hairline(w)
 
-    local resources = resourceCounts(state)
-    if #resources > 0 then
-        E.label("RESOURCES", C.teal)
-        for _, row in ipairs(resources) do
-            kvRow(row.label, row.value, innerW, nil, E.rgb(PoiIcons.COLORS[row.kind], 1))
+        if #resources > 0 then
+            E.label("RESOURCES", C.teal)
+            for _, row in ipairs(resources) do
+                kvRow(row.label, row.value, w, nil, E.rgb(PoiIcons.COLORS[row.kind], 1))
+            end
+            E.hairline(w)
         end
-        E.hairline(innerW)
-    end
 
-    for _, row in ipairs({
-        { "planet-family-rocky", "Rocky" },
-        { "planet-family-giant", "Giant" },
-        { "planet-family-exotic", "Exotic" },
-    }) do
-        local col = PoiIcons.COLORS[row[1]]
-        Gui:beginHorizontalContainer()
-        Gui:setFixedSize(innerW, 20)
-        Gui:setSpacing(10)
-        Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
-        Gui:beginStackContainer()
-        Gui:setFixedSize(9, 9)
-        Gui:setBackgroundColor(col and E.rgb(col, 1) or C.sub)
-        Gui:endContainer()
-        Gui:text(row[2], E.font(12), C.sub)
-        Gui:endContainer()
-    end
+        local familyNameW = math.max(40, w - 9 - 10)
+        for _, row in ipairs({
+            { "planet-family-rocky", "Rocky" },
+            { "planet-family-giant", "Giant" },
+            { "planet-family-exotic", "Exotic" },
+        }) do
+            local col = PoiIcons.COLORS[row[1]]
+            Gui:beginHorizontalContainer()
+            Gui:setFixedSize(w, 20)
+            Gui:setSpacing(10)
+            Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
+            Gui:beginStackContainer()
+            Gui:setFixedSize(9, 9)
+            Gui:setBackgroundColor(col and E.rgb(col, 1) or C.sub)
+            Gui:endContainer()
+            E.cell(row[2], familyNameW, E.font(12), C.sub, AlignHorizontal.Left)
+            Gui:endContainer()
+        end
 
-    Gui:text("Schematic, not to scale", E.font(12), C.dim)
+        E.cell("Schematic, not to scale", w, E.font(12), C.dim, AlignHorizontal.Left)
+    end, {
+        width = innerW,
+        spacing = 4,
+        over = over,
+        resetKey = measureKey,
+    })
+    recordBodyHeight(measureKey, needY, paneScale)
 
     endPanel(rects)
     return over
@@ -1049,8 +1075,8 @@ local function drawSystemSelectedInfo(state, availH, rects)
     if deposit then rows[#rows + 1] = { "Deposit", deposit.item } end
     if zone and not entry.signature then
         rows[#rows + 1] = { "Resource", zone.primaryItem }
-        if zone.secondaryItem then rows[#rows + 1] = { "Also", zone.secondaryItem } end
-        rows[#rows + 1] = { "Left", string.format("%.0f of %.0f", zone.remaining, zone.capacity) }
+        if zone.secondaryItem then rows[#rows + 1] = { "Secondary", zone.secondaryItem } end
+        rows[#rows + 1] = { "Remaining", string.format("%.0f of %.0f", zone.remaining, zone.capacity) }
     end
     local oreBelt = entry.belt or entry.isBelt and entry.entity or nil
     local ores = oreBelt and oreBelt:isValid() and oreRows(oreBelt) or {}
@@ -1124,6 +1150,7 @@ function MapOverlays.render()
     local game = Meridian
     if not game or game:isPaused() then return end
     local mode = game:getMapMode()
+    if mode == 3 then require("UI.HmGui.Views.Gameplay.MeridianLogView").render(game) end
     if mode ~= 1 and mode ~= 2 then return end
 
     local s = E.hudScale()
@@ -1176,7 +1203,7 @@ function MapOverlays.render()
     elseif mode == 1 then
         local state = game.mapState
         if state and state.enabled then
-            if drawSystemLegend(state, rects) then
+            if drawSystemLegend(state, availH, rects) then
                 anyOver = true
             end
             if drawSystemSelectedInfo(state, availH, rects) then

@@ -17,8 +17,7 @@ function onDef_Mesh_t(_t, mt)
     -- These take the current Renderer as an explicit argument (see
     -- doc/engine/render-thread.md); inject the global `Renderer` set by
     -- SetEngine so call sites don't change. Meshes are drawn through a pass:
-    -- `pass:drawMesh(mesh)`, `pass:drawMeshInstanced(mesh, instances, count)` and
-    -- `pass:drawInstancedIndices(mesh, indices, count)`.
+    -- `pass:drawMesh(mesh)` and `pass:drawInstancedIndices(mesh, indices, count)`.
     ---@param self Mesh
     ---@param radius number
     mt.__index.computeAO = function(self, radius)

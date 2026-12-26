@@ -85,6 +85,12 @@ pub(super) struct CachedBg {
     pub last_used: u64,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BindGroupMode {
+    Primary,
+    FallbackDefaults,
+}
+
 fn dim_code(dim: TexDim) -> u64 {
     match dim {
         TexDim::D1 => 1,
@@ -454,107 +460,14 @@ impl WgpuCommandExecutor {
         }
 
         // A miss: now gather the wgpu objects themselves.
-        self.defaults();
-        enum Res {
-            Buffer(wgpu::Buffer, u64, u64),
-            View(wgpu::TextureView),
-            Sampler(wgpu::Sampler),
-        }
-        let mut resources: Vec<(u32, Res)> =
-            Vec::with_capacity(layout.blocks.len() + layout.textures.len() * 2);
-        for block in &layout.blocks {
-            let binding = wgpu_block_binding(block.index);
-            let res = if block.dynamic {
-                if let Some((slot, chunk)) = gs.ring.filter(|(slot, chunk)| {
-                    self.ring_uniform[*slot as usize]
-                        .get(*chunk as usize)
-                        .is_some()
-                }) {
-                    Res::Buffer(
-                        self.ring_uniform[slot as usize][chunk as usize].clone(),
-                        0,
-                        block.size as u64,
-                    )
-                } else {
-                    let defaults = self.defaults.as_ref().expect("defaults");
-                    Res::Buffer(defaults.zero.clone(), 0, block.size as u64)
-                }
-            } else if let Some((buffer_id, offset, size)) = gs.statics[block.index as usize] {
-                if let Some(buffer) = self.buffers.get(&buffer_id) {
-                    let size = (size.max(block.size)) as u64;
-                    Res::Buffer(buffer.clone(), offset as u64, size)
-                } else {
-                    let defaults = self.defaults.as_ref().expect("defaults");
-                    Res::Buffer(defaults.zero.clone(), 0, block.size as u64)
-                }
-            } else {
-                let defaults = self.defaults.as_ref().expect("defaults");
-                Res::Buffer(defaults.zero.clone(), 0, block.size as u64)
-            };
-            resources.push((binding, res));
-        }
-        for tex in &layout.textures {
-            let mut resolved = None;
-            if let Some((tv, sampler_id)) = gs.textures[tex.index as usize]
-                && self.samplers.contains_key(&sampler_id)
-                && let Some((view_key, _)) = self.sampling_view_key(&tv, tex.dim)
-                && let Some(view) = self.resolve_sampling_view(view_key)
-            {
-                resolved = Some((view, self.samplers[&sampler_id].clone()));
-            }
-            let (view, sampler) = resolved.unwrap_or_else(|| {
-                let defaults = self.defaults.as_ref().expect("defaults");
-                (
-                    match tex.dim {
-                        TexDim::D1 => defaults.d1.clone(),
-                        TexDim::D2 => defaults.d2.clone(),
-                        TexDim::D3 => defaults.d3.clone(),
-                        TexDim::Cube => defaults.cube.clone(),
-                    },
-                    defaults.sampler.clone(),
-                )
-            });
-            let sampler = if tex.filterable {
-                sampler
-            } else {
-                self.defaults.as_ref().expect("defaults").point.clone()
-            };
-            resources.push((wgpu_texture_binding(tex.index), Res::View(view)));
-            resources.push((wgpu_sampler_binding(tex.index), Res::Sampler(sampler)));
-        }
-
-        let entries: Vec<wgpu::BindGroupEntry> = resources
-            .iter()
-            .map(|(binding, res)| wgpu::BindGroupEntry {
-                binding: *binding,
-                resource: match res {
-                    Res::Buffer(buffer, offset, size) => {
-                        wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                            buffer,
-                            offset: *offset,
-                            size: wgpu::BufferSize::new(*size),
-                        })
-                    }
-                    Res::View(view) => wgpu::BindingResource::TextureView(view),
-                    Res::Sampler(sampler) => wgpu::BindingResource::Sampler(sampler),
-                },
-            })
-            .collect();
         let label = match g {
             0 => "phx-group0",
             1 => "phx-group1",
             2 => "phx-group2",
             _ => "phx-group3",
         };
-        let scope = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
-        let mut bg = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some(label),
-            layout: &layout.bgl,
-            entries: &entries,
-        });
-        drop(entries);
-        drop(resources);
-        if let Some(err) = resolved_now(scope.pop()) {
+        let (mut bg, err) = self.build_bind_group(label, gs, layout, BindGroupMode::Primary);
+        if let Some(err) = err {
             if self.fatal_errors {
                 panic!("wgpu error (MERIDIAN_WGPU_FATAL): {err}");
             }
@@ -638,16 +551,18 @@ impl WgpuCommandExecutor {
         out
     }
 
-    /// Build a valid fallback bind group for `layout`: dynamic ring buffers stay
-    /// intact (draw calls still pass dynamic offsets for them), while static
-    /// buffers, textures, and samplers are replaced by `defaults`.
-    fn fallback_bind_group(
+    /// Assemble and create a bind group for `layout` inside a validation error
+    /// scope. In `Primary` mode, static buffers and textures/samplers are
+    /// resolved from `gs`; in `FallbackDefaults` mode, dynamic ring buffers
+    /// stay intact (draw calls still pass dynamic offsets for them) while
+    /// static buffers, textures, and samplers use `defaults`.
+    fn build_bind_group(
         &mut self,
-        g: u8,
         label: &'static str,
         gs: &GroupState,
         layout: &GroupLayout,
-    ) -> wgpu::BindGroup {
+        mode: BindGroupMode,
+    ) -> (wgpu::BindGroup, Option<wgpu::Error>) {
         self.defaults();
         enum Res {
             Buffer(wgpu::Buffer, u64, u64),
@@ -658,17 +573,27 @@ impl WgpuCommandExecutor {
             Vec::with_capacity(layout.blocks.len() + layout.textures.len() * 2);
         for block in &layout.blocks {
             let binding = wgpu_block_binding(block.index);
-            let res = if block.dynamic
-                && let Some((slot, chunk)) = gs.ring.filter(|(slot, chunk)| {
+            let res = if block.dynamic {
+                if let Some((slot, chunk)) = gs.ring.filter(|(slot, chunk)| {
                     self.ring_uniform[*slot as usize]
                         .get(*chunk as usize)
                         .is_some()
                 }) {
-                Res::Buffer(
-                    self.ring_uniform[slot as usize][chunk as usize].clone(),
-                    0,
-                    block.size as u64,
-                )
+                    Res::Buffer(
+                        self.ring_uniform[slot as usize][chunk as usize].clone(),
+                        0,
+                        block.size as u64,
+                    )
+                } else {
+                    let defaults = self.defaults.as_ref().expect("defaults");
+                    Res::Buffer(defaults.zero.clone(), 0, block.size as u64)
+                }
+            } else if mode == BindGroupMode::Primary
+                && let Some((buffer_id, offset, size)) = gs.statics[block.index as usize]
+                && let Some(buffer) = self.buffers.get(&buffer_id)
+            {
+                let size = (size.max(block.size)) as u64;
+                Res::Buffer(buffer.clone(), offset as u64, size)
             } else {
                 let defaults = self.defaults.as_ref().expect("defaults");
                 Res::Buffer(defaults.zero.clone(), 0, block.size as u64)
@@ -676,21 +601,41 @@ impl WgpuCommandExecutor {
             resources.push((binding, res));
         }
         for tex in &layout.textures {
-            let defaults = self.defaults.as_ref().expect("defaults");
-            let view = match tex.dim {
-                TexDim::D1 => defaults.d1.clone(),
-                TexDim::D2 => defaults.d2.clone(),
-                TexDim::D3 => defaults.d3.clone(),
-                TexDim::Cube => defaults.cube.clone(),
-            };
-            let sampler = if tex.filterable {
-                defaults.sampler.clone()
+            let mut resolved = None;
+            if mode == BindGroupMode::Primary
+                && let Some((tv, sampler_id)) = gs.textures[tex.index as usize]
+                && self.samplers.contains_key(&sampler_id)
+                && let Some((view_key, _)) = self.sampling_view_key(&tv, tex.dim)
+                && let Some(view) = self.resolve_sampling_view(view_key)
+            {
+                resolved = Some((view, self.samplers[&sampler_id].clone()));
+            }
+            let (view, sampler) = if let Some((view, sampler)) = resolved {
+                let sampler = if tex.filterable {
+                    sampler
+                } else {
+                    self.defaults.as_ref().expect("defaults").point.clone()
+                };
+                (view, sampler)
             } else {
-                defaults.point.clone()
+                let defaults = self.defaults.as_ref().expect("defaults");
+                let view = match tex.dim {
+                    TexDim::D1 => defaults.d1.clone(),
+                    TexDim::D2 => defaults.d2.clone(),
+                    TexDim::D3 => defaults.d3.clone(),
+                    TexDim::Cube => defaults.cube.clone(),
+                };
+                let sampler = if tex.filterable {
+                    defaults.sampler.clone()
+                } else {
+                    defaults.point.clone()
+                };
+                (view, sampler)
             };
             resources.push((wgpu_texture_binding(tex.index), Res::View(view)));
             resources.push((wgpu_sampler_binding(tex.index), Res::Sampler(sampler)));
         }
+
         let entries: Vec<wgpu::BindGroupEntry> = resources
             .iter()
             .map(|(binding, res)| wgpu::BindGroupEntry {
@@ -716,7 +661,22 @@ impl WgpuCommandExecutor {
         });
         drop(entries);
         drop(resources);
-        if let Some(err) = resolved_now(scope.pop()) {
+        let err = resolved_now(scope.pop());
+        (bg, err)
+    }
+
+    /// Build a valid fallback bind group for `layout`: dynamic ring buffers stay
+    /// intact (draw calls still pass dynamic offsets for them), while static
+    /// buffers, textures, and samplers are replaced by `defaults`.
+    fn fallback_bind_group(
+        &mut self,
+        g: u8,
+        label: &'static str,
+        gs: &GroupState,
+        layout: &GroupLayout,
+    ) -> wgpu::BindGroup {
+        let (bg, err) = self.build_bind_group(label, gs, layout, BindGroupMode::FallbackDefaults);
+        if let Some(err) = err {
             self.warn_once(format!("fallback bind group {g} rejected: {err}"));
         }
         bg

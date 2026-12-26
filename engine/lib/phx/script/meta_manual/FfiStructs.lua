@@ -25,11 +25,6 @@
 ---@field public hits RigidBody[]
 ---@field public hits_len integer
 
----@class (exact) InstanceData: ffi.cdata*
----@field public model_matrix number[]
----@field public color number[]
----@field public scale number
-
 -- Plain C typedefs and hand-written enum tables from libphx.lua / ffi_common/.
 
 ---@alias GamepadId uint64

@@ -83,6 +83,12 @@ if not okLore then
     io.stderr:write(tostring(loreErr) .. "\n")
     os.exit(1)
 end
+---@type boolean, LandmarkDef[]|string
+local okPlaces, placesErr = pcall(require("Shared.Data.LandmarkData").places)
+if not okPlaces then
+    io.stderr:write(tostring(placesErr) .. "\n")
+    os.exit(1)
+end
 local ExplorationData = require("Shared.Data.ExplorationData")
 ---@type boolean, SalvageConfig|string
 local okSalvage, salvageCfg = pcall(ExplorationData.salvage)

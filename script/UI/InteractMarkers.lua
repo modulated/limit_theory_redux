@@ -40,7 +40,6 @@ local ExplorationData = require("Shared.Data.ExplorationData")
 local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
 local DrawEx = require("UI.DrawEx")
 local ControlsHelp = require("Input.ControlsHelp")
-local GeneralActions = require("Input.ActionBindings.GeneralActions")
 local EdgeStyle = require("UI.HmGui.Styles.EdgeStyle")
 local LabelSlots = require("UI.LabelSlots")
 
@@ -145,7 +144,7 @@ local function describe(game, e)
         return keyHint(mount, info.verb, info.toolName), color
     elseif e.anomaly then
         if d > FAR then return nil end
-        local interactKey = ControlsHelp.keyOf(GeneralActions.Interact) or "F"
+        local interactKey = ControlsHelp.interactKey()
         return string.format("Fly in, then %s to enter", interactKey), VIOLET
     end
     return nil
@@ -260,7 +259,9 @@ local function drawMarkers(game, w, h, mx, my, dt)
             local ship = e.category == "ship" and not e.lead
             if ship or selected or e.bounty or signals < Config.game.sensors.markers then
                 if not ship then signals = signals + 1 end
-                local hint = e.lead and "Last known place" or (e.trackKey and "Scan to identify") or "Fly closer to identify"
+                local track = e.trackKey and SignalTracker:get(e.trackKey)
+                local hint = e.lead and "Last known place" or (e.trackKey and not (track and track.identified) and "Scan to identify")
+                    or "Fly closer to identify"
                 list[#list + 1] = { e = e, hint = hint, color = e.color or SIGNAL, signal = true,
                     pinnedSignal = selected or e.bounty == true }
             end
@@ -474,7 +475,7 @@ local function drawMarkers(game, w, h, mx, my, dt)
             end
         else
             -- (A signal by its overview row's icon: what it may be)
-            local kind = item.signal and (LineIcon.CATEGORY[e.category] or "signal")
+            local kind = item.signal and e.category ~= "celestial" and (LineIcon.CATEGORY[e.category] or "signal")
                 or e.category == "asteroid" and "asteroid" or PoiIcons.kindOfEntry(e)
             local tint = WorldMarker.soften(item.color)
             local ring = item.ring

@@ -222,41 +222,6 @@ pub(super) const QUAD_ATTRIBUTES: [wgpu::VertexAttribute; 4] = [
     },
 ];
 
-/// Per-instance attributes of `DrawMeshInstanced` (`InstanceData`, 84 bytes):
-/// the model matrix columns at 4 to 7, color at 8, scale at 9.
-pub(super) const INSTANCE_ATTRIBUTES: [wgpu::VertexAttribute; 6] = [
-    wgpu::VertexAttribute {
-        format: wgpu::VertexFormat::Float32x4,
-        offset: 0,
-        shader_location: 4,
-    },
-    wgpu::VertexAttribute {
-        format: wgpu::VertexFormat::Float32x4,
-        offset: 16,
-        shader_location: 5,
-    },
-    wgpu::VertexAttribute {
-        format: wgpu::VertexFormat::Float32x4,
-        offset: 32,
-        shader_location: 6,
-    },
-    wgpu::VertexAttribute {
-        format: wgpu::VertexFormat::Float32x4,
-        offset: 48,
-        shader_location: 7,
-    },
-    wgpu::VertexAttribute {
-        format: wgpu::VertexFormat::Float32x4,
-        offset: 64,
-        shader_location: 8,
-    },
-    wgpu::VertexAttribute {
-        format: wgpu::VertexFormat::Float32,
-        offset: 80,
-        shader_location: 9,
-    },
-];
-
 /// The instance index list of `DrawInstancedIndices` (`uint`, location 10).
 pub(super) const INSTANCE_INDEX_ATTRIBUTES: [wgpu::VertexAttribute; 1] = [wgpu::VertexAttribute {
     format: wgpu::VertexFormat::Uint32,
@@ -365,10 +330,6 @@ mod tests {
         assert_eq!(
             IMM3D_ATTRIBUTES.last().unwrap().offset + 16,
             ImmLayout::D3.stride() as u64
-        );
-        assert_eq!(
-            INSTANCE_ATTRIBUTES.last().unwrap().offset + 4,
-            std::mem::size_of::<InstanceData>() as u64
         );
     }
 }

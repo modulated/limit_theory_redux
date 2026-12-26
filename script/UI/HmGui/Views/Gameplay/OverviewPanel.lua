@@ -311,10 +311,12 @@ local function actionsFor(entry)
         local SignalTracker = require("Modules.Sensors.SignalTracker")
         local key, estimate = entry.trackKey, entry.estimate
         if key then
-            add("Scan", function()
-                SignalTracker:select(game, key)
-                if not SignalTracker.scanning then SignalTracker:toggleScan(game) end
-            end, true, GeneralActions.SensorScan)
+            if not (entry.category == "celestial" and SignalTracker:isIdentified(key)) then
+                add("Scan", function()
+                    SignalTracker:select(game, key)
+                    if not SignalTracker.scanning then SignalTracker:toggleScan(game) end
+                end, true, GeneralActions.SensorScan)
+            end
             add("Select signal", function() SignalTracker:select(game, key) end, true, TARGET)
             add("Approach estimate", function() SignalTracker:approach(game, key) end, true, GO)
         elseif estimate then
@@ -557,7 +559,9 @@ local function drawRow(entry, apTarget)
     Gui:beginStackContainer()
     Gui:setFixedWidth(COL_ICON)
     Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
-    LineIcon.draw(CATEGORY_ICONS[entry.category] or "cargo", ICON,
+    local icon = entry.landmark and "landmark"
+        or (entry.signature and entry.category == "celestial" and "signal") or CATEGORY_ICONS[entry.category]
+    LineIcon.draw(icon or "cargo", ICON,
         targeted and GOLD or (isHome and homeCol or colorOf(entry)))
     Gui:endContainer()
     nameCell(marker, entry, 28, COL_NAME,

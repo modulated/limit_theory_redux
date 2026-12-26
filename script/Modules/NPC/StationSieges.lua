@@ -305,6 +305,32 @@ local function refuge(game, from)
     return best
 end
 
+--- The nearest open NPC station matching `from`'s pirate/lawful parity,
+--- excluding player outposts (which have no Contracts tab).
+---@param game Meridian
+---@param from StationDock
+---@return StationDock|nil
+local function contractRefuge(game, from)
+    local PlayerStations = require("Modules.Economy.Managers.PlayerStations")
+    local wantPirate = (from.hideout == true) or Factions.isPirate(from.faction)
+    ---@type StationDock|nil, number
+    local best, least = nil, math.huge
+    for _, dock in ipairs(docksOf(game)) do
+        if dock ~= from
+            and not dock.outpost
+            and not PlayerStations.isOwnedKey(dock.key)
+            and not StationSieges.isLost(dock.key)
+            and dock.entity and dock.entity:isValid() then
+            local dockPirate = (dock.hideout == true) or Factions.isPirate(dock.faction)
+            if dockPirate == wantPirate then
+                local d = apart(from.position, dock.position)
+                if d < least then best, least = dock, d end
+            end
+        end
+    end
+    return best
+end
+
 --- Settle what the player had at a station that is gone.
 ---@param game Meridian
 ---@param dock StationDock
@@ -402,12 +428,23 @@ local function settle(game, dock)
     if moved > 0 and to then lines[#lines + 1] = string.format("%s moved to %s.", Copy.plural(moved, "crew"), to.label) end
     if left > 0 then lines[#lines + 1] = string.format("%s left your service: no berths for them.", Copy.plural(left, "crew")) end
 
-    -- Contracts from here or to here are another station's now
-    if to then
-        for _, k in ipairs(require("Modules.Economy.Managers.ContractBoard").contracts) do
-            if k.issuerKey == key then k.issuerKey, k.issuerLabel = to.key, to.label end
-            if k.destKey == key then k.destKey, k.destLabel = to.key, to.label end
-        end
+    -- Contracts and escorts transfer only to a faction-aligned NPC station;
+    -- anything left unhosted voids cleanly with collateral refunds
+    local contractTo = contractRefuge(game, dock)
+    local summary = require("Modules.Economy.Managers.ContractBoard"):onStationLost(game, dock, contractTo)
+    if summary.moved > 0 and contractTo then
+        lines[#lines + 1] = string.format("%s transferred to %s.",
+            Copy.plural(summary.moved, "contract"), contractTo.label)
+    end
+    if summary.escortsMoved > 0 and contractTo then
+        lines[#lines + 1] = string.format("%s rerouted to %s.",
+            Copy.plural(summary.escortsMoved, "escort"), contractTo.label)
+    end
+    if summary.voided > 0 then
+        lines[#lines + 1] = string.format("%s voided.", Copy.plural(summary.voided, "contract"))
+    end
+    if summary.escortsVoided > 0 then
+        lines[#lines + 1] = string.format("%s voided.", Copy.plural(summary.escortsVoided, "escort"))
     end
     if game.homeStation and game.homeStation.key == key then
         game.homeStation = to and { key = to.key, systemId = game.currentSystemId or 1, name = to.label } or nil
@@ -445,6 +482,16 @@ function StationSieges.fall(game, dock, by)
     require("Modules.NPC.PirateLord").seized[key] = nil
     if game.revealedHideouts then game.revealedHideouts[key] = nil end
     require("Modules.Economy.Managers.GalaxyEconomy").stations[key] = nil
+    local reliefClosed, reliefRefunded = require("Modules.Economy.Managers.Relief"):onStationLost(game, key)
+    if reliefClosed > 0 then
+        if reliefRefunded > 0 then
+            lines[#lines + 1] = string.format("%s cancelled (%s refunded for convoys in transit).",
+                Copy.plural(reliefClosed, "relief appeal"),
+                require("Modules.Economy.Managers.PlayerWallet").format(reliefRefunded))
+        else
+            lines[#lines + 1] = string.format("%s cancelled.", Copy.plural(reliefClosed, "relief appeal"))
+        end
+    end
     local MarketIntel = require("Modules.Economy.Managers.MarketIntel")
     MarketIntel.stations[key] = nil
     MarketIntel:markDirty()

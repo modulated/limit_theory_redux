@@ -47,7 +47,7 @@ pub struct ViewBlock {
     pub star_dir: [f32; 4],
     /// Orthographic projection for the pass (was ShaderVar `mProjUI`).
     pub m_proj_ui: [f32; 16],
-    /// Was ShaderVar `mWorldViewUI`; `pass:setUiTransform` changes it.
+    /// Was ShaderVar `mWorldViewUI` (kept as identity for active UI shaders).
     pub m_world_view_ui: [f32; 16],
     /// x, y, w, h in pixels.
     pub viewport: [f32; 4],

@@ -221,6 +221,10 @@ function MenuBarPanel.render()
         fn = function() game:setOverview(not overviewShown) end }
     items[#items + 1] = { key = ControlsHelp.keyOf(GeneralActions.CycleMapMode) or "M", label = "Map",
         active = false, fn = function() game:setMapMode(1) end }
+    if game.galaxy then
+        items[#items + 1] = { key = ControlsHelp.keyOf(GeneralActions.MeridianLog) or ";", label = "Meridian",
+            active = false, fn = function() game:setMapMode(3) end }
+    end
     items[#items + 1] = { key = ControlsHelp.keyOf(GeneralActions.MessageLog) or "L", label = "Log",
         active = MessageLogPanel.shown,
         fn = function() MessageLogPanel.toggle() end }

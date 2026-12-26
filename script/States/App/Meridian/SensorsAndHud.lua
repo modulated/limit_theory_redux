@@ -107,7 +107,7 @@ function Meridian:fireFitting(index, ref)
         end
         return
     end
-    local fired, reason = AbilitySystem:trigger(self.playerShip, fitting.ability.key, self)
+    local fired, reason = AbilitySystem:trigger(self.playerShip, fitting.ability.key, self, fitting)
     if not fired and reason then
         local formatted = Copy.sentence(reason)
         if formatted ~= "" then
@@ -450,7 +450,7 @@ function Meridian:completeUndockPlayer()
     self:uiCoordinator():leaveStationScreen()
     local BerthApproach = require("Modules.Exploration.Managers.BerthApproach")
     local CapitalBerths = require("Modules.Exploration.Managers.CapitalBerths")
-    local berth = CapitalBerths.isCapitalHull() and CapitalBerths.berthForDock(dock) or nil
+    local berth = CapitalBerths.eligibleBerth(dock)
     if berth then
         local b = berth.position
         self:respawnPlayerShip(Position(b.x, b.y, b.z), berth.right)
@@ -629,8 +629,9 @@ end
 ---@field salvage? boolean
 ---@field resourceZone? boolean
 ---@field anomaly? boolean
+---@field landmark? Landmark
 
----@alias MeridianMapEntry MeridianMapEntryBase|NpcMapEntry|SalvageMapEntry|ResourceZoneMapEntry|UnstableAnomalyMapEntry
+---@alias MeridianMapEntry MeridianMapEntryBase|NpcMapEntry|SalvageMapEntry|ResourceZoneMapEntry|UnstableAnomalyMapEntry|LandmarkMapEntry
 
 --- The NPC ships for the system maps ({entity, label, color} each), and the
 --- exploration signals. What the sensors cannot name is a signature: a
@@ -669,7 +670,7 @@ function Meridian:mapNpcs()
         local reveal = Config.game.debug and Config.game.debug.revealShips
         -- (a bounty target that has cloaked is one signal among its false copies)
         local hidden = contract ~= nil and BountyTricks.hidden(record)
-        if hidden then detectAt = math.max(detectAt, d) end
+        if hidden and d > detectAt then detectAt = d end
         if not hidden and (reveal or npc.faction == Factions.Player or d <= identifyAt or Deception.revealed(self, record)
             or (d <= detectAt and SignalTracker:isIdentified(key))
             -- (what is targeted stays known for as long as its lock holds)
@@ -771,6 +772,10 @@ function Meridian:mapNpcs()
     for _, a in ipairs(require("Modules.Exploration.Managers.UnstableAnomalies"):mapEntries(self)) do
         out[#out + 1] = a
     end
+    -- (never in `mapAreas`: nothing says where to look for one)
+    for _, l in ipairs(require("Modules.Exploration.Managers.Landmarks"):mapEntries(self)) do
+        out[#out + 1] = l
+    end
     for _, ghost in ipairs(require("Modules.Exploration.Managers.Rifts").falseContacts(self)) do
         out[#out + 1] = ghost
     end
@@ -814,11 +819,11 @@ end
 
 function Meridian:drawMapFrame()
     if not self:isMapOpen() or self:isPaused() then return end
-    MapFrame.draw(self:getMapMode(), self.galaxy and 2 or 1, 0, 0, Window:width(), Window:height())
+    MapFrame.draw(self:getMapMode(), self.galaxy and 3 or 1, 0, 0, Window:width(), Window:height())
 end
 
---- Open a map by number (1 the 2D system map, 2 the galaxy map; 0 closes):
---- M cycles through them, the map's tabs pick one.
+--- Open a map by number (1 the 2D system map, 2 the galaxy map, 3 the
+--- Meridian Log; 0 closes): M cycles through the first two, the map's tabs pick one.
 ---@param mode integer
 function Meridian:setMapMode(mode)
     self:uiCoordinator():setMapMode(mode)

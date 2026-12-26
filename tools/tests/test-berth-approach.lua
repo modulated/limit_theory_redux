@@ -34,6 +34,9 @@ HeadlessEnv.setPreload("Modules.Exploration.Managers.CapitalBerths", function()
         ---@return CapitalBerthRecord|nil
         berthForDock = function(dock) return byDock[dock] end,
         isCapitalHull = function() return capital end,
+        ---@param dock StationDock
+        ---@return CapitalBerthRecord|nil
+        eligibleBerth = function(dock) return capital and byDock[dock] or nil end,
     }
 end)
 
@@ -368,7 +371,12 @@ do
     for _ = 1, 30 do BerthApproach.update(game, STEP) end
     check(BerthApproach.active ~= nil, "the throttle held as it began does not break it off")
     thrust = 0
-    for _ = 1, 60 * 40 do BerthApproach.update(game, STEP) end
+    local early, clamps = BerthApproach.isClamped(), 0
+    for _ = 1, 60 * 40 do
+        BerthApproach.update(game, STEP)
+        if BerthApproach.isClamped() then clamps = clamps + 1 end
+    end
+    check(not early and clamps > 0 and not BerthApproach.isClamped(), "the clamps close once it is at rest, and only then")
     check(docks == 1 and saves == 1 and BerthApproach.active == nil and not held, "it docks once, and saves then")
     check(apart(pos, berth.position) < 1e-3, "in the middle of the hologram")
     check(math.abs(rot:getForward():dot(berth.right)) > 0.999, "lying along it")

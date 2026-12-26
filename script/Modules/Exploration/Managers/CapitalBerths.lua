@@ -21,6 +21,7 @@ local Primitive      = require("Shared.Gen.Primitive")
 ---@field visualEntity Entity|nil
 ---@field isCapitalHull fun(): boolean
 ---@field berthForDock fun(dock: StationDock): CapitalBerthRecord|nil
+---@field eligibleBerth fun(dock: StationDock): CapitalBerthRecord|nil
 local CapitalBerths = {
     berths = {},       -- array of berth records for the current system
     byDock = {},       -- [dock] = berth
@@ -153,6 +154,15 @@ end
 ---@return CapitalBerthRecord|nil
 function CapitalBerths.berthForDock(dock)
     return CapitalBerths.byDock[dock]
+end
+
+--- Return the exterior Capital Berth record for a station dock only when the
+--- player is flying a capital hull eligible to use it.
+---@param dock StationDock
+---@return CapitalBerthRecord|nil
+function CapitalBerths.eligibleBerth(dock)
+    if not CapitalBerths.isCapitalHull() then return nil end
+    return CapitalBerths.berthForDock(dock)
 end
 
 ---@param _entity Entity
