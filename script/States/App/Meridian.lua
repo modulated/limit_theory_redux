@@ -1913,7 +1913,11 @@ end
 local Deps = require('States.App.Meridian.Deps')
 for _, modName in ipairs({
     'SaveAndLifecycle',
-    'HarvestingAndTools',
+    'HarvestingFsm',
+    'MiningAndCarving',
+    'SalvageAndZones',
+    'ActionBarAndWeapons',
+    'LunarOperations',
     'DockingAndMarket',
     'DebugAndFleet',
     'OverviewAndAutopilot',
