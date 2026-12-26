@@ -1816,7 +1816,8 @@ local function steer(flight, record, dt)
     if goal then
         local speedMult = FlightModifierHelper.abilitySpeedMultiplier(record.entity)
         flight:steer(record.entity.id, record.body, true, goal.x, goal.y, goal.z, goal.range,
-            stats.maxSpeed * goal.speedFactor * speedMult, stats.accel,
+            -- (told to go faster than it can, it pushes that much harder too)
+            stats.maxSpeed * goal.speedFactor * speedMult, stats.accel * math.max(1, goal.speedFactor),
             stats.turnRate * FlightModifierHelper.gaze(record.entity), v.x, v.y, v.z, dt)
     else
         flight:steer(record.entity.id, record.body, false, 0, 0, 0, 0, 0, stats.accel, stats.turnRate,

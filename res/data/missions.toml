@@ -26,7 +26,7 @@ distance     = 4.5
 # target of each tier has; a nemesis has one more.
 [bounties.tricks]
 reach   = 400
-fight   = 80
+fight   = 140
 perTier = [0, 0, 1, 1, 2, 2, 3]   # and a nemesis one more
 
 # Cloaks and leaves false copies on the sensors
@@ -96,6 +96,32 @@ times = 2
 every = 40
 bites = 3
 drain = 0.012    # of a full shield a second, each
+
+# Nearly dead, it comes to blow itself up beside the player
+[bounties.tricks.last]
+hull   = 0.2
+takes  = 12
+speed  = 10
+touch  = 3
+blast  = 12
+damage = 0.45    # within half of that; less farther off
+size   = 1.6
+glow   = 16
+
+# Throws energy fire back for a while
+[bounties.tricks.mirror]
+first = 7
+every = 22
+warns = 1.5
+lasts = 6
+share = 0.4
+glow  = 10
+
+# Jams a slot of the action bar
+[bounties.tricks.jam]
+first = 10
+every = 26
+lasts = 5
 
 # What a hunt may turn out to be; the board never says
 [bounties.events]

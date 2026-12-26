@@ -2360,6 +2360,14 @@ function Meridian:battleText(event)
     end
 end
 
+--- The seconds a bar slot is still jammed for (SlotJam), or nil.
+---@param index integer
+---@return number|nil
+function Meridian:slotJam(index)
+    local ship = PlayerFleet:active()
+    return ship and require("Modules.Constructs.Managers.SlotJam").left(ActionBar.of(ship)[index], self.simTime or 0)
+end
+
 --- Start what is in a bar slot, or stop it when it is running (its number key,
 --- or a click on it).
 ---@param index integer
@@ -2368,6 +2376,12 @@ function Meridian:useAction(index)
     local ref = ship and ActionBar.of(ship)[index]
     if not ref then
         self:notify(string.format("Slot %d of the action bar is empty.", index), { 0.7, 0.7, 0.7 })
+        return
+    end
+    local jam = self:slotJam(index)
+    if jam then
+        self:notify(string.format("Slot %d is jammed for %d seconds.", index, math.ceil(jam)), { 1.0, 0.45, 0.35 })
+        require("Shared.Audio.Sfx").play("ui_error", 0.6)
         return
     end
     local group = self:groupInSlot(index)

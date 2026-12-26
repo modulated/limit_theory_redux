@@ -32,12 +32,15 @@ right one, finds it); it calls for more ships (kill it first, or jam it: a
 Hushbox, a Banshee's wail or a Silence Engine); it waits among asteroids, drops
 mines and runs for cover; its escorts hold its shield up (kill them first, or
 draw it away); it charges its guns for one huge volley (boost aside: it is weak
-after); it has set gun turrets where the player finds it; or it sends out drones
-that eat the shield (flak clears them, and they die with it). About a third of hunts also turn out to be something else,
-which the board does not say (`Config.game.bounties.events`): it offers a bribe
-(hail it to accept, and it owes you one or comes back tougher), it is busy with
-a freighter, another clan or a fresh rift, or the posting was bait, and pays
-more for it.
+after); it has set gun turrets where the player finds it; it sends out drones
+that eat the shield (flak clears them, and they die with it); nearly dead, it
+comes to blow itself up beside the player (keep away, or finish it from range);
+its shield throws energy fire back for a while (hold fire, or use rails, flak
+and missiles); or it jams a slot of the action bar for a few seconds. About a
+third of hunts also turn out to be something else, which the board does not say
+(`Config.game.bounties.events`): it offers a bribe (hail it to accept, and it
+owes you one or comes back tougher), it is busy with a freighter, another clan
+or a fresh rift, or the posting was bait, and pays more for it.
 
 **Ideas:**
 - A wanted poster: a line of story; a bonus for bringing one in disabled

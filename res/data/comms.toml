@@ -392,6 +392,27 @@ swarm = [
     "{callsign}: They're small. There are a lot of them.",
     "{callsign}: Bays open. Strip that ship.",
 ]
+last = [
+    "{callsign}: If I go, hunter, you're coming with me.",
+    "{callsign}: Pull the rods. All of them.",
+    "{callsign}: You wanted me close? Here I come.",
+    "{callsign}: Nobody collects on this ship.",
+    "{callsign}: Core's gone. Point us at them.",
+]
+mirror = [
+    "{callsign}: Go ahead. Shoot.",
+    "{callsign}: Let's see how you like your own guns.",
+    "{callsign}: Shield's turned. Send it back to them.",
+    "{callsign}: Everything you throw at me is yours to keep.",
+    "{callsign}: Careful, hunter. That one stings both ways.",
+]
+jam = [
+    "{callsign}: Try pressing that again.",
+    "{callsign}: Your ship's not listening to you, is it?",
+    "{callsign}: One switch at a time, hunter.",
+    "{callsign}: Funny. Your guns just went quiet.",
+    "{callsign}: I'm in their systems. Pick something and kill it.",
+]
 
 setup = [
     "{callsign}: Who do you think posted that bounty?",

@@ -1,4 +1,5 @@
 local Actions = require("Modules.NPC.Actions")
+local BountyMoves = require("Modules.NPC.BountyMoves")
 local BountyBoard = require("Modules.Economy.Managers.BountyBoard")
 local Comms = require("Modules.NPC.Comms")
 local Common = require("Modules.NPC.Encounters.Common")
@@ -32,6 +33,7 @@ local SignalTracker = require("Modules.Sensors.SignalTracker")
 --- - turrets: it has set guns round the place where the player finds it.
 --- - swarm: it sends out small drones that eat the player's shield. They die
 ---   with it.
+--- - last, mirror, jam: BountyMoves.
 ---
 --- Events: some hunts have one, and the board says nothing about it.
 ---
@@ -84,6 +86,9 @@ local SignalTracker = require("Modules.Sensors.SignalTracker")
 ---@field swarm NpcRecord[]|nil the drones it sent out
 ---@field swarms integer|nil how often it has
 ---@field swarmAt number|nil when it can next send some
+---@field at NpcPoint|nil where it was last
+---@field move BountyMove|nil what it is doing with its ship (BountyMoves), one thing at a time
+---@field due table<string, number>|nil when it can next do each
 
 ---@class (exact) BountySurge
 ---@field phase "charge"|"fire"|"weak"
@@ -99,10 +104,13 @@ local SignalTracker = require("Modules.Sensors.SignalTracker")
 ---@field copySerial integer
 ---@field createCopy fun(at: NpcPoint): Entity, RigidBody
 ---@field createMine fun(at: NpcPoint): Entity, RigidBody
----@field createGlow fun(at: NpcPoint): Entity
+---@field createGlow fun(at: NpcPoint, color?: number[]): Entity
 ---@field createTether fun(): MiningBeam
 ---@field destroyEntity fun(entity: Entity)
----@field blast fun(game: Meridian, at: NpcPoint)
+---@field blast fun(game: Meridian, at: NpcPoint, size?: number)
+---@field shine fun(game: Meridian, glow: Entity|nil, record: NpcRecord, away: number, intensity: number)
+---@field hit fun(by: NpcRecord, target: Entity, share: number, weapon: string)
+---@field engage fun(game: Meridian, record: NpcRecord)
 ---@field cover fun(game: Meridian, from: NpcPoint, reach: number): NpcPoint|nil, "rocks"|"well"|nil
 ---@field sendAway fun(game: Meridian, record: NpcRecord)
 ---@field reset fun()
@@ -173,13 +181,14 @@ function BountyTricks.createMine(at)
     return entity, body
 end
 
---- The light of guns about to go off.
+--- The light of guns about to go off, and the like.
 ---@param at NpcPoint
+---@param color number[]|nil
 ---@return Entity
-function BountyTricks.createGlow(at)
+function BountyTricks.createGlow(at, color)
     local Rendering = require("Modules.Rendering.Components")
     local entity = require("Modules.PhysicalEntity")("GunGlow", BountyTricks.copySerial,
-        Rendering.PointLight(Color.from(GLOW_COLOR, 1.0), 0.6, 0))
+        Rendering.PointLight(Color.from(color or GLOW_COLOR, 1.0), 0.6, 0))
     assert(entity:get(PhysicsComponents.Transform)):setPos(Position(at.x, at.y, at.z))
     return entity
 end
@@ -194,17 +203,36 @@ function BountyTricks.destroyEntity(entity)
     if entity:isValid() then Registry:destroyEntity(entity, Enums.Registry.EntityDestroyMode.DestroyChildren) end
 end
 
---- A mine goes off.
+--- Such a light where the player sees it, on their side of the ship.
+---@param game Meridian
+---@param glow Entity|nil
+---@param record NpcRecord
+---@param away number
+---@param intensity number
+function BountyTricks.shine(game, glow, record, away, intensity)
+    local here = game:shipPosition()
+    local transform = glow and glow:get(PhysicsComponents.Transform)
+    local light = glow and glow:get(require("Modules.Rendering.Components").PointLight)
+    if here and transform and away > 0 then
+        local p, k = record.body:getPos(), record.body:getBoundingRadius() * 1.4 / away
+        transform:setPos(Position(p.x + (here.x - p.x) * k, p.y + (here.y - p.y) * k, p.z + (here.z - p.z) * k))
+    end
+    if light then light:setIntensity(intensity) end
+end
+
+--- Something goes off: a mine, or as big as `size`.
 ---@param game Meridian
 ---@param at NpcPoint
-function BountyTricks.blast(game, at)
+---@param size number|nil
+function BountyTricks.blast(game, at, size)
+    local k = (size or 0.04) / 0.04
     local combat = game.weaponCombat
     if combat then
         combat.explosions[#combat.explosions + 1] = require("Modules.Constructs.Entities.ExplosionEffectEntity")(
-            BountyTricks.copySerial, { position = Position(at.x, at.y, at.z), size = 0.04, duration = 1.4,
-                flare = false, lightIntensity = 1.5, lightRadius = 0.6 })
+            BountyTricks.copySerial, { position = Position(at.x, at.y, at.z), size = 0.04 * k, duration = 1.4 * math.sqrt(k),
+                flare = false, lightIntensity = 1.5 * k, lightRadius = 0.6 * k })
     end
-    require("Shared.Audio.Sfx").playExplosion(at, "small")
+    require("Shared.Audio.Sfx").playExplosion(at, k > 2 and "large" or "small")
 end
 
 ---@param entity Entity
@@ -268,7 +296,7 @@ end
 --- Send a ship at the player, guns live.
 ---@param game Meridian
 ---@param record NpcRecord
-local function attack(game, record)
+function BountyTricks.engage(game, record)
     if record.battery then record.battery:setAIActive(true) end
     if not game.playerShip or game.npcs:isFighting(record) or record.fleeing then return end
     record.pilot:clearActions(record)
@@ -283,7 +311,7 @@ local function uncloak(game, hunt)
     for _, copy in ipairs(hunt.copies) do dropCopy(copy) end
     hunt.copies = {}
     hunt.vanishAt = Common.now(game) + tricks().vanish.every
-    if NpcLifecycle:isAlive(hunt.record) then attack(game, hunt.record) end
+    if NpcLifecycle:isAlive(hunt.record) then BountyTricks.engage(game, hunt.record) end
 end
 
 ---@param game Meridian
@@ -373,7 +401,7 @@ local function stepVanish(game, contract, hunt, near, hull, dt)
         end
         if t >= hunt.hiddenUntil then uncloak(game, hunt) end
     elseif near and hull <= c.hull and hunt.vanishes < c.times and t >= hunt.vanishAt
-        and not hunt.callEnds and not hunt.offerEnds and not hunt.surge then
+        and not hunt.callEnds and not BountyMoves.busy(hunt) then
         vanish(game, contract, hunt)
     end
 end
@@ -407,7 +435,7 @@ local function reinforce(game, contract, record, count)
         if friend then
             -- (its guards from here: they stay in its fight, and leave when it does)
             game.npcs:assignGuard(friend, record)
-            attack(game, friend)
+            BountyTricks.engage(game, friend)
         end
     end
 end
@@ -464,17 +492,19 @@ function BountyTricks.lay(game, record)
         label = label, laidAt = Common.now(game) })
 end
 
---- A mine reaches a ship: a share of all it can take, shield first.
----@param mine BountyMine
+--- Take a share of all a ship can take, shield first.
+---@param by NpcRecord
 ---@param target Entity
-local function strike(mine, target)
+---@param share number
+---@param weapon string
+function BountyTricks.hit(by, target, share, weapon)
     local health, defense = target:get(CoreComponents.Health), target:get(ConstructComponents.Defense)
     if not health or health:isDestroyed() then return end
-    local damage = tricks().traps.damage * (health:getMaxHealth() + (defense and defense:getMaxShield() or 0))
+    local damage = share * (health:getMaxHealth() + (defense and defense:getMaxShield() or 0))
     local hull = defense and defense:applyDamage(damage) or damage
     if hull > 0 then health:setCurrentHealth(math.max(0, health:getCurrentHealth() - hull)) end
-    require("Modules.Constructs.Systems.CombatLog"):report(mine.owner.entity, mine.faction, target, damage, hull,
-        health:isDestroyed(), nil, "Mine")
+    require("Modules.Constructs.Systems.CombatLog"):report(by.entity, by.faction, target, damage, hull,
+        health:isDestroyed(), nil, weapon)
 end
 
 --- Mines wake to the player's ship, creep after it, and go off beside it.
@@ -496,7 +526,7 @@ local function stepMines(game, dt)
             if d <= c.blast then
                 BountyTricks.blast(game, { x = p.x, y = p.y, z = p.z })
                 removeMine(i)
-                if not game.debugGod then strike(mine, ship) end
+                if not game.debugGod then BountyTricks.hit(mine.owner, ship, c.damage, "Mine") end
             elseif d <= c.wakes then
                 local k = c.speed * dt / d
                 shift(mine.entity, mine.body, { x = (here.x - p.x) * k, y = (here.y - p.y) * k, z = (here.z - p.z) * k })
@@ -568,7 +598,7 @@ local function stepTraps(game, contract, hunt, near, hull, away)
         hunt.mines, hunt.mineAt = hunt.mines + 1, t + c.every
         BountyTricks.lay(game, record)
     end
-    if hull <= c.coverHull and not hunt.covered and not record.fleeing then
+    if hull <= c.coverHull and not hunt.covered and not BountyMoves.busy(hunt) then
         hunt.covered = true
         local spot, kind = BountyTricks.cover(game, record.body:getPos(), c.coverReach)
         if not spot then return end
@@ -665,7 +695,7 @@ local function stepOverload(game, contract, hunt, away)
     local c, t, record = tricks().overload, Common.now(game), hunt.record
     local surge = hunt.surge
     if not surge then
-        if not hunt.fought or away > tricks().fight or hunt.hiddenUntil or hunt.offerEnds or record.fleeing then return end
+        if not hunt.fought or away > tricks().fight or BountyMoves.busy(hunt) then return end
         local startsAt = hunt.surgeAt or t + c.first
         hunt.surgeAt = startsAt
         if t < startsAt then return end
@@ -687,15 +717,7 @@ local function stepOverload(game, contract, hunt, away)
     end
     local flight = record.entity:get(ConstructComponents.ShipFlightControl)
     if surge.phase == "charge" then
-        local here = game:shipPosition()
-        local transform = surge.glow and surge.glow:get(PhysicsComponents.Transform)
-        local light = surge.glow and surge.glow:get(require("Modules.Rendering.Components").PointLight)
-        if here and transform and away > 0 then
-            -- (on the side the player sees)
-            local p, k = record.body:getPos(), record.body:getBoundingRadius() * 1.4 / away
-            transform:setPos(Position(p.x + (here.x - p.x) * k, p.y + (here.y - p.y) * k, p.z + (here.z - p.z) * k))
-        end
-        if light then light:setIntensity(c.glow * math.min(1, (t - surge.began) / c.charge) ^ 2) end
+        BountyTricks.shine(game, surge.glow, record, away, c.glow * math.min(1, (t - surge.began) / c.charge) ^ 2)
         if t < surge.ends then return end
         surge.phase, surge.ends = "fire", t + c.fires
         if record.battery then record.battery:setAIActive(true) end
@@ -863,6 +885,7 @@ local function close(game, hunt)
     hunt.copies = {}
     dropTethers(hunt)
     calm(hunt)
+    BountyMoves.close(game, hunt)
     local swarm, guns = hunt.swarm or {}, hunt.guns or {}
     hunt.swarm, hunt.guns = nil, nil
     if not game then return end
@@ -894,7 +917,7 @@ local function withdraw(game, contract, hunt)
     hunt.record.fleeAt = hunt.fleeAt
     Comms.emitBountyLine(game, hunt.record, contract, "bribe_refused")
     hunt.record.pilot:clearActions(hunt.record)
-    attack(game, hunt.record)
+    BountyTricks.engage(game, hunt.record)
 end
 
 ---@param game Meridian
@@ -908,7 +931,7 @@ local function stepBribe(game, contract, hunt, near, hull)
         if t >= hunt.offerEnds or hull < (hunt.offerHull or 0) - 0.02 then withdraw(game, contract, hunt) end
         return
     end
-    if not near or hull > c.hull or hunt.hiddenUntil or hunt.callEnds or hunt.surge or record.fleeing then return end
+    if not near or hull > c.hull or hunt.callEnds or BountyMoves.busy(hunt) then return end
     contract.event = nil
     hunt.offerEnds, hunt.offerHull = t + c.stands, hull
     hunt.offerCredits = math.floor(contract.reward * c.share / 50 + 0.5) * 50
@@ -1086,7 +1109,7 @@ local function spring(game, contract, hunt)
     contract.reward = math.floor(contract.reward * c.reward / 50 + 0.5) * 50
     Comms.emitBountyLine(game, hunt.record, contract, "setup")
     reinforce(game, contract, hunt.record, c.ships)
-    attack(game, hunt.record)
+    BountyTricks.engage(game, hunt.record)
     game:alert("IT WAS A SETUP", string.format("'%s' was waiting with friends. The board now pays %s.",
         contract.callsign, PlayerWallet.format(contract.reward)), WARN)
 end
@@ -1103,6 +1126,9 @@ local function step(game, contract, hunt, dt)
     local away = Common.distance(record.body:getPos(), here)
     local hull = Common.hullLeft(record.entity)
     local up = not game.docked and not game.playerDead
+    local at, p = hunt.at or { x = 0, y = 0, z = 0 }, record.body:getPos()
+    at.x, at.y, at.z = p.x, p.y, p.z
+    hunt.at = at
     if up and contract.event == "caught" and away <= events().caught.reach then
         contract.event = nil
         caught(game, contract, hunt)
@@ -1129,6 +1155,12 @@ local function step(game, contract, hunt, dt)
             stepOverload(game, contract, hunt, away)
         elseif trick == "turrets" then
             stepTurrets(game, contract, hunt, up, away)
+        elseif trick == "last" then
+            BountyMoves.last(game, contract, hunt, hull, away)
+        elseif trick == "mirror" then
+            BountyMoves.mirror(game, contract, hunt, away)
+        elseif trick == "jam" then
+            BountyMoves.jam(game, contract, hunt, away)
         else
             stepSwarm(game, contract, hunt, hull, away, dt)
         end
@@ -1152,6 +1184,10 @@ function BountyTricks.update(game, dt)
             if not hunt or hunt.record ~= record then
                 hunt = { record = record, vanishAt = 0, vanishes = 0, copies = {}, mineAt = 0, mines = 0 }
                 BountyTricks.hunts[contract] = hunt
+                -- (one that will blow itself up doesn't run for a gate first)
+                for _, trick in ipairs(BountyBoard.tricksOf(contract)) do
+                    if trick == "last" then record.fleeAt = nil end
+                end
             end
             step(game, contract, hunt, dt)
         end
@@ -1173,6 +1209,7 @@ function BountyTricks.clear()
     BountyTricks.hunts, BountyTricks.dark = {}, {}
     for i = #BountyTricks.mines, 1, -1 do removeMine(i) end
     BountyTricks.helper = nil
+    require("Modules.Constructs.Managers.SlotJam").clear()
 end
 
 function BountyTricks.reset()

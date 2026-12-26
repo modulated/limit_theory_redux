@@ -271,6 +271,7 @@ package.loaded["Modules.Constructs.Managers.ActionBar"] = {
 }
 
 package.loaded["UI.HmGui.Views.Gameplay.WeaponsPanel"] = {
+    icon = function() return nil end,
     ---@param slot integer
     ---@return string
     slotKey = function(slot) return tostring(slot) end,
@@ -447,7 +448,8 @@ local UIJuice = require("UI.HmGui.Components.Hud.UIJuice")
 ---@field isTarget fun(): boolean
 ---@field actionSlot fun(self: MockHudGame, i: integer): ActionSlotState|nil
 ---@field groupInSlot fun(self: MockHudGame, slot: integer): integer|nil
----@field weaponGroupStatus fun(): { group: integer, guns: string[] }[]
+---@field slotJam fun(self: MockHudGame, slot: integer): number|nil
+---@field weaponGroupStatus fun(): { group: integer, guns: string[], lead: { classKey: string|nil } }[]
 ---@field useAction fun(self: MockHudGame, slot: integer)
 ---@field moveAction fun(self: MockHudGame, from: integer, to: integer)
 ---@field stackGroups fun(self: MockHudGame, from: integer, to: integer)
@@ -516,7 +518,11 @@ local function makeGame(docked)
         ---@param slot integer
         ---@return integer|nil
         groupInSlot = function(_, slot) return gunSlots[slot] end,
-        weaponGroupStatus = function() return { { group = 1, guns = {} }, { group = 2, guns = {} } } end,
+        -- (one gun and one module are jammed: they take no more room)
+        ---@param slot integer
+        ---@return number|nil
+        slotJam = function(_, slot) return (slot == 2 or slot == 3) and 4.2 or nil end,
+        weaponGroupStatus = function() return { { group = 1, guns = {}, lead = {} }, { group = 2, guns = {}, lead = {} } } end,
         ---@param slot integer
         useAction = function(_, slot) told[#told + 1] = "use " .. slot end,
         ---@param from integer

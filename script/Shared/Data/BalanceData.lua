@@ -144,6 +144,7 @@ end
 local function parseBountyTricks(f)
     local vanish, help, traps = f:sub("vanish"), f:sub("help"), f:sub("traps")
     local overload, turrets, swarm = f:sub("overload"), f:sub("turrets"), f:sub("swarm")
+    local last, mirror, jam = f:sub("last"), f:sub("mirror"), f:sub("jam")
     return {
         reach = Units.km(f:num("reach", 0)), fight = Units.km(f:num("fight", 0)),
         perTier = f:intList("perTier"),
@@ -176,6 +177,18 @@ local function parseBountyTricks(f)
         swarm = {
             role = swarm:str("role"), hull = swarm:num("hull", 0), count = swarm:int("count", 0), times = swarm:int("times", 0),
             every = swarm:num("every", 0), bites = Units.km(swarm:num("bites", 0)), drain = swarm:num("drain", 0),
+        },
+        last = {
+            hull = last:num("hull", 0), takes = last:num("takes", 0), speed = Units.km(last:num("speed", 0)),
+            touch = Units.km(last:num("touch", 0)), blast = Units.km(last:num("blast", 0)),
+            damage = last:num("damage", 0), size = Units.km(last:num("size", 0)), glow = last:num("glow", 0),
+        },
+        mirror = {
+            first = mirror:num("first", 0), every = mirror:num("every", 0), warns = mirror:num("warns", 0),
+            lasts = mirror:num("lasts", 0), share = mirror:num("share", 0), glow = mirror:num("glow", 0),
+        },
+        jam = {
+            first = jam:num("first", 0), every = jam:num("every", 0), lasts = jam:num("lasts", 0),
         },
     }
 end

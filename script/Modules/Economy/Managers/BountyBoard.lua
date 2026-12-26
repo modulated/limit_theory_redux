@@ -46,7 +46,7 @@ local ShipNames = require("Shared.Generation.ShipNames")
 
 --- What a target does besides shoot, and what a hunt may turn out to be
 --- (Modules/NPC/BountyTricks).
----@alias BountyTrick "vanish"|"help"|"traps"|"link"|"overload"|"turrets"|"swarm"
+---@alias BountyTrick "vanish"|"help"|"traps"|"link"|"overload"|"turrets"|"swarm"|"last"|"mirror"|"jam"
 ---@alias BountyEvent "bribe"|"caught"|"setup"
 
 --- A target the player took a bribe from, who means to pay it back.
@@ -219,6 +219,9 @@ local TIER_COLORS = {
 ---@field overload { first: number, charge: number, fires: number, power: number, weak: number, soft: number, every: number, glow: number }
 ---@field turrets { role: string, arrives: number, ring: number, reach: number, perTier: integer[], tougher: number }
 ---@field swarm { role: string, hull: number, count: integer, times: integer, every: number, bites: number, drain: number }
+---@field last { hull: number, takes: number, speed: number, touch: number, blast: number, damage: number, size: number, glow: number }
+---@field mirror { first: number, every: number, warns: number, lasts: number, share: number, glow: number }
+---@field jam { first: number, every: number, lasts: number }
 
 ---@class (exact) BountyTrapsConfig
 ---@field hull number it starts dropping mines
@@ -275,7 +278,9 @@ function BountyBoard.tier(index)
     return tiers[math.max(1, math.min(#tiers, index or 1))]
 end
 
-local TRICKS = { "vanish", "help", "traps", "link", "overload", "turrets", "swarm" } ---@type BountyTrick[]
+---@type BountyTrick[]
+local TRICKS = { "vanish", "help", "traps", "link", "overload", "turrets", "swarm",
+    "last", "mirror", "jam" }
 local EVENTS = { "bribe", "caught", "setup" } ---@type BountyEvent[]
 
 --- What a target does besides shoot: always the same for a name, so one

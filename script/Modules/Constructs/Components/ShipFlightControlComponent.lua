@@ -11,6 +11,7 @@ local Component = require("Core.ECS.Component")
 ---@field fireControlRange number|nil
 ---@field weaponOverclockDmg number|nil
 ---@field damageBarrierMult number|nil
+---@field mirror number|nil its shield is a mirror: the share of energy fire that goes back (BountyMoves)
 ---@field curseMult number|nil what a Baleful Eye leaves of the ship's gun damage
 ---@field curseUntil number|nil
 ---@field gazeMult number|nil what a Gorgon's beams leave of its speed and turning

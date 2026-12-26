@@ -108,9 +108,10 @@ end
 ---@return integer
 function Comms.hash(seed)
     local s = tostring(seed or 0)
-    local h = 2166136261
+    local h = 2166136261 % 2147483647
     for i = 1, #s do
-        h = (h * 16777619 + string.byte(s, i)) % 2147483647
+        -- (small enough for the product to stay exact: past 2^53 the low digits go)
+        h = (h * 1000003 + string.byte(s, i)) % 2147483647
     end
     return h
 end
@@ -630,7 +631,7 @@ function Comms.emitResponderDispatch(game, responder, victim)
     })
 end
 
----@alias BountyLine "vanish"|"help"|"traps"|"link"|"overload"|"turrets"|"swarm"|"setup"|"bribe"|"bribe_taken"|"bribe_refused"
+---@alias BountyLine "vanish"|"help"|"traps"|"link"|"overload"|"turrets"|"swarm"|"last"|"mirror"|"jam"|"setup"|"bribe"|"bribe_taken"|"bribe_refused"
 
 --- Something a bounty target says as it pulls a trick (Modules/NPC/BountyTricks).
 ---@param game Meridian

@@ -2,7 +2,7 @@
   test-bounty-tricks: what a bounty target does besides shoot, and what a hunt
   turns out to be (Modules.NPC.BountyTricks): cloaking among false copies,
   calling for help, mines and cover, escorts that hold its shield, overloaded
-  guns, turrets, a drone swarm; a bribe, a robbery, a setup.
+  guns, turrets, a drone swarm; a last stand, a mirror shield, a jammed slot (Modules.NPC.BountyMoves); a bribe, a robbery, a setup.
 ----------------------------------------------------------------------------]]
 
 ---@type string
@@ -43,6 +43,10 @@ local NpcSystem = require("Modules.NPC.Systems.NpcSystem")
 local PhysicsComponents = env.PhysicsComponents
 local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
 local Polities = require("Modules.NPC.Polities")
+local PlayerFleet = require("Modules.Constructs.Managers.PlayerFleet")
+local ActionBar = require("Modules.Constructs.Managers.ActionBar")
+local ModuleTraits = require("Modules.Constructs.Systems.ModuleTraits")
+local SlotJam = require("Modules.Constructs.Managers.SlotJam")
 local ScaleConfig = require("Config.Gen.UniverseScaleConfig")
 local SignalTracker = require("Modules.Sensors.SignalTracker")
 
@@ -256,10 +260,11 @@ for i = 1, 700 do
     linkless = linkless and of("Name " .. i, 2, nemesis)[1] ~= "link"
 end
 local rarest = math.huge
-for _, trick in ipairs({ "vanish", "help", "traps", "link", "overload", "turrets", "swarm" }) do
+for _, trick in ipairs({ "vanish", "help", "traps", "link", "overload", "turrets", "swarm",
+    "last", "mirror", "jam" }) do
     rarest = math.min(rarest, seen[trick] or 0)
 end
-check(rarest > 60, string.format("each of the seven is common (the rarest first in %d of 700)", rarest))
+check(rarest > 45, string.format("each of the ten is common (the rarest first in %d of 700)", rarest))
 check(not twice, "never the same one twice")
 check(linkless, "no shield link for one without escorts")
 local pair, again = of("Red Marl", 7), of("Red Marl", 7)
@@ -515,7 +520,92 @@ BountyTricks.update(game, 0.1)
 check(told("IT WAS A SETUP") and #ships == 1 + events.setup.ships, "its friends are there")
 check(contract.reward == 5000 * events.setup.reward, "and the board pays more")
 
-print("12. Kept in a save")
+--- A fresh hunt whose fight has begun.
+---@param trick BountyTrick
+---@param away number how far off the target is
+---@return NpcRecord
+local function fight(trick, away)
+    local _, foe = hunt(trick)
+    foe.body:setPos(Position(away, 0, 0))
+    hurt(foe.entity, 0.95)
+    shieldOf(ship):setCurrentShield(shieldOf(ship):getMaxShield())
+    BountyTricks.update(game, 0.1)
+    return foe
+end
+---@param at number
+local function on(at)
+    clock(at)
+    BountyTricks.update(game, 0.1)
+end
+
+print("12. A last stand")
+local lastStand = tricks.last
+record = fight("last", lastStand.blast * 2)
+record.fleeAt = 0.3
+BountyTricks.reset()
+BountyTricks.update(game, 0.1)
+check(record.fleeAt == nil, "it will not run for a gate")
+check(not told("CORE CRITICAL"), "not while it is whole")
+hurt(record.entity, lastStand.hull - 0.01)
+BountyTricks.update(game, 0.1)
+check(told("CORE CRITICAL") and assert(record.pilot:currentAction()):getName() == "Core critical", "nearly dead, it comes at the player")
+blasts = 0
+kill(record)
+BountyTricks.update(game, 0.1)
+check(blasts == 1 and shieldOf(ship):getCurrentShield() == shieldOf(ship):getMaxShield(), "shot down from range, it goes off and hurts nobody")
+record = fight("last", lastStand.blast * 2)
+hurt(record.entity, lastStand.hull - 0.01)
+BountyTricks.update(game, 0.1)
+record.body:setPos(Position(lastStand.touch * 0.9, 0, 0))
+blasts = 0
+BountyTricks.update(game, 0.1)
+check(blasts == 1 and shieldOf(ship):getCurrentShield() < shieldOf(ship):getMaxShield()
+    and Common.hullLeft(record.entity) == 0, "beside the player it hurts, and it is gone")
+record = fight("last", lastStand.blast * 2)
+hurt(record.entity, lastStand.hull - 0.01)
+BountyTricks.update(game, 0.1)
+on(100 + lastStand.takes)
+check(Common.hullLeft(record.entity) == 0 and Common.hullLeft(ship) == 1, "kept away from, it goes off alone")
+
+print("13. A mirror shield")
+local mirrored = tricks.mirror
+record = fight("mirror", 3)
+flight = assert(record.entity:get(ConstructComponents.ShipFlightControl))
+on(100 + mirrored.first)
+check(told("MIRROR SHIELD") and flight.mirror == nil, "it warns first")
+on(100 + mirrored.first + mirrored.warns)
+check(flight.mirror == mirrored.share, "then the shield turns")
+check(ModuleTraits.incoming(record.entity, 50, "laser") == 0 and ModuleTraits.incoming(record.entity, 50, "railgun") == 50,
+    "a laser does nothing to it, a rail does")
+---@return number
+local function shields() return shieldOf(ship):getCurrentShield() end
+local before = shields()
+ModuleTraits.struck(record.entity, ship, 50, "railgun")
+check(shields() == before, "a rail does not come back")
+ModuleTraits.struck(record.entity, ship, 50, "laser")
+check(shields() < before, "a laser does")
+on(100 + mirrored.first + mirrored.warns + mirrored.lasts)
+check(flight.mirror == nil and ModuleTraits.incoming(record.entity, 50, "laser") == 50 and told("is down"), "until it is over")
+
+print("14. A jammed slot")
+local jamming = tricks.jam
+local flown = setmetatable({}, { __index = PlayerFleet:active() })
+rawset(PlayerFleet, "active", function() return flown end)
+rawset(ActionBar, "of", function() return { ActionBar.mountRef("laser"), ActionBar.groupRef(1), ActionBar.groupRef(2) } end)
+local first, second = ActionBar.groupRef(1), ActionBar.groupRef(2)
+fight("jam", 3)
+check(SlotJam.ref == nil, "not at once")
+on(100 + jamming.first)
+local ref = assert(SlotJam.ref)
+local other = ref == first and second or first
+check(ref == first or ref == second, "a gun, never a mining tool")
+check(told("SYSTEMS JAMMED") and SlotJam.left(ref, 100 + jamming.first) == jamming.lasts and SlotJam.left(other, 100 + jamming.first) == nil,
+    "one slot goes dead, the others work")
+check(SlotJam.left(ref, 100 + jamming.first + jamming.lasts) == nil, "for a while")
+BountyTricks.clear()
+check(SlotJam.ref == nil, "and not in the next system")
+
+print("15. Kept in a save")
 hunt("help", "setup")
 BountyBoard.debts = { { callsign = "Old Friend", tier = 2 } }
 local save = BountyBoard:snapshot()
