@@ -270,9 +270,8 @@ impl Renderer {
         self.begin_pass_intern(desc)
     }
 
-    /// The open pass, for code that records into it without owning it (for
-    /// example UI widgets calling `pass:setUiTransform`). It cannot `finish`
-    /// the pass. Errors if no pass is open.
+    /// The open pass, for code that records into it without owning it.
+    /// It cannot `finish` the pass. Errors if no pass is open.
     pub fn current_pass(&self) -> RenderPass {
         self.current_pass_intern()
     }

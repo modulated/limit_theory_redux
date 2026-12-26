@@ -60,19 +60,11 @@ impl Payload {
         *value
     }
 
-    pub fn from_i8(value: i8) -> Self {
-        Self::I8(value)
-    }
-
     pub fn get_i8(&self) -> i8 {
         let Self::I8(value) = self else {
             self.type_panic("I8");
         };
         *value
-    }
-
-    pub fn from_u8(value: u8) -> Self {
-        Self::U8(value)
     }
 
     pub fn get_u8(&self) -> u8 {
@@ -82,19 +74,11 @@ impl Payload {
         *value
     }
 
-    pub fn from_i16(value: i16) -> Self {
-        Self::I16(value)
-    }
-
     pub fn get_i16(&self) -> i16 {
         let Self::I16(value) = self else {
             self.type_panic("I16");
         };
         *value
-    }
-
-    pub fn from_u16(value: u16) -> Self {
-        Self::U16(value)
     }
 
     pub fn get_u16(&self) -> u16 {
@@ -104,19 +88,11 @@ impl Payload {
         *value
     }
 
-    pub fn from_i32(value: i32) -> Self {
-        Self::I32(value)
-    }
-
     pub fn get_i32(&self) -> i32 {
         let Self::I32(value) = self else {
             self.type_panic("I32");
         };
         *value
-    }
-
-    pub fn from_u32(value: u32) -> Self {
-        Self::U32(value)
     }
 
     pub fn get_u32(&self) -> u32 {
@@ -137,19 +113,11 @@ impl Payload {
         *value
     }
 
-    pub fn from_u64(value: u64) -> Self {
-        Self::U64(value)
-    }
-
     pub fn get_u64(&self) -> u64 {
         let Self::U64(value) = self else {
             self.type_panic("U64");
         };
         *value
-    }
-
-    pub fn from_f32(value: f32) -> Self {
-        Self::F32(value)
     }
 
     pub fn get_f32(&self) -> f32 {
@@ -194,10 +162,6 @@ impl Payload {
         value.as_ptr() as usize
     }
 
-    pub fn from_i8_array(value: &[i8]) -> Self {
-        Self::I8Array(value.into())
-    }
-
     /// Address of the first element of the array (cast with ffi.cast) (valid for `array_len` elements while the payload lives).
     pub fn get_i8_array_addr(&self) -> usize {
         let Self::I8Array(value) = self else {
@@ -220,10 +184,6 @@ impl Payload {
         value.as_ptr() as usize
     }
 
-    pub fn from_i16_array(value: &[i16]) -> Self {
-        Self::I16Array(value.into())
-    }
-
     /// Address of the first element of the array (cast with ffi.cast) (valid for `array_len` elements while the payload lives).
     pub fn get_i16_array_addr(&self) -> usize {
         let Self::I16Array(value) = self else {
@@ -231,10 +191,6 @@ impl Payload {
         };
 
         value.as_ptr() as usize
-    }
-
-    pub fn from_u16_array(value: &[u16]) -> Self {
-        Self::U16Array(value.into())
     }
 
     /// Address of the first element of the array (cast with ffi.cast) (valid for `array_len` elements while the payload lives).
@@ -246,10 +202,6 @@ impl Payload {
         value.as_ptr() as usize
     }
 
-    pub fn from_i32_array(value: &[i32]) -> Self {
-        Self::I32Array(value.into())
-    }
-
     /// Address of the first element of the array (cast with ffi.cast) (valid for `array_len` elements while the payload lives).
     pub fn get_i32_array_addr(&self) -> usize {
         let Self::I32Array(value) = self else {
@@ -257,10 +209,6 @@ impl Payload {
         };
 
         value.as_ptr() as usize
-    }
-
-    pub fn from_u32_array(value: &[u32]) -> Self {
-        Self::U32Array(value.into())
     }
 
     /// Address of the first element of the array (cast with ffi.cast) (valid for `array_len` elements while the payload lives).
@@ -285,10 +233,6 @@ impl Payload {
         value.as_ptr() as usize
     }
 
-    pub fn from_u64_array(value: &[u64]) -> Self {
-        Self::U64Array(value.into())
-    }
-
     /// Address of the first element of the array (cast with ffi.cast) (valid for `array_len` elements while the payload lives).
     pub fn get_u64_array_addr(&self) -> usize {
         let Self::U64Array(value) = self else {
@@ -296,10 +240,6 @@ impl Payload {
         };
 
         value.as_ptr() as usize
-    }
-
-    pub fn from_f32_array(value: &[f32]) -> Self {
-        Self::F32Array(value.into())
     }
 
     /// Address of the first element of the array (cast with ffi.cast) (valid for `array_len` elements while the payload lives).

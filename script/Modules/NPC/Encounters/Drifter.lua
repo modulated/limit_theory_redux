@@ -32,6 +32,7 @@ local Drifter = { beast = nil }
 
 local COLD = { 0.66, 0.86, 1.00 }
 
+---@return { from: integer, every: number[], retry: number, distance: number[], stay: number, reach: number, drain: number, holds: integer, throw: number, line: number, drag: number, spares: number }
 local function cfg() return Config.game.encounters.drifter end
 
 --- Whether anything hurts it: only while it is held.

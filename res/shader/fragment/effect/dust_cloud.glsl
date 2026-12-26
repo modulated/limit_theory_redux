@@ -20,7 +20,8 @@ void main() {
   // (soft where a hull or a rock stands in it)
   a *= softParticleFade(length(pos - eye), cell * 0.08);
   vec3 ray = normalize(pos - eye);
-  vec3 sky = linear(textureLod(envMap, ray, 6.0).xyz);
+  float envMaxLod = log2(max(float(textureSize(envMap, 0).x), 1.0));
+  vec3 sky = linear(textureLod(envMap, ray, max(envMaxLod - 5.0, 0.0)).xyz);
   // The star's light through it: brightest looking towards the star
   float toStar = max(dot(ray, starDir), 0.0);
   vec3 lit = tint * starColor * (0.35 + 1.65 * toStar * toStar * toStar);

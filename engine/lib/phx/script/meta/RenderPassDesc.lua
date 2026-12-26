@@ -37,8 +37,3 @@ function RenderPassDesc:depth(view, load, d) end
 ---@param b number
 ---@param a number
 function RenderPassDesc:backbuffer(width, height, load, r, g, b, a) end
-
--- Load op for the backbuffer's depth buffer.
----@param load LoadOp
----@param d number
-function RenderPassDesc:backbufferDepth(load, d) end

@@ -17,18 +17,17 @@ function Loader.defineType()
 
     do -- C Definitions
         ffi.cdef [[
-            void            RenderPassDesc_Free            (RenderPassDesc*);
-            RenderPassDesc* RenderPassDesc_Create          (cstr label);
-            void            RenderPassDesc_Color           (RenderPassDesc*, int index, TexView const* view, LoadOp load, float r, float g, float b, float a);
-            void            RenderPassDesc_Depth           (RenderPassDesc*, TexView const* view, LoadOp load, float d);
-            void            RenderPassDesc_Backbuffer      (RenderPassDesc*, int width, int height, LoadOp load, float r, float g, float b, float a);
-            void            RenderPassDesc_BackbufferDepth (RenderPassDesc*, LoadOp load, float d);
+            void            RenderPassDesc_Free       (RenderPassDesc*);
+            RenderPassDesc* RenderPassDesc_Create     (cstr label);
+            void            RenderPassDesc_Color      (RenderPassDesc*, int index, TexView const* view, LoadOp load, float r, float g, float b, float a);
+            void            RenderPassDesc_Depth      (RenderPassDesc*, TexView const* view, LoadOp load, float d);
+            void            RenderPassDesc_Backbuffer (RenderPassDesc*, int width, int height, LoadOp load, float r, float g, float b, float a);
         ]]
     end
 
     do -- Global Symbol Table
         RenderPassDesc = {
-            Create          = function(label)
+            Create     = function(label)
                 local _instance = libphx.RenderPassDesc_Create(label)
                 return Core.ManagedObject(_instance, libphx.RenderPassDesc_Free)
             end,
@@ -42,10 +41,9 @@ function Loader.defineType()
         local t  = ffi.typeof('RenderPassDesc')
         local mt = {
             __index = {
-                color           = libphx.RenderPassDesc_Color,
-                depth           = libphx.RenderPassDesc_Depth,
-                backbuffer      = libphx.RenderPassDesc_Backbuffer,
-                backbufferDepth = libphx.RenderPassDesc_BackbufferDepth,
+                color      = libphx.RenderPassDesc_Color,
+                depth      = libphx.RenderPassDesc_Depth,
+                backbuffer = libphx.RenderPassDesc_Backbuffer,
             },
         }
 

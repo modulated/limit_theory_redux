@@ -122,6 +122,12 @@ function MiningClaims:focus(game)
     return nil
 end
 
+---@return string
+local function interactKey()
+    if not rawget(_G, "Button") and not package.loaded["Input.ControlsHelp"] then return "F" end
+    return require("Input.ControlsHelp").interactKey()
+end
+
 --- The offer the player has now (Meridian:interaction draws it, F takes it):
 --- at a claimed rock, or for a little while on flying into a field that has
 --- some. nil: none.
@@ -139,7 +145,7 @@ function MiningClaims:offer(game)
         or "the rare ore in this field"
     ---@type MeridianInteraction
     local it = {
-        kind = "permit", key = "F", hold = true, position = info and info.pos or nil,
+        kind = "permit", key = interactKey(), hold = true, position = info and info.pos or nil,
         drop = 44, -- (clear of the rock's own label)
         label = "Hold to buy a mining permit  ·  " .. PlayerWallet.format(price),
         sub = string.format("%s claims %s  ·  %d min, every field here", name, what,
@@ -192,7 +198,8 @@ function MiningClaims:mayStart(game, rock)
     self.warned = { rock = rock, at = now }
     if last and last.rock == rock and now - last.at < cfg().warnSeconds then return true end
     game:notify(string.format("%s claims this rock. %s, or start the laser again to poach it.",
-        Factions.name(self.holder or ""), self:sells() and "Hold F for a permit" or "They will not sell you a permit"),
+        Factions.name(self.holder or ""),
+        self:sells() and string.format("Hold %s for a permit", interactKey()) or "They will not sell you a permit"),
         AMBER)
     return false
 end

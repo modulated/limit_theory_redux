@@ -349,7 +349,7 @@ local function makeTracking(opts)
     }
 end
 
--- Mirrors script/States/App/Meridian/HarvestingAndTools.lua:L1513-L1531
+-- Mirrors script/States/App/Meridian/ActionBarAndWeapons.lua:L392-L412
 ---@param groupOn boolean
 ---@param firing boolean
 ---@param cooldown number

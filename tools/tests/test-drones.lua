@@ -513,6 +513,24 @@ check(grave.charges == 3, "what they dig up is still on its way")
 for _, drone in ipairs(Drones.out) do put(drone.record, 0.1) end
 pass(0.1)
 check(grave.charges == 1, "each load is one of the wreck's")
+local oldCap = PlayerCargo:get():getCapacity()
+PlayerCargo:get():setCapacity(0)
+pass(0.1)
+toWork()
+pass(0.1)
+check(#Drones.out == 0 and grave.charges == 1 and said[#said]:find("hold is full", 1, true) ~= nil,
+    "with the hold full they come home without stripping the wreck")
+PlayerCargo:get():setCapacity(oldCap)
+use("gravediggers", DIGGERS)
+pass(0.1)
+toWork()
+pass(120)
+PlayerCargo:get():setCapacity(0)
+for _, drone in ipairs(Drones.out) do put(drone.record, 0.1) end
+pass(0.1)
+check(#Drones.out == 0 and grave.charges == 1 and said[#said]:find("hold is full", 1, true) ~= nil,
+    "a returning load with a full hold comes home without stripping the wreck")
+PlayerCargo:get():setCapacity(oldCap)
 SalvageSites.shipWrecks = {}
 Drones.recall(game)
 
