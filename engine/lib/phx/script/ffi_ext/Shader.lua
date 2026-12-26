@@ -55,6 +55,7 @@ function onDef_Shader_t(_t, mt)
         return blockType
     end
 
+    ---@return boolean
     mt.__index.reload = function(self)
         return libphx.Shader_Reload(self, Renderer)
     end

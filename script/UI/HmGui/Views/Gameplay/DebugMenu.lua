@@ -159,6 +159,7 @@ local function addShip(list)
     give("+1M", 1000000)
     give("+10M", 10000000)
     local credits = entry(SHIP, "Credits", nil, sums, "money wallet cash")
+    ---@return string
     credits.value = function() return PlayerWallet.format(PlayerWallet:get()) end
     list[#list + 1] = credits
 end

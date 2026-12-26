@@ -315,6 +315,7 @@ do
     ---@param fb number
     ---@return number
     mockGame.fitStat = function(_self, _stat, fb) return fb end
+    ---@return string, integer
     mockGame.currentHostility = function() return "Lawless", 5 end
 
     check(PirateIntel.hiddenHideout(mockGame) == hideoutDock,
@@ -383,6 +384,7 @@ do
 
     local extGame = combat.makeMockGame({ seed = 91, simTime = 50, playerShip = playerShip })
     extGame.cloak = { charge = Config.game.cloak.maxCharge, active = false }
+    ---@return Position
     extGame.shipPosition = function()
         return playerRb:getPos()
     end

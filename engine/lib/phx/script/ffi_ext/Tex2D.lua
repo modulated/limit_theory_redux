@@ -57,6 +57,7 @@ function onDef_Tex2D(t, _mt)
         return assert(Core.ManagedObject(_instance, libphx.Tex2D_Free))
     end
 
+    ---@return Tex2D
     t.ScreenCapture = function()
         local _instance = libphx.Tex2D_ScreenCapture(Renderer)
         return assert(Core.ManagedObject(_instance, libphx.Tex2D_Free))
@@ -96,6 +97,7 @@ function onDef_Tex2D_t(_t, mt)
         libphx.Tex2D_Clear(self, Renderer, red, green, blue, alpha)
     end
 
+    ---@return Tex2D
     mt.__index.deepClone = function(self)
         local _instance = libphx.Tex2D_DeepClone(self, Renderer)
         return assert(Core.ManagedObject(_instance, libphx.Tex2D_Free))

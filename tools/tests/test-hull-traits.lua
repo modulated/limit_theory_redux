@@ -310,10 +310,12 @@ do
     local meridian = gameWith(ship)
     check(loadout:getStat("shroudedHold", 0) == 1, "raw remnant keeps in its hold")
     local at = Position(0, 0, 0)
+    ---@return Position
     meridian.shipPosition = function() return at end
     local raw, water = assert(Items:getByName("Raw Remnant")), assert(Items:getByName("Stillwater"))
     local refined = assert(Items:getByName("Refined Remnant"))
     local depth, realDepth = 0, GravityWellSystem.depthAt
+    ---@return number
     GravityWellSystem.depthAt = function() return depth end
     ResourceZones.zones = {}
     check(not AbilitySystem:trigger(ship, "riftRefine", meridian), "an empty hold refines nothing")
@@ -328,6 +330,7 @@ do
     local Rifts = require("Modules.Exploration.Managers.Rifts")
     local realAt = Rifts.at
     local rift = setmetatable({ kind = "rift" }, HullTraitMockZoneMT)
+    ---@return HullTraitMockZone, number
     Rifts.at = function() return rift, 1 end
     check(AbilitySystem:trigger(ship, "riftRefine", meridian) and PlayerCargo:count(refined.id) == 20, "half as much again beside a rift")
     Rifts.at, GravityWellSystem.depthAt = realAt, realDepth
@@ -380,6 +383,7 @@ do
     check(loadout:getStat("starward", 0) == 0.9, "its sails take most of a star's heat")
     local lump = assert(Items:getByName("Heliophos"))
     local heat, realHeat = 0, StarHazard.heatAt
+    ---@return number, number
     StarHazard.heatAt = function() return heat, 5 end
     check(not AbilitySystem:trigger(ship, "pressSunlight", meridian), "far from a star it presses nothing")
     heat = 0.05

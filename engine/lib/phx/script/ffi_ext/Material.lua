@@ -37,12 +37,14 @@ function onDef_Material_t(_t, mt)
 
     --- The shader was hot reloaded: adopt its layout (see `Material:refresh`).
     --- Returns the report line; `params()` moved, and `commit()` must follow.
+    ---@return ffi.cdata*
     index.refreshShader = function(self)
         return libphx.Material_RefreshShader(self, Renderer)
     end
 
     --- Raw pointer to the parameter block; cast it to the type of
     --- `shader:blockType('MaterialParams')`.
+    ---@return ffi.cdata*
     index.paramsPointer = function(self)
         return libphx.Material_Params(self)
     end

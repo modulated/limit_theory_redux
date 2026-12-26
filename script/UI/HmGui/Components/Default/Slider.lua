@@ -183,6 +183,7 @@ function Slider.new(_, args)
                 local curValue = self.state.currentValue()
                 ---@cast curValue -boolean
                 lastValue = curValue
+                ---@return number
                 self.state.currentValue = function() return newOuterValue end
 
                 if self.state.sound then

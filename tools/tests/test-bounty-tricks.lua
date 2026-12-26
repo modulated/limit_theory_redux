@@ -181,6 +181,7 @@ local beams = 0
 function BountyTrickMockBeamMT:start() beams = beams + 1 end
 function BountyTrickMockBeamMT:stop() beams = beams - 1 end
 function BountyTrickMockBeamMT:update() end
+---@return BountyTrickMockBeam
 BountyTricks.createTether = function() return setmetatable({}, BountyTrickMockBeamMT) end
 local blasts = 0
 BountyTricks.blast = function() blasts = blasts + 1 end

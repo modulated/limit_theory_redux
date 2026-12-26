@@ -79,6 +79,7 @@ function Test:onInit()
     -- A changing value read every frame: the hull band pulses (by frame, so
     -- captures don't depend on timing).
     self.frame = 0
+    ---@return number
     self.integrity[3].state.thickness = function() return 2 + 8 * (0.5 + 0.5 * math.sin(self.frame / 30)) end
 
     self.angles = {
