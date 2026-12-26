@@ -30,6 +30,7 @@ return function(MeridianClass, D)
     local JumpGateGenerator = D.JumpGateGenerator
     local JumpGateSystem = D.JumpGateSystem
     local Gatefire = require("Modules.Navigation.Managers.Gatefire")
+    local GateWindow = require("Modules.Navigation.GateWindow")
     local Navigators = require("Modules.Navigation.Managers.Navigators")
     local ClosedRing = require("Modules.Constructs.Managers.ClosedRing")
     local PlayerArmy = require("Modules.NPC.PlayerArmy")
@@ -87,6 +88,7 @@ function Meridian:spawnJumpGates()
     -- the interact prompt on the gate)
     local levels = Config.game.hostility.levels
     for _, gate in ipairs(self.jumpGates) do
+        GateWindow.attach(gate, system.id, self.starSystem)
         ---@type { name: string, color: number[] }
         local level = levels[gate.destination.hostility] or levels[1]
         table.insert(self.labeledEntities, {

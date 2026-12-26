@@ -560,25 +560,28 @@ end
 --- towards the ship, and goes out; it will again once they have been away.
 ---@param scene LandmarkScene
 ---@param rng RNG
+---@param game Meridian
 ---@return LandmarkStep
-function LandmarkScenes.builders.unlitGate(scene, rng)
+function LandmarkScenes.builders.unlitGate(scene, rng, game)
     local RADIUS, NEAR, AWAY, BURNS = 0.5, 1.7, 3.2, 7.0
     local seed, turn = rng:getInt(1, 100000), rng:getUniform() * 2 * math.pi
+    -- (built by the same people as the gates of its system)
+    local design = require("Modules.Navigation.Managers.GateLands").design(assert(game.galaxy), game.currentSystemId or 1)
     local flame = LandmarkGlow.flame(scene.place.position, RADIUS, seed % 97)
     ---@type LandmarkPart|nil
     local fire = nil
     scene:later(function()
-        local gate = require("Shared.Gen.Models.PropModels").buildJumpGateModel(seed)
+        local gate = require("Shared.Gen.Models.GateModels").build(design, seed)
         scene:add(LandmarkModels.cold(gate, { 0.30, 0.28, 0.27, 0.9 }), { scale = RADIUS, rot = facing(math.cos(turn), 0.06, math.sin(turn)) })
         fire = scene:add(flame.render, { light = { color = { 1.0, 0.95, 0.84 }, radius = 2.4, power = 0, flood = 30 } })
         scene:glow(0.4 * math.cos(turn), 0.5, 0.4 * math.sin(turn), 1.2, 1.4)
     end)
     ---@type number, boolean
     local burnt, ready = BURNS, true
-    ---@param game Meridian
+    ---@param now Meridian
     ---@param dt number
     ---@param d number away from its middle
-    return function(game, dt, d)
+    return function(now, dt, d)
         if d > AWAY and burnt >= BURNS then ready = true end
         if ready and d < NEAR and fire then
             ready, burnt = false, 0
@@ -587,7 +590,7 @@ function LandmarkScenes.builders.unlitGate(scene, rng)
         burnt = math.min(BURNS, burnt + dt)
         flame.clock = flame.clock + dt
         flame.level = ease(burnt / 1.4) * ease((BURNS - burnt) / 2.2)
-        local x, _, z = shipFrom(scene, game)
+        local x, _, z = shipFrom(scene, now)
         local far = math.max(1e-6, math.sqrt(x * x + z * z))
         -- It turns after the ship, a little late
         local k = 1 - math.exp(-1.6 * dt)

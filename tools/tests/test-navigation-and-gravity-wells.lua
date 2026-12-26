@@ -26,11 +26,10 @@ HeadlessEnv.setPreload("Shared.Audio.Sfx", function()
     }
 end)
 
-HeadlessEnv.setPreload("Shared.Gen.Models.PropModels", function()
+HeadlessEnv.setPreload("Shared.Gen.Models.GateModels", function()
     return {
-        buildJumpGateModel = function()
-            return {}, { mockFrame = true }
-        end,
+        DESIGNS = { "hearth", "threshold", "crescents" },
+        build = function() return {}, { mockFrame = true } end,
     }
 end)
 
@@ -259,6 +258,7 @@ end)
 -- Direct requires of target modules under test
 local JumpGateSystem    = require("Modules.Navigation.Systems.JumpGateSystem")
 local JumpGateGenerator = require("Modules.Navigation.Managers.JumpGateGenerator")
+local GateLands = require("Modules.Navigation.Managers.GateLands")
 local OrbitalSystem     = require("Modules.CelestialObjects.Systems.OrbitalSystem")
 local GravityWellSystem = require("Modules.Physics.Systems.GravityWellSystem")
 local GalaxyMap         = require("Modules.Navigation.Systems.GalaxyMap")
@@ -301,6 +301,7 @@ do
         position = Position(100, 0, 0),
         axis = Vec3f(0, 0, 1),
         radius = 20,
+        design = "hearth",
     }
     ---@type JumpGatePlacement
     local gateB = {
@@ -310,6 +311,7 @@ do
         position = Position(500, 0, 0),
         axis = Vec3f(1, 0, 0),
         radius = 20,
+        design = "hearth",
     }
 
     -- A gate keeps its place by a planet that moves
@@ -447,6 +449,7 @@ do
         check(g.radius == Config.game.jumpGates.radius, "Generated gate uses configured ring radius")
         local axisLen = math.sqrt(g.axis.x * g.axis.x + g.axis.y * g.axis.y + g.axis.z * g.axis.z)
         checkNear(axisLen, 1.0, 1e-4, "Generated gate axis is unit-length")
+        check(g.design == GateLands.design(galaxy, sysId), "Generated gate has the design of its system's land")
     end
 end
 

@@ -5,25 +5,16 @@ local NavigationComponents = require("Modules.Navigation.Components")
 local NavigationEntities = require("Modules.Navigation.Entities")
 local GalaxyGenerator = require("Modules.Navigation.Managers.GalaxyGenerator")
 
-local PropModels = require("Shared.Gen.Models.PropModels")
+local GateModels = require("Shared.Gen.Models.GateModels")
+local GateLands = require("Modules.Navigation.Managers.GateLands")
 
 --- Builds the jump gates of the played star system: one per link of its
 --- galaxy node, gathered at one or two of the system's points of interest.
 ---
---- The model is built at unit ring radius (1.0 in the XY plane, so ships fly
---- through it along Z) with faceted structural rings, 8 radial pylons, 4 outer
---- projector arms, dual inner field rings, and approach chevron beacons. The
---- ring is turned to face the direction of the system it leads to.
+--- They all have the design of the land the system lies in (GateLands), and
+--- each is turned to face the system it leads to.
 ---@class (exact) JumpGateGenerator
 local JumpGateGenerator = {}
-
---- The gate model, at unit size, with optional seeded silhouette variation.
----@param seed GameSeed|nil
----@return MeshWithMaterial[] meshes
----@return Mesh frame the metal frame (for the physics shape)
-function JumpGateGenerator:createModel(seed)
-    return PropModels.buildJumpGateModel(seed)
-end
 
 ---@class (exact) JumpGateGenConfig
 ---@field planetDistance number
@@ -131,13 +122,9 @@ end
 ---@param position Position
 ---@param facing Vec3f|nil unit direction of the ring's axis (nil: +Z)
 ---@param radius number ring radius in game units
----@param model { meshes: MeshWithMaterial[], frame: Mesh }|nil a shared model (nil: a new one)
+---@param model { meshes: MeshWithMaterial[], frame: Mesh }
 ---@return Entity
 function JumpGateGenerator:createGate(seed, gateCmp, position, facing, radius, model)
-    if not model then
-        local meshes, frame = self:createModel(seed)
-        model = { meshes = meshes, frame = frame }
-    end
     local gate = NavigationEntities.JumpGate(seed, model.meshes, gateCmp)
 
     local rb = RigidBody.CreateTrimeshFromMesh(model.frame)
@@ -162,6 +149,8 @@ end
 ---@field position Position its centre
 ---@field axis Vec3f unit axis of the ring: points toward the destination
 ---@field radius number ring radius
+---@field design GateDesign
+---@field fire GateFire|nil what burns in it (GateWindow)
 
 --- Create the played system's gates and add them to the physics world. They
 --- are attached to the star system entity, so they go with it (and the maps
@@ -199,22 +188,13 @@ function JumpGateGenerator:createGates(args)
         table.insert(perPoi[slot], linkId)
     end
 
-    -- Build up to 3 seeded gate model variants per system so gates show clear
-    -- architectural diversity while still sharing meshes/physics shapes cleanly.
-    ---@type { meshes: MeshWithMaterial[], frame: Mesh }[]
-    local variantModels = {}
-    local variantCount = math.min(#system.links, 3)
-    for v = 1, variantCount do
-        local meshes, frame = self:createModel(rng:get64())
-        variantModels[v] = { meshes = meshes, frame = frame }
-    end
-    local gateIdx = 0
+    local design = GateLands.design(galaxy, system.id)
+    local meshes, frame = GateModels.build(design, rng:getInt(1, 1000))
+    local model = { meshes = meshes, frame = frame }
     for slot, links in ipairs(perPoi) do
         local poi = chosen[slot]
         local startAngle = rng:getUniformRange(0, 2 * math.pi)
         for k, linkId in ipairs(links) do
-            gateIdx = gateIdx + 1
-            local model = variantModels[((gateIdx - 1) % #variantModels) + 1]
             local link = galaxy.links[linkId]
             local destination = GalaxyGenerator:otherEnd(galaxy, link, system.id)
 
@@ -243,6 +223,7 @@ function JumpGateGenerator:createGates(args)
                 position = position,
                 axis = axis,
                 radius = cfg.radius,
+                design = design,
             })
             Log.Debug("JumpGate to %s at %s (%.0f, %.0f, %.0f)",
                 destination.name, poi.label, position.x, position.y, position.z)

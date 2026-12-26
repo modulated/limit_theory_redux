@@ -348,6 +348,7 @@ do
                     position = Position(10, 0, 0),
                     axis = Vec3f(1, 0, 0),
                     radius = 1,
+                    design = "hearth",
                 }
 
                 chaseNpcs:remove(fleeRec, "left through a gate")

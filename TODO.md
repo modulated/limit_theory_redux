@@ -20,10 +20,9 @@ In order: each step builds on the one before.
          reduce the materials a run uses.
 
 2. **Agreed with the owner, in this order.**
-   - [ ] **Jump gates that fit the lore.** New gate designs (the ones there were made before the lore was
-         written), and something in the ring that shows how much gatefire is left. Concepts first, for the
-         owner to choose from.
-   - [ ] **Two more specialised stations**, right after the gates (designs agreed:
+   - [ ] **Life around the gates.** Every gate has keepers and burns fuel day and night, yet stands
+         alone. Work out with the owner what stands beside one, who works there and what they do.
+   - [ ] **Two more specialised stations**, after that (designs agreed:
          https://claude.ai/artifact/MZCaXaf5fHbnybVrkrVAfT). The Astrolabe, a domed tower inside
          turning rings: the Vesperate's navigators' school, one or two in a galaxy, where licensed
          navigators are hired. The Long Eye, a great mirror of hexagons: a sun harvester close to
@@ -43,7 +42,8 @@ In order: each step builds on the one before.
          ship, pilgrims, a lamp tender, political escorts.
    - [ ] *Later:* boarding ships; passengers.
    - [ ] *Later:* **a jump gate burning with gatefire** when it is destroyed: slow, white, nearly silent,
-         and the frame keeps burning. The gate model is to be updated first; design the fire on that.
+         and the frame keeps burning. Design it on the three gate models (`GateModels`)
+         and the fire in them (`GateWindow`).
    - [ ] *Later:* a garrison's batteries can be shot out one at a time, which opens a safe way in.
 
 ## 2. Performance
