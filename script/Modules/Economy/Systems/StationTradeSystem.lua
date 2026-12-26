@@ -110,7 +110,7 @@ local function tradedItems(station)
             local g = def.group
             local name = def.displayName or ""
             local isAnointed = name:find(", Anointed", 1, true) ~= nil
-            if g == "Refined Material" or g == "Gases" or g == "Raw Material" or g == "Component" or def.id == 50
+            if g == "Refined Material" or g == "Gas" or g == "Raw Material" or g == "Component" or def.id == 50
                 or ammo[def.name] then
                 traded[def.id] = true
             elseif isHub then
@@ -263,7 +263,7 @@ local FINISHED_GROUPS = {
 local RAW_GROUPS = {
     ["Ore"] = true,
     ["Raw Material"] = true,
-    ["Gases"] = true,
+    ["Gas"] = true,
 }
 
 local HIDEOUT_BUY_GROUPS = {
@@ -346,10 +346,10 @@ local REGIONAL_BY_ITEM = {
 
 ---@type table<string, table<string, number>>
 local REGIONAL_BY_GROUP = {
-    FrostReach    = { ["Gases"] = 0.86, ["Ore"] = 1.16, ["Raw Material"] = 1.16, ["Refined Material"] = 1.12 },
-    DyingStar     = { ["Data"] = 0.90, ["Gases"] = 1.18, ["Consumable"] = 1.12 },
+    FrostReach    = { ["Gas"] = 0.86, ["Ore"] = 1.16, ["Raw Material"] = 1.16, ["Refined Material"] = 1.12 },
+    DyingStar     = { ["Data"] = 0.90, ["Gas"] = 1.18, ["Consumable"] = 1.12 },
     ShatteredBelt = { ["Ore"] = 0.85, ["Raw Material"] = 0.85, ["Refined Material"] = 0.90, ["Consumable"] = 1.16 },
-    GiantsHarbour = { ["Gases"] = 0.84, ["Ore"] = 1.18, ["Raw Material"] = 1.18, ["Module"] = 1.10, ["Weapon"] = 1.10 },
+    GiantsHarbour = { ["Gas"] = 0.84, ["Ore"] = 1.18, ["Raw Material"] = 1.18, ["Module"] = 1.10, ["Weapon"] = 1.10 },
     Frontier      = { ["Module"] = 1.08, ["Weapon"] = 1.08, ["Consumable"] = 1.10 },
 }
 

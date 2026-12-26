@@ -323,13 +323,13 @@ price = 1350
 description = "Among the densest and most patient of metals. Injectors are lined with it, because nothing else survives the job."
 
 # --------------------------------------------------------------------------
-# Gases
+# Gas
 # --------------------------------------------------------------------------
 
 [[item]]
 id = 22
 name = "Hydrogen"
-group = "Gases"
+group = "Gas"
 mass = 1
 volume = 2
 price = 21
@@ -338,7 +338,7 @@ description = "The commonest thing there is. Ships drink it, reactors burn it, a
 [[item]]
 id = 23
 name = "Helium"
-group = "Gases"
+group = "Gas"
 mass = 1
 volume = 2
 price = 10
@@ -347,7 +347,7 @@ description = "A cold, idle gas that keeps coils from burning. It reacts with no
 [[item]]
 id = 24
 name = "Nitrogen"
-group = "Gases"
+group = "Gas"
 mass = 1
 volume = 2
 price = 12
@@ -356,7 +356,7 @@ description = "Most of what you breathe, and none of what keeps you alive. Stati
 [[item]]
 id = 25
 name = "Oxygen"
-group = "Gases"
+group = "Gas"
 mass = 1
 volume = 2
 price = 25
@@ -2544,7 +2544,7 @@ description = "Matter from the heart of a dead star, held in a magnetic flask. F
 [[item]]
 id = 294
 name = "Miasmite"
-group = "Gases"
+group = "Gas"
 mass = 1
 volume = 2
 price = 22

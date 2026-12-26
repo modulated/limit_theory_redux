@@ -1145,7 +1145,7 @@ Config.game = {
             { id = "raids", weight = 2, groups = { "Module", "Weapon" }, count = { 2, 3 }, offscreenOnly = true,
               factor = { 1.4, 1.9 }, duration = { 900, 1800 },
               title = "Pirate raids around %s", text = "Security re-arming: %s in demand" },
-            { id = "gasGlut", weight = 1, groups = { "Gases" }, count = { 1, 2 },
+            { id = "gasGlut", weight = 1, groups = { "Gas" }, count = { 1, 2 },
               factor = { 0.5, 0.75 }, duration = { 900, 1800 },
               title = "Gas glut in %s", text = "A new skimmer fleet: %s cheap" },
             { id = "dataRush", weight = 1, groups = { "Data" }, count = { 1, 1 },
@@ -1653,7 +1653,7 @@ Config.game = {
         moonMineralTargetValue = 72000, -- deeper target book for high-value moon minerals
         targetValueByGroup = {
             ["Ore"]               = 12000,
-            ["Gases"]             = 12000,
+            ["Gas"]               = 12000,
             ["Raw Material"]      = 18000,
             ["Consumable"]        = 12000,
             ["Refined Material"]  = 12000,
@@ -1667,7 +1667,7 @@ Config.game = {
         buyCeiling      = 4.0,   -- a station stops buying a thing at this many targets
         buyCeilingByGroup = {
             ["Ore"]               = 60.0,
-            ["Gases"]             = 70.0,
+            ["Gas"]               = 70.0,
             ["Raw Material"]      = 70.0,
             ["Consumable"]        = 50.0,
             ["Refined Material"]  = 12.0,

@@ -77,7 +77,7 @@ end
 ---@field Ore ItemsOre
 ---@field RawMaterial ItemsRawMaterial
 ---@field RefinedMaterial ItemsRefinedMaterial
----@field Gases ItemsGases
+---@field Gas ItemsGas
 ---@field Consumable ItemsConsumable
 ---@field Module ItemsModule
 ---@field Weapon ItemsWeapon
@@ -131,7 +131,7 @@ end
 ---@field Boron ItemDefinition
 ---@field Hydrocarbons ItemDefinition
 
----@class (exact) ItemsGases
+---@class (exact) ItemsGas
 ---@field Hydrogen ItemDefinition
 ---@field Helium ItemDefinition
 ---@field Nitrogen ItemDefinition

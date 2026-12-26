@@ -1431,7 +1431,7 @@ end
 
 local RESOURCE_GROUPS = {
     ["Ore"] = true, ["Raw Material"] = true, ["Refined Material"] = true,
-    ["Gases"] = true, ["Waste"] = true,
+    ["Gas"] = true, ["Waste"] = true,
 }
 
 --- Which icon an item gets (a LineIcon): "module", "ship", "resource" or

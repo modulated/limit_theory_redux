@@ -160,7 +160,7 @@ keystone, more in the Starfold Drive); starter and ordinary gear has none.
 | `Data` | Lightweight electronic/computing components and research/intel items |
 | `Ore` | Mined raw ores from asteroid belts, planetary rings, and moons (`res/data/ores.toml`) |
 | `Refined Material` | Smelted metals, alloys, and chemical feedstocks produced by Refinery and Factory lines |
-| `Gases` | Harvested or electrolysed gases (e.g. Hydrogen, Helium, Nitrogen, Oxygen) |
+| `Gas` | Harvested or electrolysed gases (e.g. Hydrogen, Helium, Nitrogen, Oxygen) |
 | `Consumable` | Life-support, agricultural, fuel, and station-demand goods (Ice, Water, Biomass, Energy Cell, etc.) |
 | `Module` | Ship modules (passive, active, auxiliary, keystone, faction/black-market gear); each maps to an entry in `res/data/modules.toml` (section 8) |
 | `Weapon` | Ship weapons and mounted tools (lasers, railguns, missiles, mining/salvage tools); each maps to an entry in `res/data/modules.toml` (section 8) |
