@@ -190,6 +190,7 @@ end
 ---@param rng RNG
 Polities.keepClansAlive = function(self, rng)
     inKeepClansAlive = true
+    ---@type boolean, string?
     local ok, err = pcall(origKeepClansAlive, self, rng)
     inKeepClansAlive = false
     if not ok then error(err) end

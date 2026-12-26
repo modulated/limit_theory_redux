@@ -115,6 +115,7 @@ local activeScale = nil
 function EdgeStyle.withScale(scale, fn)
     local prev = activeScale
     activeScale = scale
+    ---@type boolean, string?
     local ok, err = pcall(fn)
     activeScale = prev
     if not ok then error(err, 0) end

@@ -35,6 +35,7 @@ function SolarSystemGenTest:onInit()
         Log.Info("Testing %s", test.name)
         ---@type Entity|nil
         local universe
+        ---@type boolean, string?
         local success, err = pcall(function()
             universe = UniverseManager:createUniverse(test.ruleset, test.seed)
         end)

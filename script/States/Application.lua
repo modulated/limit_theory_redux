@@ -643,6 +643,7 @@ function Application:immediateUI(renderFn)
     Window:beginDraw()
     ClipRect.PushDisabled()
 
+    ---@type boolean, string?
     local ok, err = xpcall(renderFn, ErrorHandler)
 
     -- Close again

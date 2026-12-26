@@ -391,16 +391,19 @@ do
     check(memAfter - memBefore == 0,
         string.format("WeaponSystem:resolveWeapon allocates 0 KB over 1000 calls (got %.3f KB)", memAfter - memBefore))
 
+    ---@type boolean, WeaponDefinition|string
     local ok1, err1 = pcall(WeaponSystem.resolveWeapon, WeaponSystem, { weaponId = 999999 })
     check(not ok1 and tostring(err1):find("unregistered weapon: 999999", 1, true) ~= nil,
         "resolveWeapon preserves unregistered weaponId error message")
 
+    ---@type boolean, WeaponDefinition|string
     local ok2, err2 = pcall(WeaponSystem.resolveWeapon, WeaponSystem, {
         weaponRef = { canonicalKey = "proc:missing:weapon" },
     })
     check(not ok2 and tostring(err2):find("unregistered procedural weapon: proc:missing:weapon", 1, true) ~= nil,
         "resolveWeapon preserves unregistered procedural weaponRef error message")
 
+    ---@type boolean, WeaponDefinition|string
     local ok3, err3 = pcall(WeaponSystem.resolveWeapon, WeaponSystem, {})
     check(not ok3 and tostring(err3):find("exactly one weaponId or weaponRef", 1, true) ~= nil,
         "resolveWeapon rejects empty weapon identity")

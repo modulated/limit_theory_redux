@@ -34,6 +34,7 @@ end)
 local SensorModelTest = require("States.App.Tests.SensorModelTest")
 ---@type SensorModelTest
 local test = SensorModelTest()
+---@type boolean, string?
 local ok, err = pcall(test.onInit, test)
 if not ok then
     io.stderr:write("FAIL: " .. tostring(err) .. "\n")

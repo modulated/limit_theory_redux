@@ -179,6 +179,7 @@ function Meridian:loadGame(slot, backup)
         self.loading, self.startingUp = true, true
         ---@async
         local function start() self:startGame(seed, scenario, state) end
+        ---@type boolean, string?
         local ok, problem = xpcall(start, debug.traceback)
         self.loading, self.startingUp = false, false
         if not ok then
@@ -206,6 +207,7 @@ function Meridian:abandonLoad()
     self.failedLoad = nil
     Log.Warn("Load of %s failed as it was built%s: %s", failed.slot, failed.backup and " (its backup)" or "", failed.problem)
     self.saveSlot = nil
+    ---@type boolean, string?
     local ok, problem = pcall(function() self:endGame() end)
     if not ok then
         Log.Warn("Load: clearing up after it: %s", tostring(problem))

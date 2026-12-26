@@ -111,6 +111,7 @@ function MemoryReporter.update(_dt)
     local now = Engine:getTime()
     if now - lastSample < SAMPLE_INTERVAL then return end
     lastSample = now
+    ---@type boolean, string?
     local ok, err = pcall(MemoryReporter.sample)
     if not ok then
         Log.Warn('MemoryReporter: sample failed: %s', tostring(err))

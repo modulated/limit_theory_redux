@@ -828,6 +828,7 @@ check(not anyContains(capture.paras, "hot (stolen)"),
 print("Test 2: Industry.lua undocked panel via Shared.panelled")
 resetCapture()
 mockGame.docked = nil
+---@type boolean, string?
 local industryOk, industryErr = pcall(IndustryTab, mockStation, 1600, 900)
 check(industryOk, "Industry tab does not error when undocked" .. (industryErr and (" (" .. tostring(industryErr) .. ")") or ""))
 check(#capture.titles == 1 and capture.titles[1].title == "INDUSTRY" and capture.titles[1].note == "not docked",
@@ -1100,6 +1101,7 @@ rawset(table, "sort",
     end
 )
 
+---@type boolean, string?
 local steadyOk, steadyErr = pcall(function()
     for step = 1, 5 do
         mockGame.simTime = 200.0 + step * 0.04
