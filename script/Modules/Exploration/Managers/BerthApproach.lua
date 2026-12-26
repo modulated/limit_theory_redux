@@ -23,6 +23,49 @@ local CapitalBerths       = require("Modules.Exploration.Managers.CapitalBerths"
 local DockingPorts        = require("Modules.Exploration.Managers.DockingPorts")
 local PhysicsComponents   = require("Modules.Physics.Components")
 local ConstructComponents = require("Modules.Constructs.Components")
+local StateMachine        = require("Shared.Helpers.StateMachine")
+
+--- Player berthing approach lifecycle:
+---
+---   idle ---> curving ---> sliding ---> clamped ---> fading ---> idle
+---                |            |            |
+---                +------------+------------+---> fading (F skip)
+---                +------------+------------+---> idle (abort / clear)
+---@enum BerthApproachState
+local ApproachState = {
+    Idle    = "idle",
+    Curving = "curving",
+    Sliding = "sliding",
+    Clamped = "clamped",
+    Fading  = "fading",
+}
+
+local APPROACH_TRANSITIONS = {
+    [ApproachState.Idle]    = { [ApproachState.Curving] = true },
+    [ApproachState.Curving] = { [ApproachState.Sliding] = true, [ApproachState.Fading] = true, [ApproachState.Idle] = true },
+    [ApproachState.Sliding] = { [ApproachState.Clamped] = true, [ApproachState.Fading] = true, [ApproachState.Idle] = true },
+    [ApproachState.Clamped] = { [ApproachState.Fading] = true, [ApproachState.Idle] = true },
+    [ApproachState.Fading]  = { [ApproachState.Idle] = true },
+}
+
+--- Post-undock / break-off collision clearance lifecycle:
+---
+---   solid ---> launching ---> ghost ---> solid
+---     |            |                       ^
+---     |            +-----------------------+ (clear of port & ships / reset)
+---     +---------> ghost -------------------+ (clear of ships / reset)
+---@enum BerthClearanceState
+local ClearanceState = {
+    Solid     = "solid",
+    Launching = "launching",
+    Ghost     = "ghost",
+}
+
+local CLEARANCE_TRANSITIONS = {
+    [ClearanceState.Solid]     = { [ClearanceState.Launching] = true, [ClearanceState.Ghost] = true },
+    [ClearanceState.Launching] = { [ClearanceState.Ghost] = true, [ClearanceState.Solid] = true },
+    [ClearanceState.Ghost]     = { [ClearanceState.Launching] = true, [ClearanceState.Solid] = true },
+}
 
 ---@class (exact) BerthPoint
 ---@field x number
@@ -55,7 +98,6 @@ local ConstructComponents = require("Modules.Constructs.Components")
 ---@field elapsed number
 ---@field lining boolean its bow is coming round to the lane
 ---@field handsOff boolean the pilot has let go of the thrust since it began
----@field clamped boolean
 ---@field speed number
 
 ---@class (exact) BerthApproach
@@ -64,6 +106,7 @@ local ConstructComponents = require("Modules.Constructs.Components")
 ---@field leaving { from: Position, reach: number }|nil the port that ghost came out of, and how far it is solid from there
 ---@field departing { ship: Entity, from: Position, out: Vec3f, reach: number, speed: number, elapsed: number }|nil a ship on its way clear of the station it left
 ---@field mouths table<string, StationPort> where the player docked at each station, by its key
+---@field isActive fun(): boolean
 ---@field plan fun(from: Position|BerthPoint, forward: Vec3f|BerthPoint, speed: number, berth: CapitalBerthRecord, length: number, pace?: number): BerthPath
 ---@field mouth fun(dock: StationDock, port: StationPort, ship: Entity, through?: boolean): CapitalBerthRecord
 ---@field fly fun(rb: RigidBody, path: BerthPath, elapsed: number, lining: boolean, dt: number): boolean, boolean, number
@@ -80,6 +123,62 @@ local ConstructComponents = require("Modules.Constructs.Components")
 ---@field depart fun(ship: Entity, out: Vec3f, reach: number)
 ---@field prompt fun(key: string): MeridianInteraction|nil
 local BerthApproach = { active = nil, ghost = nil, leaving = nil, departing = nil, mouths = {} }
+
+local approachFsm = StateMachine.new("BerthApproach", ApproachState.Idle, APPROACH_TRANSITIONS, function(_from, to)
+    if to == ApproachState.Idle then
+        local a = BerthApproach.active
+        BerthApproach.active = nil
+        require("Modules.Cameras.FreeLook").rest = 0
+        if a then
+            a.berth.lane = nil
+            local flight = a.ship:isValid() and a.ship:get(ConstructComponents.ShipFlightControl)
+            if flight then flight.helmSpeed = nil end
+        end
+    end
+end)
+
+local clearanceFsm = StateMachine.new("BerthClearance", ClearanceState.Solid, CLEARANCE_TRANSITIONS, function(_from, to)
+    if to == ClearanceState.Solid then
+        BerthApproach.ghost = nil
+        BerthApproach.leaving = nil
+    elseif to == ClearanceState.Ghost then
+        BerthApproach.leaving = nil
+    elseif to == ClearanceState.Launching then
+        BerthApproach.ghost = nil
+    end
+end)
+
+--- Whether the station currently holds the helm for a player approach.
+---@return boolean
+function BerthApproach.isActive()
+    return not approachFsm:is(ApproachState.Idle)
+end
+
+--- Centralize approach exit cleanup when returning to `idle`.
+---@param game Meridian
+---@param why string
+---@return ActiveBerthing|nil previous
+local function exitApproach(game, why)
+    local a = BerthApproach.active
+    if not a and approachFsm:is(ApproachState.Idle) then return nil end
+    approachFsm:to(ApproachState.Idle, why)
+    if game.player then game.player:setFacing(nil) end
+    return a
+end
+
+--- Reset clearance back to `solid`, clearing `ghost`/`leaving` and optionally
+--- restoring collision when the travel drive is not phased.
+---@param why string
+---@param ship Entity|nil
+---@param rb RigidBody|nil
+local function resetClearance(why, ship, rb)
+    clearanceFsm:to(ClearanceState.Solid, why)
+    if ship and rb then
+        -- (the travel drive makes the ship solid itself as it winds down)
+        local drive = ship:get(ConstructComponents.TravelDrive)
+        if not (drive and drive.phased) then rb:setCollidable(true) end
+    end
+end
 
 local SAMPLES = 96
 -- Seconds in the hologram, at rest, before the screen fades
@@ -422,6 +521,7 @@ function BerthApproach.launch(game, dock)
     -- (it has swung clear of a cradle's arms)
     local by = port.kind == "cradle" and length * 0.8 or 0
     local place = Position(p.x + out.x * by, p.y + out.y * by, p.z + out.z * by)
+    clearanceFsm:to(ClearanceState.Launching, "undock launch")
     BerthApproach.leaving = { from = place, reach = (berth.run or 0) - by }
     return place, out
 end
@@ -446,7 +546,7 @@ local function updateDeparture(game, dt)
     if not d then return end
     local ship = d.ship
     local drive = ship:isValid() and ship:get(ConstructComponents.TravelDrive)
-    if ship ~= game.playerShip or not ship:isValid() or game.playerDead or game.docked or BerthApproach.active
+    if ship ~= game.playerShip or not ship:isValid() or game.playerDead or game.docked or BerthApproach.isActive()
         or game.jump or game.jumpDepart or (drive and drive:isActive()) then
         BerthApproach.departing = nil
         return
@@ -468,6 +568,7 @@ end
 ---@param dock StationDock
 ---@return boolean
 function BerthApproach.begin(game, dock)
+    if not approachFsm:is(ApproachState.Idle) then return false end
     local ship = game.playerShip
     if not ship then return false end
     local capital = CapitalBerths.isCapitalHull()
@@ -496,10 +597,16 @@ function BerthApproach.begin(game, dock)
     if capital then BerthApproach.fitTo(berth, ship) end
     berth.lane = Vec3f(path.lane.x, path.lane.y, path.lane.z)
     BerthApproach.active = { dock = dock, berth = berth, capital = capital, ship = ship, path = path,
-        elapsed = 0, lining = false, handsOff = false, clamped = false, speed = speed }
+        elapsed = 0, lining = false, handsOff = false, speed = speed }
+    if not approachFsm:to(ApproachState.Curving, dock.label) then
+        BerthApproach.active = nil
+        berth.lane = nil
+        return false
+    end
+    resetClearance("begin approach", nil, nil)
+    BerthApproach.departing = nil
     rb:setKinematic(true)
     rb:setCollidable(false)
-    BerthApproach.ghost = nil
     game.player:setFacing(function() return nil end)
     game:notify(string.format(capital and "%s has the helm: coming alongside the capital berth."
         or "%s has the helm: coming in to dock.", dock.label), MESSAGE_COLOR)
@@ -510,6 +617,9 @@ end
 ---@param ship Entity
 function BerthApproach.passThrough(ship)
     ship:get(PhysicsComponents.RigidBody):getRigidBody():setCollidable(false)
+    if not clearanceFsm:is(ClearanceState.Launching) then
+        clearanceFsm:to(ClearanceState.Ghost, "pass-through")
+    end
     BerthApproach.ghost = ship
 end
 
@@ -517,48 +627,45 @@ end
 --- the physics would throw the two apart.
 ---@param game Meridian
 local function updateGhost(game)
+    local state = clearanceFsm:get()
+    if state == ClearanceState.Solid then return end
     local ship = BerthApproach.ghost
-    if not ship then return end
-    if ship ~= game.playerShip or not ship:isValid() or game.playerDead or game.docked then
-        BerthApproach.ghost, BerthApproach.leaving = nil, nil
+    if not ship or ship ~= game.playerShip or not ship:isValid() or game.playerDead or game.docked then
+        resetClearance("inactive", nil, nil)
         return
     end
     local rb = ship:get(PhysicsComponents.RigidBody):getRigidBody()
     local pos, radius = rb:getPos(), rb:getBoundingRadius()
-    local leaving = BerthApproach.leaving
-    if leaving and distance(pos, leaving.from) < leaving.reach then return end
+    if state == ClearanceState.Launching then
+        local leaving = BerthApproach.leaving
+        if leaving and distance(pos, leaving.from) < leaving.reach then return end
+    end
     for _, record in ipairs(game.npcs and game.npcs.records or {}) do
         if record.entity:isValid() and not game.npcs:isDocked(record)
             and distance(pos, record.body:getPos()) < radius + record.body:getBoundingRadius() then
+            if state == ClearanceState.Launching then
+                clearanceFsm:to(ClearanceState.Ghost, "port cleared, overlapping ship")
+            end
             return
         end
     end
-    BerthApproach.ghost, BerthApproach.leaving = nil, nil
-    -- (the travel drive makes the ship solid itself as it winds down)
-    local drive = ship:get(ConstructComponents.TravelDrive)
-    if not (drive and drive.phased) then rb:setCollidable(true) end
+    resetClearance("clear", ship, rb)
 end
 
 --- Forget the approach (the ship is lost, or the scene goes with it).
 ---@param game Meridian
 function BerthApproach.clear(game)
-    local a = BerthApproach.active
-    if not a then return end
-    BerthApproach.active = nil
-    require("Modules.Cameras.FreeLook").rest = 0
-    a.berth.lane = nil
-    local flight = a.ship:isValid() and a.ship:get(ConstructComponents.ShipFlightControl)
-    if flight then flight.helmSpeed = nil end
-    if game.player then game.player:setFacing(nil) end
+    exitApproach(game, "clear")
+    resetClearance("clear", nil, nil)
+    BerthApproach.departing = nil
 end
 
 --- The pilot takes the helm back: the ship flies on from where it is.
 ---@param game Meridian
 ---@param reason string|nil said in the log
 function BerthApproach.breakOff(game, reason)
-    local a = BerthApproach.active
+    local a = exitApproach(game, reason or "break off")
     if not a then return end
-    BerthApproach.clear(game)
     local cmp = a.ship:isValid() and a.ship:get(PhysicsComponents.RigidBody)
     local rb = cmp and cmp:getRigidBody()
     if rb then
@@ -575,7 +682,8 @@ end
 ---@param game Meridian
 function BerthApproach.finish(game)
     local a = BerthApproach.active
-    if not a or game.dockFade then return end
+    if not a or approachFsm:is(ApproachState.Fading) or game.dockFade then return end
+    if not approachFsm:to(ApproachState.Fading, "dock fade") then return end
     game:fadeIntoDock(a.dock, function()
         BerthApproach.clear(game)
         game:autosave()
@@ -623,14 +731,15 @@ function BerthApproach.update(game, dt)
     updateHolograms(game, dt)
     updateGhost(game)
     updateDeparture(game, dt)
+    local state = approachFsm:get()
     local a = BerthApproach.active
-    if not a then return end
+    if state == ApproachState.Idle or not a then return end
     local ship = a.ship
     if game.playerDead or game.docked or ship ~= game.playerShip or not ship:isValid() then
         BerthApproach.clear(game)
         return
     end
-    if game.dockFade then return end
+    if state == ApproachState.Fading then return end
     if not a.dock.entity:isValid() then
         BerthApproach.breakOff(game, "The station is gone: you have the helm.")
         return
@@ -655,39 +764,50 @@ function BerthApproach.update(game, dt)
     local atRest
     atRest, a.lining, a.speed = BerthApproach.fly(rb, a.path, a.elapsed, a.lining, dt)
 
+    if state == ApproachState.Curving and a.elapsed >= a.path.roundTime then
+        approachFsm:to(ApproachState.Sliding, "entered slide")
+        state = approachFsm:get()
+    end
+
     -- As it comes round side on in a cradle, the view stays out in the open
     local port = a.berth.port
     if port and port.port.kind == "cradle" then
         local right, out = rb:getRot():getRight(), port.out
         local side = right.x * out.x + right.y * out.y + right.z * out.z
-        require("Modules.Cameras.FreeLook").rest = a.elapsed > a.path.roundTime and -0.85 * math.asin(Math.Clamp(side, -1, 1)) or 0
+        require("Modules.Cameras.FreeLook").rest = state ~= ApproachState.Curving
+            and -0.85 * math.asin(Math.Clamp(side, -1, 1)) or 0
     end
 
     -- Its drives: up as it gathers speed, and down to a breath as it loses it
     local flight = ship:get(ConstructComponents.ShipFlightControl)
     if flight then
-        local gaining = not atRest and a.elapsed < a.path.roundTime * 0.45
+        local gaining = state == ApproachState.Curving and a.elapsed < a.path.roundTime * 0.45
         local was = flight.thrustInput or 0
         flight.thrustInput = was + ((gaining and 0.7 or atRest and 0 or 0.15) - was) * (1 - math.exp(-2.5 * dt))
         flight.boostInput = 0
         flight.helmSpeed = a.speed
     end
 
-    if atRest and not a.clamped then
-        a.clamped = true
+    if state == ApproachState.Sliding and atRest then
+        approachFsm:to(ApproachState.Clamped, "at rest")
+        state = approachFsm:get()
         if a.capital then game:notify("In the berth: clamps closing.", MESSAGE_COLOR) end
     end
-    if a.elapsed >= a.path.roundTime + a.path.slideTime + (a.capital and SETTLE_TIME or 0) then BerthApproach.finish(game) end
+    if state == ApproachState.Clamped
+        and a.elapsed >= a.path.roundTime + a.path.slideTime + (a.capital and SETTLE_TIME or 0) then
+        BerthApproach.finish(game)
+    end
 end
 
 --- What the interact prompt says meanwhile.
 ---@param key string
 ---@return MeridianInteraction|nil
 function BerthApproach.prompt(key)
+    local state = approachFsm:get()
     local a = BerthApproach.active
-    if not a then return nil end
+    if state == ApproachState.Idle or not a then return nil end
     return { kind = "berthing", key = key, position = a.berth.position, label = "Skip to docked",
-        sub = a.clamped and "Clamps closing"
+        sub = (state == ApproachState.Clamped or state == ApproachState.Fading) and "Clamps closing"
             or (a.capital and "Coming alongside" or "Coming in") .. "  ·  thrust to break off",
         subColor = MESSAGE_COLOR }
 end

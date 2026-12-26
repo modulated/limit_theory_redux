@@ -339,7 +339,7 @@ function Meridian:dockPlayer(dock, instant)
         self:completeDockPlayer(dock)
         return
     end
-    if self.dockFade or self.docked or BerthApproach.active then return end
+    if self.dockFade or self.docked or BerthApproach.isActive() then return end
     if BerthApproach.begin(self, dock) then return end
     self:fadeIntoDock(dock)
 end
