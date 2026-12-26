@@ -76,6 +76,7 @@ UiGlossary.STATS = {
     wellThrust        = "Thrust Near Planets",
     exposedArmor      = "Armor, Shield Down",
     learnedResist     = "Learned Resistance",
+    breakerWard       = "Worldbreaker Ward",
     thorns            = "Damage Returned",
     salvageHull       = "Hull per Salvage",
     killShield        = "Shield per Kill",

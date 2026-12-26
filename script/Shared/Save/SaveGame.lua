@@ -81,7 +81,7 @@ local PlayerForces = require("Modules.Economy.Managers.PlayerForces")
 ---@field describe fun(meta: SaveMeta|nil): string
 local SaveGame = {}
 
-SaveGame.SCHEMA = 59
+SaveGame.SCHEMA = 61
 
 --- The sections every save has (each a table).
 SaveGame.SECTIONS = { "game", "player", "wallet", "cargo", "fleet", "reputation", "polities", "factories",
@@ -357,6 +357,7 @@ end
 ---@field marketEvents { events: { id: integer, kind: string, systemId: integer, items: integer[], factor: number, startsAt: number, endsAt: number, title: string, text: string }[], nextId: integer, timer: number|nil, now: number|nil, liveSystem: integer|nil, lastSystemAt: table<integer, number>|nil, lastKindAt: table<string, number>|nil }
 ---@field gateRaids GateRaidsSave
 ---@field stationSieges StationSiegesSave
+---@field garrisons GarrisonsSave
 ---@field encounters EncountersSave
 ---@field navigators NavigatorsSave
 ---@field tornRifts TornRiftsSave
@@ -458,6 +459,7 @@ function SaveGame.capture(game)
         marketTides = require("Modules.Economy.Managers.MarketTides"):snapshot(),
         gateRaids = require("Modules.Navigation.Managers.GateRaids").snapshot(),
         stationSieges = require("Modules.NPC.StationSieges").snapshot(),
+        garrisons = require("Modules.NPC.Garrisons").snapshot(),
         encounters = require("Modules.NPC.Encounters").snapshot(),
         navigators = require("Modules.Navigation.Managers.Navigators").snapshot(),
         tornRifts = require("Modules.Exploration.Managers.ResourceZones"):saveTorn(),
@@ -571,6 +573,7 @@ function SaveGame.restoreManagers(game, state)
     require("Modules.Economy.Managers.MarketTides"):restore(state.marketTides)
     require("Modules.Navigation.Managers.GateRaids").restore(state.gateRaids)
     require("Modules.NPC.StationSieges").restore(state.stationSieges)
+    require("Modules.NPC.Garrisons").restore(state.garrisons)
     require("Modules.NPC.Encounters").restore(state.encounters)
     require("Modules.Navigation.Managers.Navigators").restore(state.navigators)
     require("Modules.Economy.Managers.PlayerBlueprints"):restore(state.blueprints)

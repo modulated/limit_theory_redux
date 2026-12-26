@@ -82,6 +82,11 @@ kind = "Fuel"
 text = "The slow white flame that keeps a jump gate open, fed day and night. It can't be lit without remnant, so every gate depends on rifts."
 
 [[word]]
+name = "Worldbreaker"
+kind = "Weapon"
+text = "The great gun of a Culverin garrison. The whole station turns to aim it. One shot burns a small fortune in Heliophos, strips a capital ship of its shield, and leaves nothing of anything smaller. Then it is cold for minutes."
+
+[[word]]
 name = "Guttering"
 also = ["guttering"]
 kind = "Gate"

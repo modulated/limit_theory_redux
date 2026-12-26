@@ -12,6 +12,9 @@ local Core = require("Modules.Core.Components")
 ---@field mountSizeClass string
 ---@field mountRole string
 ---@field seated? boolean it has a platform of its own (StationKit:gun): it stays where it is
+---@field forward? Vec3f where it looks at rest
+---@field house? number a battery: the size of its gun house (GarrisonModels.gunHouse)
+---@field barrels? integer
 
 ---@class (exact) StationStats
 ---@field maxHealth number

@@ -168,10 +168,11 @@ function StationSieges.fit(station, archetype, key)
         health:setCurrentHealth(hull * math.max(c.floor, state and state.hull or 1))
     end
     if defense then
+        local shield = hull * (c.shields[archetype or ""] or c.shield)
         defense:setMaxHealth(hull)
-        defense:setMaxShield(hull * c.shield)
-        defense:setCurrentShield(state and state.closedUntil and 0 or hull * c.shield)
-        defense:setShieldRegen(hull * c.shield / c.recharge)
+        defense:setMaxShield(shield)
+        defense:setCurrentShield(state and state.closedUntil and 0 or shield)
+        defense:setShieldRegen(shield / c.recharge)
         defense:setArmor(c.armor)
     end
 end
@@ -476,6 +477,8 @@ function StationSieges.fall(game, dock, by)
     for i = #spots, 1, -1 do
         if apart(spots[i], dock.position) < dock.radius then table.remove(spots, i) end
     end
+    -- (it may have begun with the shot that did it)
+    require("Modules.Constructs.Systems.DeathBlasts").begin(entity, "capital", 1)
     game:retireStation(entity, "Wreck of " .. name)
     require("Modules.NPC.PirateLord").seized[key] = nil
     if game.revealedHideouts then game.revealedHideouts[key] = nil end
@@ -633,11 +636,15 @@ local function arrive(game, siege)
     ---@type NpcRecord[]
     local records = {}
     siege.records = records
-    for i = 1, c.ships + math.floor((level or 0) * c.perLevel) do
-        local record = game.npcs:spawn(i <= c.heavies and "besieger" or "besiegerEscort",
+    -- (a garrison shoots back: what comes for one comes prepared)
+    local fort = siege.dock.entity.stationArchetype == "garrison" and c.fortress or nil
+    local capitals, heavies = fort and fort.capitals or 0, fort and fort.heavies or c.heavies
+    for i = 1, capitals + (fort and fort.ships or c.ships) + math.floor((level or 0) * c.perLevel) do
+        local record = game.npcs:spawn(i <= capitals and "besiegerCapital" or i <= capitals + heavies and "besieger" or "besiegerEscort",
             i == 1 and from or game.npcs:near(from, 1.5), math.random(1, 2 ^ 30), { faction = siege.by })
         if record then
             records[#records + 1] = record
+            if fort and i == 1 then record.entity.breakerWard = fort.ward end
             if record.battery then record.battery.attackEntity = siege.dock.entity end
         end
     end

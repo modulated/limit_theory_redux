@@ -274,9 +274,29 @@ end
 
 ---@param v HeadlessVec3
 ---@return Vec3f
-function QuatMT:mulV(v) return Vec3f(v.x, v.y, v.z) end
+function QuatMT:mulV(v)
+    local x, y, z, w = self.x, self.y, self.z, self.w
+    local tx, ty, tz = 2 * (y * v.z - z * v.y), 2 * (z * v.x - x * v.z), 2 * (x * v.y - y * v.x)
+    return Vec3f(v.x + w * tx + y * tz - z * ty, v.y + w * ty + z * tx - x * tz, v.z + w * tz + x * ty - y * tx)
+end
+---@param to HeadlessQuat
+---@param t number
 ---@return HeadlessQuat
-function QuatMT:slerp() return self end
+function QuatMT:slerp(to, t)
+    local dot = self.x * to.x + self.y * to.y + self.z * to.z + self.w * to.w
+    local sign = dot < 0 and -1 or 1
+    local off = math.acos(math.min(1, dot * sign))
+    if off < 1e-6 then return newQuat(to.x, to.y, to.z, to.w) end
+    local a, b = math.sin((1 - t) * off) / math.sin(off), sign * math.sin(t * off) / math.sin(off)
+    return newQuat(self.x * a + to.x * b, self.y * a + to.y * b, self.z * a + to.z * b, self.w * a + to.w * b)
+end
+--- Looking along `look`, by its heading alone: none is looked up or down from.
+---@param look HeadlessVec3
+---@return HeadlessQuat
+local function headingOf(look)
+    local half = math.atan2(-look.x, -look.z) / 2
+    return newQuat(0, math.sin(half), 0, math.cos(half))
+end
 ---@return Vec3f
 function QuatMT:getForward() return Vec3f(0, 0, 1) end
 ---@return Vec3f
@@ -343,7 +363,7 @@ function HeadlessCombat.setup(opts)
 
     HeadlessEnv.setGlobal("Quat", {
         Identity = function() return setmetatable({ x = 0, y = 0, z = 0, w = 1 }, QuatMT) end,
-        FromLookUp = function() return setmetatable({ x = 0, y = 0, z = 0, w = 1 }, QuatMT) end,
+        FromLookUp = headingOf,
         FromAxisAngle = function() return setmetatable({ x = 0, y = 0, z = 0, w = 1 }, QuatMT) end,
         FromEuler = function() return setmetatable({ x = 0, y = 0, z = 0, w = 1 }, QuatMT) end,
     })

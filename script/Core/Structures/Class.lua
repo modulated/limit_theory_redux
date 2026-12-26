@@ -27,11 +27,19 @@
 ---@alias ClassMember ClassDef|(fun(...: ClassMember|nil): ...: ClassMember|nil)|number|string|boolean|ffi.cdata*|userdata|thread|Position|Quat|Vec2f|Vec3f|Vec4f
 ---@alias ClassDef table<string, ClassMember>
 
+---@class (exact) ClassTable
+---@field __index? ClassTable
+---@field __type? ClassTable
+---@field __base? ClassBase
+---@field __tostring? fun(self: ClassDef): string
+---@field new? fun(...: ClassMember|nil): ClassDef
+
 -- This function takes the class instance `self` and generates a string representation of it in
 -- the form: ClassName{field1: 0, field2: 0}.
 ---@param self ClassDef an instance
 ---@return string
 local function defaulttostring(self)
+    ---@type string[]
     local result = {}
     ---@type string|nil
     local key = next(self)
@@ -53,6 +61,7 @@ end
 ---@return T
 function Class(name, ctor)
     -- Define the class.
+    ---@type ClassTable
     local cls = {}
     cls.__index = cls
     cls.__type = cls
@@ -64,6 +73,7 @@ function Class(name, ctor)
     ---@param ... A
     ---@return ClassDef
     function cls.new(...)
+        ---@type ClassDef
         local self = {}
         setmetatable(self, cls)
         if ctor then ctor(self, ...) end
@@ -94,6 +104,7 @@ end
 ---@return T
 function Subclass(name, base, ctor)
     -- Define the class.
+    ---@type ClassTable
     local cls = {}
     cls.__index = cls
     cls.__type = cls

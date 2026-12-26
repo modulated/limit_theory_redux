@@ -88,6 +88,7 @@ local CLEARANCE_TRANSITIONS = {
 ---@field roundTime number seconds to the entry
 ---@field slideTime number seconds from there to rest
 ---@field turnRate number the most the ship turns at (rad/s)
+---@field lineUp number|nil how long before the end it is in line with the lane (LINE_UP_TIME)
 
 ---@class (exact) ActiveBerthing
 ---@field dock StationDock
@@ -270,7 +271,7 @@ function BerthApproach.plan(from, forward, speed, berth, length, pace)
     local start = point(from.x, from.y, from.z)
     local slide = berth.run or length * SLIDE_LENGTHS
     -- In by the nearer end, or the only one
-    local side = berth.port and 1 or (start.x - rest.x) * right.x + (start.y - rest.y) * right.y + (start.z - rest.z) * right.z
+    local side = (berth.port or berth.oneWay) and 1 or (start.x - rest.x) * right.x + (start.y - rest.y) * right.y + (start.z - rest.z) * right.z
     local s = side >= 0 and -1 or 1
     local lane = point(right.x * s, right.y * s, right.z * s)
     local entry = point(rest.x - lane.x * slide, rest.y - lane.y * slide, rest.z - lane.z * slide)
@@ -431,7 +432,7 @@ function BerthApproach.fly(rb, path, elapsed, lining, dt)
     if not lining then
         local bow = rb:getRot():getForward()
         local off = math.acos(math.max(-1, math.min(1, bow.x * lane.x + bow.y * lane.y + bow.z * lane.z)))
-        lining = off / (path.turnRate * 0.75) + LINE_UP_TIME >= path.roundTime - elapsed
+        lining = off / (path.turnRate * 0.75) + (path.lineUp or LINE_UP_TIME) >= path.roundTime - elapsed
     end
     if lining and elapsed < path.roundTime then heading = lane end
     local ahead = Vec3f(heading.x, heading.y, heading.z)

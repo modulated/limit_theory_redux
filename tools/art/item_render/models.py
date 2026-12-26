@@ -2789,6 +2789,43 @@ def hammer(seed):
     return scene([(head, metal(IRON, 0.34)), (light, glow(FIRE, 0.8, 0.2)), (haft, paint((0.14, 0.1, 0.08), 0.4)), (bands, metal(OLD_BRASS, 0.24))], cam=(0, 0.6, 3.8))
 
 
+def world_shield(seed):
+    """A heater shield with brass round its edge, and a small whole world set in the middle of it."""
+    M = rot('y', 26) @ rot('z', -7) @ rot('x', -6)
+    heart = c(0, 0.12, 0)
+
+    def outline(Q, grow=0.0):
+        """How far outside the shield's outline: square shoulders, and sides that curve in to a point."""
+        x, y = np.abs(Q[:, 0]), Q[:, 1]
+        side = np.hypot(x + 0.62, np.minimum(y - 0.15, 0)) - 1.24
+        return np.maximum(side, y - 0.74 + 0.10 * np.cos(x * 5.0)) - grow
+
+    def front(Q):
+        """The face bows out towards the middle."""
+        return Q[:, 2] + 0.34 * (Q[:, 0] ** 2 + 0.35 * Q[:, 1] ** 2) - 0.08
+
+    def plate(P):
+        Q = xf(P, M)
+        d = np.maximum(outline(Q, -0.03), np.abs(front(Q)) - 0.05)
+        seam = np.maximum(np.minimum(np.abs(Q[:, 0]), np.abs(Q[:, 1] - 0.12)) - 0.012, 0.03 - front(Q))
+        return np.maximum(np.maximum(d, -seam), 0.36 - np.linalg.norm((Q - heart)[:, :2], axis=-1)) * 0.7
+
+    def trim(P):
+        Q = xf(P, M)
+        rim = np.maximum(np.abs(outline(Q)) - 0.045, np.abs(front(Q)) - 0.085)
+        eye_ = np.maximum(np.abs(np.linalg.norm((Q - heart)[:, :2], axis=-1) - 0.38) - 0.035, np.abs(front(Q)) - 0.09)
+        return np.minimum(rim, eye_) * 0.7
+
+    def world(P):
+        return sphere(xf(P, M) - heart - c(0, 0, 0.08), 0.29)
+
+    def mworld(p, n, v):
+        land = np.clip((fbm(xf(p, M) * 5.0 + 3.7, 4) - 0.47) * 14, 0, 1)
+        rim_ = 1 - np.clip(np.sum(n * v, -1), 0, 1)
+        return dict(albedo=c(0.05, 0.05, 0.06), metal=0, rough=0.35, emit=c(*FIRE) * (0.22 + 0.5 * land + 0.7 * rim_ ** 2)[:, None])
+    return scene([(plate, metal(IRON, 0.32)), (trim, metal(OLD_BRASS, 0.24)), (world, mworld)], cam=(0, 0.5, 3.8))
+
+
 def crucible(seed):
     """A foundry pot on a trivet, brim-full."""
     def radius(y):

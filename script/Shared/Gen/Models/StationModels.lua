@@ -1,7 +1,8 @@
+local GarrisonModels = require("Shared.Gen.Models.GarrisonModels")
 local StationKit = require("Shared.Gen.Models.StationKit")
 local ObservatoryModel = require("Shared.Gen.Models.ObservatoryModel")
 
---- Station and outpost models, in families that say what a station is:
+--- Station and outpost models (garrisons are in GarrisonModels), in families that say what a station is:
 ---
 ---   skyline   an armoured city on a slab: most trade hubs
 ---   vigil     buttressed spires before a turning halo: the hubs of systems
@@ -693,6 +694,8 @@ end
 ---@field archetype string
 ---@field hardpoints StationTurretHardpoint[]
 ---@field ports StationModelPort[]
+---@field berths StationModelBerth[]|nil where the ships of a garrison lie
+---@field muzzle StationModelMuzzle|nil of its great gun
 
 --- Generate a station. Pirate hideouts (`hideout`) and belt mining outposts
 --- (`miningOutpost`) are built into carved asteroids (AsteroidBaseModels);
@@ -704,6 +707,14 @@ function StationModels.generate(seed, config)
     config = config or {}
     local rng = RNG.Create(seed or 1)
     local archetype = config.archetype
+    if archetype == "garrison" then
+        local garrison = GarrisonModels.FAMILIES[config.family or ""] or GarrisonModels.FAMILIES.ravelin
+        local kit = StationKit.new({ cool = 0.10, accent = 0.05 })
+        garrison.build(kit, floor(rng:getUniform() * 1000))
+        local meshes, parts, core, hardpoints, ports, berths, muzzle = kit:finish(GarrisonModels.LOOK, garrison.scale, config.material)
+        return { mesh = core, meshes = meshes, parts = parts, archetype = archetype, hardpoints = hardpoints, ports = ports, berths = berths,
+            muzzle = muzzle }
+    end
     if not archetype or not FAMILY_OF[archetype] then
         local pool = { "tradeHub", "refinery", "shipyard", "outpost", "miningOutpost" }
         archetype = pool[rng:getInt(1, #pool)]

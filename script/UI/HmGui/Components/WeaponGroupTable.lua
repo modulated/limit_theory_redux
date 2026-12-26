@@ -7,6 +7,7 @@
 --- Drawn by the drawer's Ship tab and the station's Fitting tab, which scale
 --- their pixels and fonts differently: each passes its own.
 local E = require("UI.HmGui.Styles.EdgeStyle")
+local Sfx = require("Shared.Audio.Sfx")
 local PlayerFleet = require("Modules.Constructs.Managers.PlayerFleet")
 local WeaponsPanel = require("UI.HmGui.Views.Gameplay.WeaponsPanel")
 local ActionBar = require("Modules.Constructs.Managers.ActionBar")
@@ -76,13 +77,14 @@ function WeaponGroupTable.draw(game, width, style, first, last)
         for slot = 1, slots do
             local on = slot == current
             local taken = bar[slot] ~= nil and not game:groupInSlot(slot)
+            local assignable = not on and not taken
             Gui:beginStackContainer()
             Gui:setFixedSize(px(CELL_W), px(WeaponGroupTable.ROW_H))
-            local over = Gui:isMouseOver(FocusType.Mouse)
+            local over = E.hover(assignable, "weaponGroup|" .. gun.mountId .. "|" .. slot)
             Gui:beginStackContainer()
             Gui:setFixedSize(px(CELL_W - 6), px(WeaponGroupTable.ROW_H - 4))
             Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
-            Gui:setBackgroundColor(on and C.teal or (over and not taken and C.hover or C.none))
+            Gui:setBackgroundColor(on and C.teal or (over and C.hover or C.none))
             Gui:setBorderWidth(1)
             Gui:setBorderColor(on and C.teal or C.hairSoft)
             if on then
@@ -94,14 +96,17 @@ function WeaponGroupTable.draw(game, width, style, first, last)
             end
             Gui:endContainer()
             Gui:endContainer()
-            if over and not on and not taken and Input:mouse():isPressed(MouseControl.Left) then
+            if over and Input:mouse():isPressed(MouseControl.Left) then
                 moved, movedTo = gun.mountId, slot
             end
         end
         Gui:endContainer()
     end
     Gui:endContainer()
-    if moved and movedTo then game:moveGunToSlot(moved, movedTo) end
+    if moved and movedTo then
+        Sfx.play("ui_click", 0.7)
+        game:moveGunToSlot(moved, movedTo)
+    end
     return #guns
 end
 

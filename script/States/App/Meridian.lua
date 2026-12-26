@@ -208,12 +208,13 @@
 --- Per-scenario scratchpad types owned by the active scenario.
 ---@class (exact) ExplosionShowcaseData
 ---@field anchor Entity
+---@field subject Entity|nil the hull or station that goes
+---@field blast DeathBlast|nil
 ---@field serial integer
----@field explosion Entity|nil
 ---@field seed GameSeed
 ---@field preset integer
----@field sizeScale number
----@field durationScale number
+---@field rest number
+---@field loop boolean
 ---@field frozen boolean
 
 ---@class (exact) SensorTestbedData
@@ -266,6 +267,7 @@
 
 --- The player's ship was destroyed: the death screen's state.
 ---@class (exact) MeridianPlayerDeath
+---@field watch number seconds the ship is seen to go before the screen comes over it
 ---@field time number seconds since
 ---@field killer string|nil
 ---@field cause string|nil environmental hazard cause when not killed by a ship
@@ -395,6 +397,7 @@ local GameFlow = require('States.App.GameFlow')
 local Phase = GameFlow.Phase
 local UiOverlayCoordinator = require('States.App.Meridian.UiOverlayCoordinator')
 local MapFrame = require('UI.MapFrame')
+local DeathBlasts = require('Modules.Constructs.Systems.DeathBlasts')
 local MeridianChart = require('UI.MeridianChart')
 local ExplosionEffectSystem = require('Modules.Constructs.Systems.ExplosionEffectSystem')
 local CameraImpulse = require('Modules.Cameras.Managers.CameraImpulse')
@@ -1699,6 +1702,7 @@ function Meridian:onStateSim(data)
     require("Modules.CelestialObjects.Managers.SkyEvents"):update(self, dt)
     require("Modules.NPC.Outcasts").update(self, dt)
     require("Modules.NPC.StationSieges").update(self, dt)
+    require("Modules.NPC.Garrisons").update(self, dt)
     require("Modules.NPC.Encounters").update(self, dt)
     -- Hot goods age on read inside StockComponent
     self:updateScans(dt)
@@ -1867,6 +1871,7 @@ function Meridian:onStatePostSim(data)
     Profiler.End()
     -- Explosions age, and go when they are done
     Profiler.Begin('Sim.Explosions')
+    DeathBlasts.update(data:deltaTime())
     ExplosionEffectSystem:update(data:deltaTime())
     Profiler.End()
     -- Engine plumes: every ship's, by how hard it is pushing (after the

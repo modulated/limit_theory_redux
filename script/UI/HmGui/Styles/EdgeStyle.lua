@@ -530,6 +530,45 @@ function EdgeStyle.frost()
     Gui:setBackdropBlur(1)
 end
 
+---@type CursorManager|nil
+local cursorManager = nil
+
+---@param cursor "interact"|"target"|"text"|nil
+local function wantCursor(cursor)
+    if cursorManager == nil then
+        cursorManager = require("Input.CursorManager")
+    end
+    cursorManager:want(cursor or "interact")
+end
+
+--- Request the interact cursor for the current frame. Use for widgets that
+--- compute hover with custom fallback logic instead of `EdgeStyle.hover`.
+function EdgeStyle.wantInteractCursor()
+    wantCursor("interact")
+end
+
+--- Check whether the current container is hovered while enabled and not
+--- occluded by a hovered scrollbar. When hovered, requests the interaction
+--- cursor (`"interact"` by default) and optionally plays a hover tick via
+--- `Sfx.hover(sfxKey)`.
+---@param enabled boolean|nil
+---@param sfxKey string|nil
+---@param cursor "interact"|"target"|"text"|nil
+---@return boolean
+function EdgeStyle.hover(enabled, sfxKey, cursor)
+    if enabled == false then
+        return false
+    end
+    if Gui:isMouseOver(FocusType.Mouse) and not ScrollBar.anyHovered() then
+        wantCursor(cursor)
+        if sfxKey then
+            Sfx.hover(sfxKey)
+        end
+        return true
+    end
+    return false
+end
+
 --- A tab: its label and key, teal underline when active. Returns whether
 --- it was hovered and clicked.
 ---@param label string
@@ -540,7 +579,7 @@ function EdgeStyle.tab(label, key, active)
     local C = EdgeStyle.color
     Gui:beginVerticalContainer()
     Gui:setChildrenAlignment(AlignHorizontal.Center, AlignVertical.Default)
-    local hover = (Gui:isMouseOver(FocusType.Mouse) and not ScrollBar.anyHovered())
+    local hover = EdgeStyle.hover(not active)
     Gui:beginHorizontalContainer()
     Gui:setPadding(6, 9)
     Gui:setSpacing(4)
@@ -555,16 +594,6 @@ function EdgeStyle.tab(label, key, active)
     Gui:endContainer()
     Gui:endContainer()
     return hover, hover and Input:mouse():isPressed(MouseControl.Left)
-end
-
----@type CursorManager|nil
-local cursorManager = nil
-
-local function wantInteractCursor()
-    if cursorManager == nil then
-        cursorManager = require("Input.CursorManager")
-    end
-    cursorManager:want("interact")
 end
 
 --- A text button: a hairline box that lights teal on hover, filled teal when
@@ -582,11 +611,7 @@ function EdgeStyle.button(label, width, primary, enabled, danger)
     if width then Gui:setFixedWidth(width) end
     Gui:setPadding(16, 9)
     Gui:setChildrenAlignment(AlignHorizontal.Center, AlignVertical.Center)
-    local hover = enabled and (Gui:isMouseOver(FocusType.Mouse) and not ScrollBar.anyHovered())
-    if hover then
-        Sfx.hover("edge.button|" .. label)
-        wantInteractCursor()
-    end
+    local hover = EdgeStyle.hover(enabled, "edge.button|" .. label)
     local glow = enabled and Motion.press("edge.button|" .. label, hover) or 0
     Gui:setBorderWidth(1)
     ---@type Color
@@ -626,8 +651,7 @@ function EdgeStyle.rowButton(label, width, primary, enabled, height, key)
     Gui:beginStackContainer()
     Gui:setFixedSize(width, height or 20)
     Gui:setChildrenAlignment(AlignHorizontal.Center, AlignVertical.Center)
-    local hover = enabled and (Gui:isMouseOver(FocusType.Mouse) and not ScrollBar.anyHovered())
-    if hover then Sfx.hover("edge.row|" .. (key or label)) end
+    local hover = EdgeStyle.hover(enabled, "edge.row|" .. (key or label))
     local glow = enabled and Motion.press("edge.row|" .. (key or label), hover) or 0
     Gui:setBorderWidth(1)
     if primary and enabled then
@@ -695,8 +719,7 @@ function EdgeStyle.menuItem(label, width, focused, muted)
     Gui:beginHorizontalContainer()
     Gui:setFixedSize(width, 44)
     Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
-    local hover = (Gui:isMouseOver(FocusType.Mouse) and not ScrollBar.anyHovered())
-    if hover then Sfx.hover("edge.menu|" .. label) end
+    local hover = EdgeStyle.hover(true, "edge.menu|" .. label)
     local lit = focused or hover
     Gui:setBackgroundColor(lit and C.tealWash or C.none)
     Gui:beginStackContainer()

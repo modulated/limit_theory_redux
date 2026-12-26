@@ -175,6 +175,7 @@ function _ConfigCredits:formatted() end
 ---@field projects ConfigGameDemandConstructionProjectsEntry[]
 
 ---@class (exact) ConfigGameDemandExoticOpsByArchetype
+---@field garrison number
 ---@field hideout number
 ---@field outpost number
 ---@field refinery number
@@ -189,6 +190,7 @@ function _ConfigCredits:formatted() end
 ---@field surplusBoost number
 
 ---@class (exact) ConfigGameDemandPopulationByArchetype
+---@field garrison integer
 ---@field hideout integer
 ---@field outpost integer
 ---@field refinery integer
@@ -737,9 +739,45 @@ function _ConfigCredits:formatted() end
 ---@field unmaker { from: integer, every: number[], retry: number, distance: number[], stay: number, reach: number, builds: number, clears: number, shields: number, power: number, hull: number, bites: number }
 ---@field attendant { from: integer, every: number[], retry: number, rift: string, near: number, stands: number, reach: number, closes: integer, falters: number, strikes: number, strike: number }
 
+---@class (exact) ConfigGameGarrisons
+---@field borders integer
+---@field culverins number
+---@field distance number
+---@field guns { heavy: string, siege: string, quick: string }
+---@field charge number
+---@field alarm number
+---@field every number
+---@field ships integer
+---@field perHull number
+---@field most integer
+---@field standoff number
+---@field calm number
+---@field clear number
+---@field home number
+---@field rebuild { warship: number, escort: number, capital: number }
+---@field capitals { from: number, each: number, most: integer, every: number }
+---@field worldbreaker ConfigGameWorldbreaker
+
+---@class (exact) ConfigGameWorldbreaker
+---@field charge number
+---@field seconds number
+---@field reload number
+---@field range number
+---@field tilt number
+---@field turns number
+---@field gathers number
+---@field begins number
+---@field inLine number
+---@field sweeps number
+---@field width number
+---@field damage number
+---@field kindles number
+---@field fuel { item: string, units: integer, keeps: integer }
+
 ---@class (exact) ConfigGameStationSieges
 ---@field hull table<string, number> by archetype
 ---@field shield number
+---@field shields table<string, number> by archetype, where it isn't `shield`
 ---@field recharge number
 ---@field armor number
 ---@field floor number
@@ -751,7 +789,7 @@ function _ConfigCredits:formatted() end
 ---@field standing { attack: number, destroy: number, friends: number, hideout: number, saved: number }
 ---@field salvage number
 ---@field wreck { kinds: integer, share: number, most: integer }
----@field besiegers { every: number[], warning: number, stay: number, ships: integer, perLevel: number, heavies: integer, distance: number, standoff: number, damage: number, pay: integer }
+---@field besiegers { every: number[], warning: number, stay: number, ships: integer, perLevel: number, heavies: integer, distance: number, standoff: number, damage: number, pay: integer, fortress: { ships: integer, heavies: integer, capitals: integer, ward: number } }
 
 ---@class (exact) ConfigGameRiftHunters
 ---@field meets number
@@ -1671,6 +1709,7 @@ function _ConfigCredits:formatted() end
 ---@field encounters ConfigGameEncounters
 ---@field stationSceneSize integer
 ---@field stationSieges ConfigGameStationSieges
+---@field garrisons ConfigGameGarrisons
 ---@field moons ConfigGameMoons
 ---@field npc NpcConfig
 ---@field orbitCamera ConfigGameOrbitCamera
@@ -2501,12 +2540,50 @@ function _ConfigCredits:formatted() end
 ---@field general ConfigUIGeneral
 
 ---@class (exact) ConfigWeaponsDeathExplosionPreset
----@field duration number
 ---@field lightIntensity number
 ---@field lightRadius number
----@field secondary integer
 ---@field size number
+
+--- The ways to go (Config.weapons.deathBlast, DeathBlasts).
+---@alias BlastKind "pop"|"breach"|"annihilation"|"warp"|"hub"|"critical"
+
+---@class (exact) ConfigDeathBlastHits
+---@field count integer
+---@field from number
+---@field to number
+---@field size number
+---@field burns boolean
+
+---@class (exact) ConfigDeathBlastFlames
+---@field tail number
+---@field tint number[]
+
+---@class (exact) ConfigDeathBlastBoom
+---@field [1] number
+---@field [2] string
+
+---@class (exact) ConfigDeathBlast
+---@field scale number
+---@field main number
+---@field lasts number
+---@field opens number
+---@field throws number
+---@field style WreckStyle
+---@field hits? ConfigDeathBlastHits
+---@field throw number
+---@field ease number
+---@field spin number
+---@field flames ConfigDeathBlastFlames
+---@field booms ConfigDeathBlastBoom[]
+---@field length number
+
+---@class (exact) ConfigDeathBlastOf
+---@field role table<string, BlastKind>
+---@field hull table<string, BlastKind>
+---@field station table<string, BlastKind>
 
 ---@class (exact) ConfigWeapons
 ---@field deathExplosion table<string, ConfigWeaponsDeathExplosionPreset>
+---@field deathBlast table<BlastKind, ConfigDeathBlast>
+---@field deathBlastOf ConfigDeathBlastOf
 ---@field targetPriorityByRole table<string, table<string, number>>

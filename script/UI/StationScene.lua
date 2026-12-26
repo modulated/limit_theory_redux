@@ -52,6 +52,7 @@ local StationScene = { front = true }
 StationScene.KINDS = {
     tradeHub = { "concourse", "exchange", "harbour" },
     shipyard = { "slip", "drydock", "ringdock" },
+    garrison = { "drydock", "slip", "ringdock" },
     refinery = { "pour", "tankfarm", "furnace" },
     outpost = { "window", "rockbay", "mast" },
     observatory = { "window", "mast" },

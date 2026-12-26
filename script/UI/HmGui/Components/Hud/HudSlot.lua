@@ -30,7 +30,12 @@ local HOVER_FRAME = E.alpha(C.white, 0.65)
 local BADGE_BG    = E.alpha(C.panel, 0.90)
 local TIP_BG      = E.alpha(C.panel, 0.96)
 local TIP_BORDER  = E.alpha(C.teal, 0.45)
-local TIP_W       = 212
+local TIP_MIN_W   = 212
+local TIP_MAX_W   = 320
+local TIP_PAD_X   = 10
+local TIP_PAD_Y   = 7
+local TIP_SPACING = 3
+local TIP_BORDER_W = 1
 
 ---@class (exact) HudSlotTooltipSpec
 ---@field key? string stable HoverIntent identity key across per-frame status updates
@@ -190,19 +195,48 @@ function HudSlot.drawTooltip(spec, alpha)
     if not spec or ContextMenu.isOpen() then return end
 
     local s = TooltipFrame.scale()
-    local tipW = TooltipFrame.fitWidth(TIP_W, s)
-    local innerW = tipW - 20
+    local minW = TooltipFrame.fitWidth(TIP_MIN_W, s)
+    local maxW = TooltipFrame.fitWidth(TIP_MAX_W, s)
 
     local titleFont = TooltipFrame.font(E.type.caption, "medium", s)
     local metaFont = TooltipFrame.mono(E.type.mono, false, s)
     local hintFont = TooltipFrame.font(E.type.caption, "regular", s)
     local hints = spec.hints
-    local hintCount = #hints
-    -- padding (14) + border (2) + hairline (1) + gaps ((2 + hintCount) * 3) + text lines
-    local tipH = 17 + (2 + hintCount) * 3
+
+    local padW = (TIP_PAD_X + TIP_BORDER_W) * 2
+    local contentW = math.max(
+        TooltipFrame.textWidth(titleFont, spec.title),
+        TooltipFrame.textWidth(metaFont, spec.meta)
+    )
+    for i = 1, #hints do
+        local hw = TooltipFrame.textWidth(hintFont, hints[i])
+        if hw > contentW then contentW = hw end
+    end
+
+    local tipW = math.max(minW, math.min(maxW, math.ceil(contentW) + padW))
+    local innerW = math.max(1, tipW - padW)
+
+    ---@type string[]
+    local wrappedHints = {}
+    for i = 1, #hints do
+        local lines = TooltipFrame.wrapText(hints[i], hintFont, innerW)
+        for j = 1, #lines do
+            wrappedHints[#wrappedHints + 1] = lines[j]
+        end
+    end
+
+    local wrappedCount = #wrappedHints
+    local chromeH = (TIP_PAD_Y + TIP_BORDER_W) * 2
+    local tipH = chromeH
         + TooltipFrame.lineHeight(titleFont)
         + TooltipFrame.lineHeight(metaFont)
-        + hintCount * TooltipFrame.lineHeight(hintFont)
+    if wrappedCount > 0 then
+        -- hairline (1) + gaps ((2 + wrappedCount) * TIP_SPACING) + wrapped hint lines
+        tipH = tipH + 1 + (2 + wrappedCount) * TIP_SPACING + wrappedCount * TooltipFrame.lineHeight(hintFont)
+    else
+        tipH = tipH + TIP_SPACING
+    end
+    tipH = math.ceil(tipH)
 
     local opened = TooltipFrame.begin({
         width = tipW,
@@ -213,19 +247,22 @@ function HudSlot.drawTooltip(spec, alpha)
         preferAbove = true,
         gapX = 12,
         gapY = 12,
-        paddingX = 10,
-        paddingY = 7,
-        spacing = 3,
+        paddingX = TIP_PAD_X,
+        paddingY = TIP_PAD_Y,
+        spacing = TIP_SPACING,
         bg = TIP_BG,
         borderColor = TIP_BORDER,
+        borderWidth = TIP_BORDER_W,
     })
     if not opened then return end
 
     Gui:text(E.truncate(spec.title, titleFont, innerW), titleFont, C.text)
     Gui:text(E.truncate(spec.meta, metaFont, innerW), metaFont, spec.metaColor)
-    E.hairline(innerW)
-    for i = 1, hintCount do
-        Gui:text(E.truncate(hints[i], hintFont, innerW), hintFont, C.sub)
+    if wrappedCount > 0 then
+        E.hairline(innerW)
+        for i = 1, wrappedCount do
+            Gui:text(wrappedHints[i], hintFont, C.sub)
+        end
     end
 
     TooltipFrame.finish()

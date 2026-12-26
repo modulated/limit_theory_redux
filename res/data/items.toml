@@ -3477,6 +3477,14 @@ description = "One toll each. Loaders chalk a name on the casing before a siege,
 
 [[item]]
 id = 399
+name = "Unbroken World"
+group = "Module"
+mass = 260
+volume = 325
+price = 190000
+
+[[item]]
+id = 400
 name = "Deep Astrolabe"
 group = "Module"
 mass = 18
@@ -3484,4 +3492,4 @@ volume = 22
 price = 9000
 description = "Rings within rings, all set by hand. The Conclave sells it to anyone, and never asks what you found. They do write down that you went."
 
-# The next free item id: 400
+# The next free item id: 401

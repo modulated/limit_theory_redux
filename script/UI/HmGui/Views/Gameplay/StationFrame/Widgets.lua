@@ -295,7 +295,7 @@ function Widgets.columns(cols, padX, sortState)
             Gui:setFixedWidth(px(c[1]))
             Gui:setPadding(0, px(2))
             Gui:setChildrenAlignment(align, AlignVertical.Center)
-            local hover = Gui:isMouseOver(FocusType.Mouse)
+            local hover = EdgeStyle.hover()
             if hover then Gui:setBackgroundColor(C.HOVER) end
             plainTxt(label, F.BODY_SEMI, State.type.label, active and C.VALUE or (hover and C.TEXT or C.DIM))
             Gui:setAlignment(align, AlignVertical.Center)

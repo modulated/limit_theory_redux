@@ -240,7 +240,10 @@ function Meridian:takeOre(info, units)
         if other then turned = turned + 1 end
         got = got + 1
     end
-    if got > turned and not info.lance then MiningClaims:taken(self, rock.itemId, got - turned) end
+    if not info.lance then
+        if got > turned then MiningClaims:taken(self, rock.itemId, got - turned) end
+        if turned > 0 and rock.turning then MiningClaims:taken(self, rock.turning.id, turned) end
+    end
     if turned > 0 and rock.turning then
         self:notify(string.format("+%d %s from the turning rock.", turned, rock.turning.displayName), { 0.80, 0.66, 1.00 })
     end
@@ -330,9 +333,12 @@ function Meridian:updateMining(dt)
         return
     end
 
-    -- The permit ran out: the next cycle would be poaching, which is asked first
-    if state == HarvestState.Mining and job.permitted and MiningClaims:poaching(info.rock.itemId, self.simTime or 0) then
-        self:stopMining("Mining stopped: your permit here has run out. Hold F for another.", { 1.0, 0.75, 0.35 })
+    -- The permit ran out, or a previously unclaimed rock turned into claimed ore mid-cut
+    if state == HarvestState.Mining and job.permitted and MiningClaims:rockPoaching(info.rock, self.simTime or 0) then
+        local msg = job.hadPermit
+            and "Mining stopped: your permit here has run out. Hold F for another."
+            or "Mining stopped: this rock has turned into claimed ore. Hold F for a permit, or start the laser again to poach it."
+        self:stopMining(msg, { 1.0, 0.75, 0.35 })
         return
     end
     -- Anchoring and charging: the beam comes on when that is done
@@ -653,9 +659,11 @@ function Meridian:toggleMining(mountId)
     end
     -- Somebody's claim: said once, with the way to a permit
     if not MiningClaims:mayStart(self, info.rock) then return end
+    local now = self.simTime or 0
     if not self:beginHarvestState(HarvestState.Mining, {
         mountId = mountId, rock = info, progress = 0,
-        permitted = not MiningClaims:poaching(info.rock.itemId, self.simTime or 0),
+        permitted = not MiningClaims:rockPoaching(info.rock, now),
+        hadPermit = MiningClaims:permitLeft(now) > 0,
     }, "mining started") then
         return
     end

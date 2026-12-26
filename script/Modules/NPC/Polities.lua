@@ -62,6 +62,7 @@ local Loaded = require("Shared.Helpers.Loaded")
 ---@field sharesLineCache table<integer, table<integer, string>>
 ---@field heldCountVersion integer
 ---@field heldCountCache table<string, integer>
+---@field garrisons table<integer, string> the systems with a garrison, and which (GarrisonSites)
 ---@field STANCES { WAR: DiplomacyStance, RIVALRY: DiplomacyStance, TRUCE: DiplomacyStance, PACT: DiplomacyStance, ALLIANCE: DiplomacyStance }
 ---@field GUILD string
 ---@field PLAYER string
@@ -94,6 +95,8 @@ local Polities = {
     announce = nil,
     ---@type table<integer, {owner: string, control: number}>|nil generation's holds, before shares
     seeds = nil,
+    ---@type table<integer, string> the systems with a garrison, and which (GarrisonSites)
+    garrisons = {},
     ---@type table<integer, integer> the round the player last did something in each system
     activeRound = {},
     ---@type table<integer, table<string, number>> recent share moves for the player, by system and why
@@ -210,7 +213,7 @@ function Polities:reset()
     self.list, self.byId, self.hold, self.adjacent = {}, {}, {}, {}
     self.guild, self.galaxy = nil, nil
     self.currentId, self.clock, self.rounds, self.cache, self.capitalDist = 1, 0, 0, {}, {}
-    self.pending, self.homeLevel, self.seeds = nil, nil, nil
+    self.pending, self.homeLevel, self.seeds, self.garrisons = nil, nil, nil, {}
     self.activeRound, self.ledger, self.taken = {}, {}, {}
     self.diplomacy, self.warExhaustion = {}, {}
     self.shareVersion = self.shareVersion + 1
@@ -527,6 +530,7 @@ function Polities:generate(galaxy, seed, homeLevel, currentId)
     self:seedShares()
     self:assignLore(seed)
     self:seedDiplomacy(seed)
+    self.garrisons = require("Modules.NPC.GarrisonSites").choose(self, seeds, seed)
 
     -- A save's holds over the generated ones
     if pending then self:restoreHolds(pending) end

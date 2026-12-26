@@ -124,7 +124,7 @@ onDef_CollisionGroup = nil
 onDef_CollisionMask = nil
 ---@type (fun(t: ErrorModule, mt: FfiMetatable<ErrorModule>))?
 onDef_Error = nil
----@type (fun(t: MemPoolModule, mt: FfiMetatable<MemPool>))?
+---@type (fun(t: MemPoolModule, mt: FfiMetatable<MemPoolModule>))?
 onDef_MemPool = nil
 ---@type (fun(t: ffi.ctype*, mt: FfiMetatable<MemPool>))?
 onDef_MemPool_t = nil

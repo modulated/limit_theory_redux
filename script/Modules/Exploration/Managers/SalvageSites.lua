@@ -51,6 +51,7 @@ local ShipNames = require("Shared.Generation.ShipNames")
 ---@field tumbleAxis { x: number, y: number, z: number }
 ---@field tumbleSpeed number radians a second
 ---@field tumbleAngle number
+---@field lay Quat|nil how the ship lay that it is the wreck of
 ---@field entity Entity|nil while streamed in
 ---@field body RigidBody|nil while streamed in
 ---@field inWorld boolean
@@ -296,6 +297,32 @@ local function wreckOf(ship, seed, scale)
     return require("Shared.Gen.Models.HullWreck").of(parts, seed), body and body:getScale() or scale
 end
 
+--- The wreck a ship leaves, which its blast makes and shows when it is over
+--- (DeathBlasts); or the wreck itself, if it has no blast.
+---@param ship Entity|nil
+---@param seed GameSeed
+---@param scale number the wreck's scale if the ship has no body to take it from
+---@return MeshWithMaterial[] meshes
+---@return number scale
+---@return DeathBlast|nil blast
+local function wreckOrBlast(ship, seed, scale)
+    local targetable = ship and ship:isValid() and ship:get(ConstructComponents.Targetable)
+    local held = ship and ship:isValid() and ship:get(PhysicsComponents.RigidBody)
+    local body = held and held:getRigidBody()
+    if ship and ship._baseRenderMeshes and targetable and body then
+        local own = Meridian and Meridian.playerShip == ship
+        local blast = require("Modules.Constructs.Systems.DeathBlasts").begin(ship, targetable:getSizeClass(),
+            math.floor(tonumber(seed) or 1), not own and body:getVelocity() or nil)
+        if blast then
+            ---@type MeshWithMaterial[]
+            local none = {}
+            return none, body:getScale(), blast
+        end
+    end
+    local meshes, size = wreckOf(ship, seed, scale)
+    return meshes, size, nil
+end
+
 -- How often the ships are looked over for wrecks that may soon be wanted
 -- (seconds), and what making them ahead may take of a frame (milliseconds)
 local WRECK_LOOK, WRECK_SHARE = 0.5, 0.5
@@ -308,11 +335,18 @@ local wreckLook = 0
 ---@param dt number
 local function prepareWrecks(game, dt)
     local HullWreck = require("Shared.Gen.Models.HullWreck")
+    local DeathBlasts = require("Modules.Constructs.Systems.DeathBlasts")
+    ---@param ship Entity
+    ---@param parts MeshWithMaterial[]
+    local function prepare(ship, parts)
+        local targetable = ship:get(ConstructComponents.Targetable)
+        HullWreck.prepare(parts, targetable and DeathBlasts.styleOf(ship, targetable:getSizeClass()) or nil)
+    end
     wreckLook = wreckLook - dt
     if wreckLook <= 0 then
         wreckLook = WRECK_LOOK
         local own = game.playerShip
-        if own and own:isValid() and own._baseRenderMeshes then HullWreck.prepare(own._baseRenderMeshes) end
+        if own and own:isValid() and own._baseRenderMeshes then prepare(own, own._baseRenderMeshes) end
         for _, record in ipairs(game.npcs and game.npcs.records or {}) do
             local ship = record.entity
             local parts = ship and ship:isValid() and record.role ~= "motes" and ship._baseRenderMeshes
@@ -321,7 +355,7 @@ local function prepareWrecks(game, dt)
                 local health = ship:get(CoreComponents.Health)
                 if defense and defense:getCurrentShield() < defense:getMaxShield()
                     or health and health:getCurrentHealth() < health:getMaxHealth() then
-                    HullWreck.prepare(parts)
+                    prepare(ship, parts)
                 end
             end
         end
@@ -1225,7 +1259,9 @@ function SalvageSites:spawnShipWreck(game, pos, record, rng)
     local seed = (self.currentSystemId or 1) * 10007 + self.wreckSeq * 313 + math.floor((game.simTime or 0) * 10)
     ---@type MeshWithMaterial[]
     local meshes
-    meshes, scale = wreckOf(record and record.entity, seed, scale)
+    ---@type DeathBlast|nil
+    local blast
+    meshes, scale, blast = wreckOrBlast(record and record.entity, seed, scale)
     local wreckPos = { x = pos.x, y = pos.y, z = pos.z }
     local entity, body = createStaticEntity(
         "SalvageHulk",
@@ -1283,7 +1319,7 @@ function SalvageSites:spawnShipWreck(game, pos, record, rng)
         site = site,
     }
     site.hulks[1] = hulk
-
+    if blast then require("Modules.Constructs.Systems.DeathBlasts").leave(blast, hulk) end
 
     self.shipWrecks = self.shipWrecks or {}
     self.shipWrecks[#self.shipWrecks + 1] = hulk
@@ -1304,7 +1340,7 @@ function SalvageSites:spawnPlayerWreck(game, pos, shipName, drops, label)
     self.wreckSeq = (self.wreckSeq or 0) + 1
 
     local seed = (self.currentSystemId or 1) * 13337 + self.wreckSeq * 419 + math.floor((game.simTime or 0) * 10)
-    local meshes, scale = wreckOf(label == nil and game.playerShip or nil, seed, 0.042)
+    local meshes, scale, blast = wreckOrBlast(label == nil and game.playerShip or nil, seed, 0.042)
     local wreckPos = { x = pos.x, y = pos.y, z = pos.z }
     local entity, body = createStaticEntity(
         "SalvageHulk", seed, wreckPos, scale, meshes, nil, nil, nil, true)
@@ -1349,7 +1385,7 @@ function SalvageSites:spawnPlayerWreck(game, pos, shipName, drops, label)
         site = site,
     }
     site.hulks[1] = hulk
-
+    if blast then require("Modules.Constructs.Systems.DeathBlasts").leave(blast, hulk) end
 
     self.shipWrecks = self.shipWrecks or {}
     self.shipWrecks[#self.shipWrecks + 1] = hulk
@@ -1598,7 +1634,7 @@ function SalvageSites:update(game, dt)
         local l = math.sqrt(ax * ax + ay * ay + az * az)
         if l > 1e-5 then
             local q = Quat.FromAxisAngle(Vec3f(ax / l, ay / l, az / l), h.tumbleAngle)
-            h.body:setRot(q)
+            h.body:setRot(h.lay and q * h.lay or q)
         end
     end
 
