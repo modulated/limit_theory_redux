@@ -51,7 +51,9 @@ EdgeStyle.color = {
     error       = Color(0.95, 0.34, 0.30, 1.00),
     friendly    = Color(0.48, 0.85, 0.55, 1.00),
     gold        = Color(0.92, 0.80, 0.48, 1.00),
+    wellDeep    = Color(0.94, 0.65, 0.29, 1.00), -- deep gravity well interdiction amber / permit warning
     rock        = Color(0.90, 0.55, 0.40, 1.00), -- terracotta: apart from station gold
+    cloak       = Color(0.66, 0.60, 0.92, 1.00), -- cloak arc, research gains, anomaly markers
     lore        = Color(0.80, 0.66, 1.00, 1.00), -- words of the lore (always underlined too): violet, as rifts are
     white       = Color(1.00, 1.00, 1.00, 1.00),
     black       = Color(0.00, 0.00, 0.00, 1.00),
@@ -94,6 +96,63 @@ end
 ---@return Color
 function EdgeStyle.rgb(rgb, a)
     return Color(rgb[1] or 1, rgb[2] or 1, rgb[3] or 1, a or 1)
+end
+
+--- Convert a `Color` into a `{ r, g, b }` RGB triplet.
+---@param c Color
+---@return UIRgbColor
+function EdgeStyle.toRgb(c)
+    return { c.r, c.g, c.b }
+end
+
+---@param c Color|UIRgbColor|number[]|{ r?: number, g?: number, b?: number, a?: number }
+---@return number, number, number, number
+local function splitColor(c)
+    if type(c) == "table" then
+        if c[1] ~= nil then
+            return c[1], c[2] or 1, c[3] or 1, c[4] or 1
+        end
+        return c.r or 1, c.g or 1, c.b or 1, c.a or 1
+    end
+    return c.r, c.g, c.b, c.a
+end
+
+--- Linearly interpolate between colors `a` and `b` by `t` (clamped to 0..1),
+--- optionally overriding the output alpha.
+---@param a Color|UIRgbColor|number[]
+---@param b Color|UIRgbColor|number[]
+---@param t number
+---@param alpha number|nil
+---@return Color
+function EdgeStyle.mix(a, b, t, alpha)
+    local u = math.max(0, math.min(1, t))
+    local ar, ag, ab, aa = splitColor(a)
+    local br, bg, bb, ba = splitColor(b)
+    return Color(
+        ar + (br - ar) * u,
+        ag + (bg - ag) * u,
+        ab + (bb - ab) * u,
+        alpha ~= nil and alpha or (aa + (ba - aa) * u)
+    )
+end
+
+--- Lift dark colors toward white so they remain legible on dark HUD panels.
+---@param c Color|UIRgbColor|number[]
+---@param minLum number|nil minimum perceived luminance threshold (default 0.45)
+---@param strength number|nil maximum lift fraction toward white (default 0.6)
+---@param alpha number|nil output alpha (default 1)
+---@return Color
+function EdgeStyle.liftLuminance(c, minLum, strength, alpha)
+    local r, g, b = splitColor(c)
+    local floor = minLum or 0.45
+    local lift = strength or 0.6
+    local a = alpha ~= nil and alpha or 1
+    local lum = 0.3 * r + 0.59 * g + 0.11 * b
+    if lum < floor and floor > 0 then
+        local k = (floor - lum) / floor * lift
+        return Color(r + (1 - r) * k, g + (1 - g) * k, b + (1 - b) * k, a)
+    end
+    return Color(r, g, b, a)
 end
 
 local FACE = {

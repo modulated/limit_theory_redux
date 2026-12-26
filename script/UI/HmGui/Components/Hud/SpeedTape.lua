@@ -574,9 +574,8 @@ local function new(_, args)
         local tagSize = math.max(LABEL_FONT_MIN, math.floor(TAG_FONT_SIZE * scale + 0.5))
         local tagFont = Cache.Font(TAG_FONT, tagSize)
         local tagColor = color or rgb(style.tag.stopped)
-        local tint = mix(tagColor, { 1, 1, 1 }, style.tag.textTint)
         textAt(UniverseScaleConfig:formatSpeed(input.speed) .. " " .. TAG_POINTER, tagFont, tagSize,
-            E.rgb(tint, 1.0), cx - r - TAG_TIP_GAP * scale, cy,
+            E.mix(tagColor, E.color.white, style.tag.textTint, 1.0), cx - r - TAG_TIP_GAP * scale, cy,
             tagFont:getSize2(TAG_WIDEST_TEXT).x, TAG_HEIGHT * scale, E.rgb(tagColor, glow))
 
         -- All the neon first, then every core line on top of it (see STYLE).

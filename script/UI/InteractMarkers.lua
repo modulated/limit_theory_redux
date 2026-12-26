@@ -62,12 +62,14 @@ local HOVER_MAX = 90
 -- How far inside the window's edge a marker out of view is held, 1080p pixels
 local margin = 40
 
-local TEAL = { 0.30, 0.94, 0.86 }
-local ROCK = { 0.85, 0.72, 0.55 }
-local VIOLET = { 0.68, 0.50, 1.00 }
-local GREY = { 0.55, 0.60, 0.65 }
-local BLOCKED = { 1.0, 0.40, 0.34 } -- a hint saying what is missing ("Needs a ...")
-local SIGNAL = { 0.90, 0.78, 0.45 }
+local C = EdgeStyle.color
+local TEAL = EdgeStyle.toRgb(C.teal)
+local ROCK = EdgeStyle.toRgb(C.rock)
+local VIOLET = EdgeStyle.toRgb(C.cloak)
+local GREY = EdgeStyle.toRgb(C.dim)
+local BLOCKED = EdgeStyle.toRgb(C.error) -- a hint saying what is missing ("Needs a ...")
+local SIGNAL = EdgeStyle.toRgb(C.gold)
+local CLAIMED = EdgeStyle.toRgb(C.wellDeep)
 
 --- The action bar's key for a mount, or nil when it isn't on the bar.
 ---@param mountId string|nil
@@ -186,7 +188,7 @@ local function describeRock(game, e, reach)
         end
     end
     if poached then
-        return "Claimed: needs a mining permit", { 1.0, 0.75, 0.35 }
+        return "Claimed: needs a mining permit", CLAIMED
     end
     if not def then
         if e.distance > Config.game.drones.harvest.range then return "Fly closer for Pickers", ROCK end
@@ -477,7 +479,7 @@ local function drawMarkers(game, w, h, mx, my, dt)
             local nx, ny = -dy, dx
             local c = item.color
             DrawEx.Tri(ax + dx * 7 * s, ay + dy * 7 * s, ax + nx * 5 * s, ay + ny * 5 * s, ax - nx * 5 * s,
-                ay - ny * 5 * s, Color(c[1], c[2], c[3], 0.9 * alpha))
+                ay - ny * 5 * s, EdgeStyle.rgb(c, 0.9 * alpha))
             local dist = far(e.distance)
             local dw = WorldMarker.width(dist, nil, s)
             -- (inward of the icon, away from the arrow)
@@ -503,7 +505,7 @@ local function drawMarkers(game, w, h, mx, my, dt)
             if ring and ring > 14 * s then
                 local c = item.color
                 DrawEx.Ring(px, py, math.min(ring, h * 0.6),
-                    Color(c[1], c[2], c[3], e.lead and 0.18 or 0.3), false)
+                    EdgeStyle.rgb(c, e.lead and 0.18 or 0.3), false)
             end
             WorldMarker.icon(kind, px, py, s, tint, 0.95 * alpha)
             local name = e.category == "asteroid" and (e.name:match("^Asteroid: (.+)$") or e.name) or e.name

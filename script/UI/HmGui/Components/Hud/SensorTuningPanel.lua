@@ -20,6 +20,7 @@ local SensorModel = require("Modules.Sensors.SensorModel")
 local SensorText = require("Modules.Sensors.SensorText")
 local SensorTuning = require("Modules.Sensors.SensorTuning")
 local E = require("UI.HmGui.Styles.EdgeStyle")
+local HologramStyle = require("UI.HmGui.Styles.HologramStyle")
 
 ---@class (exact) SensorTuningView
 ---@field sensor SensorComponent
@@ -52,21 +53,15 @@ local SCAN_BAR = { 0, 6 }
 local BAR_H, DIAL_H = 7, 4
 local FONT, FONT_BOLD = "FiraMono", "RobotoBold"
 
----@param r number
----@param g number
----@param b number
----@return UIRgbColor
-local function rgb(r, g, b) return { r / 255, g / 255, b / 255 } end
-
 local STYLE = {
-    hud = rgb(26, 153, 255),
-    cyan = rgb(51, 230, 255),
-    pale = rgb(190, 225, 255),
-    grey = rgb(143, 163, 187),
-    dim = rgb(91, 107, 128),
-    amber = rgb(255, 170, 51),
-    amberPale = rgb(255, 213, 154),
-    back = { 0.03, 0.05, 0.08 },
+    hud = HologramStyle.color.hud,
+    cyan = HologramStyle.color.cyan,
+    pale = HologramStyle.color.pale,
+    grey = HologramStyle.color.tuningGrey,
+    dim = HologramStyle.color.dim,
+    amber = HologramStyle.color.amber,
+    amberPale = HologramStyle.color.amberPale,
+    back = HologramStyle.color.back,
 }
 
 local CHANNELS = { { "EM", "EM" }, { "heat", "HEAT" }, { "light", "LIGHT" } }

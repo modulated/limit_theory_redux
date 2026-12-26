@@ -38,6 +38,7 @@
 local UIMouse = require("Input.UIMouse")
 local Sfx = require("Shared.Audio.Sfx")
 local E = require("UI.HmGui.Styles.EdgeStyle")
+local C = E.color
 local HudLanes = require("UI.HmGui.Components.Hud.HudLanes")
 
 ---@class (exact) UIJuice
@@ -51,13 +52,13 @@ local HudLanes = require("UI.HmGui.Components.Hud.HudLanes")
 local UIJuice = {}
 
 UIJuice.COLORS = {
-    sell     = { 0.48, 0.85, 0.55 }, -- mint green
-    buy      = { 0.94, 0.54, 0.29 }, -- warm coral
-    craft    = { 0.25, 0.82, 0.75 }, -- edge teal
-    contract = { 0.52, 0.86, 0.84 }, -- soft cyan
-    bounty   = { 0.95, 0.79, 0.30 }, -- bounty gold
-    research = { 0.66, 0.61, 0.96 }, -- violet-cyan
-    error    = { 0.94, 0.42, 0.32 }, -- muted red-coral
+    sell     = E.toRgb(C.friendly), -- mint green
+    buy      = E.toRgb(C.hostile),  -- warm coral
+    craft    = E.toRgb(C.teal),     -- edge teal
+    contract = E.toRgb(C.accentHi), -- soft cyan
+    bounty   = E.toRgb(C.gold),     -- bounty gold
+    research = E.toRgb(C.cloak),    -- violet-cyan
+    error    = E.toRgb(C.error),    -- muted red-coral
 }
 
 ---@type UIJuiceGain[]
@@ -276,13 +277,7 @@ function UIJuice.walletDisplay(actual)
         -- Subtle tint on the main credits figure while actively ticking
         local tintAmt = math.min(1, u * 1.6) * 0.65
         if tintAmt > 0.02 then
-            local baseR, baseG, baseB = 0.89, 0.91, 0.93
-            tint = Color(
-                baseR + (c[1] - baseR) * tintAmt,
-                baseG + (c[2] - baseG) * tintAmt,
-                baseB + (c[3] - baseB) * tintAmt,
-                1.0
-            )
+            tint = E.mix(C.text, c, tintAmt, 1.0)
         end
         if fade > 0.02 and walletState.delta ~= 0 then
             local absVal = math.abs(math.floor(walletState.delta + 0.5))
@@ -302,12 +297,12 @@ end
 ---@param winW number
 ---@param winH number
 function UIJuice.renderGains(dt, s, winW, winH)
-    local notePx = math.max(11, math.floor(12 * s + 0.5))
-    local figurePx = math.max(14, math.floor(21 * s + 0.5))
-    local labelPx = math.max(11, math.floor(13 * s + 0.5))
-    local noteFont = require("Render.Cache").Font("RobotoMedium", notePx)
-    local figureFont = require("Render.Cache").Font("RobotoMedium", figurePx)
-    local labelFont = require("Render.Cache").Font("Roboto", labelPx)
+    local notePx = E.screenFontSize(E.type.caption, s)
+    local figurePx = E.screenFontSize(21, s)
+    local labelPx = E.screenFontSize(E.type.body, s)
+    local noteFont = E.font(notePx, "medium", 1)
+    local figureFont = E.font(figurePx, "medium", 1)
+    local labelFont = E.font(labelPx, "regular", 1)
     local stripe = math.max(2, math.floor(3 * s + 0.5))
     local pad = math.floor(16 * s + 0.5)
     local padY = math.floor(9 * s + 0.5)
@@ -377,8 +372,7 @@ function UIJuice.renderGains(dt, s, winW, winH)
                 UIMouse.claim()
                 if g.life > 0 and Input:mouse():isPressed(MouseControl.Left) then g.life = 0 end
             end
-            Gui:setBackgroundColor(Color(0.025 + c[1] * 0.06 * lit, 0.035 + c[2] * 0.06 * lit, 0.05 + c[3] * 0.06 * lit,
-                0.92 * alpha))
+            Gui:setBackgroundColor(E.mix(C.bgDeep, c, 0.06 * lit, 0.92 * alpha))
             Gui:setBorderWidth(borderW)
             Gui:setBorderColor(E.rgb(c, (0.22 + 0.5 * lit) * alpha))
 
@@ -393,8 +387,7 @@ function UIJuice.renderGains(dt, s, winW, winH)
             Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Top)
             Gui:beginStackContainer()
             Gui:setFixedSize(stripe, cardH)
-            Gui:setBackgroundColor(Color(math.min(1, c[1] + 0.3 * lit), math.min(1, c[2] + 0.3 * lit),
-                math.min(1, c[3] + 0.3 * lit), alpha))
+            Gui:setBackgroundColor(E.mix(c, C.white, 0.3 * lit, alpha))
             Gui:endContainer()
             Gui:beginVerticalContainer()
             Gui:setFixedHeight(cardH)
@@ -405,8 +398,7 @@ function UIJuice.renderGains(dt, s, winW, winH)
             Gui:beginHorizontalContainer()
             Gui:setSpacing(math.floor(10 * s + 0.5))
             Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
-            Gui:text(figure, figureFont, Color(math.min(1, c[1] + 0.12), math.min(1, c[2] + 0.12),
-                math.min(1, c[3] + 0.12), alpha))
+            Gui:text(figure, figureFont, E.mix(c, C.white, 0.12, alpha))
             if label ~= "" then
                 Gui:text(label, labelFont, E.alpha(E.color.text, 0.9 * alpha))
             end
@@ -459,10 +451,10 @@ function UIJuice.renderBanners(dt, s, winW)
     local alpha = math.max(0, math.min(1, fadeIn * fadeOut))
     local c = b.color
 
-    local kickPx = math.max(11, math.floor(12 * s + 0.5))
-    local detPx = math.max(12, math.floor(13 * s + 0.5))
-    local kickFont = require("Render.Cache").Font("RobotoMedium", kickPx)
-    local detFont = require("Render.Cache").Font("Roboto", detPx)
+    local kickPx = E.screenFontSize(E.type.caption, s)
+    local detPx = E.screenFontSize(E.type.body, s)
+    local kickFont = E.font(kickPx, "medium", 1)
+    local detFont = E.font(detPx, "regular", 1)
     local maxTextW = 560 * s
     local kickText = (b.count or 1) > 1 and string.format("%s  ×%d", b.kicker, b.count) or b.kicker
     local kw = kickFont:getSize(kickText).z
@@ -547,7 +539,7 @@ function UIJuice.renderOverlay()
 
     local win = Window:size()
     local winW, winH = win.x, win.y
-    local s = math.max(0.75, math.min(1.25, winH / 1080)) * (GameState and GameState.ui and GameState.ui.hudScale or 1)
+    local s = E.hudScale()
 
     UIJuice.renderGains(dt, s, winW, winH)
     UIJuice.renderBanners(dt, s, winW)
