@@ -2,7 +2,7 @@
 ---
 --- Owns:
 ---   1. Exclusive top-level UI modes (`flight`, `system_map`, `galaxy_map`,
----      `station`, `paused`, `controls`, `settings`) via `Shared.Helpers.StateMachine`.
+---      `meridian_log`, `station`, `paused`, `controls`, `settings`) via `Shared.Helpers.StateMachine`.
 ---   2. Registered flight overlays (`debug_menu`, `confirmation`,
 ---      `fleet_order_wheel`, `overview_menu`, `targets_menu`, `context_menu`,
 ---      `show_info`, `drawer_tab`, `overview`, `message_log`) with one
@@ -28,6 +28,7 @@ local Mode = {
     Flight    = "flight",
     SystemMap = "system_map",
     GalaxyMap = "galaxy_map",
+    MeridianLog = "meridian_log",
     Station   = "station",
     Paused    = "paused",
     Controls  = "controls",
@@ -39,6 +40,7 @@ local TRANSITIONS = {
     [Mode.Flight] = {
         [Mode.SystemMap] = true,
         [Mode.GalaxyMap] = true,
+        [Mode.MeridianLog] = true,
         [Mode.Station]   = true,
         [Mode.Paused]    = true,
     },
@@ -46,18 +48,28 @@ local TRANSITIONS = {
         [Mode.Flight]    = true,
         [Mode.SystemMap] = true,
         [Mode.GalaxyMap] = true,
+        [Mode.MeridianLog] = true,
         [Mode.Paused]    = true,
     },
     [Mode.SystemMap] = {
         [Mode.Flight]    = true,
         [Mode.Station]   = true,
         [Mode.GalaxyMap] = true,
+        [Mode.MeridianLog] = true,
         [Mode.Paused]    = true,
     },
     [Mode.GalaxyMap] = {
         [Mode.Flight]    = true,
         [Mode.Station]   = true,
         [Mode.SystemMap] = true,
+        [Mode.MeridianLog] = true,
+        [Mode.Paused]    = true,
+    },
+    [Mode.MeridianLog] = {
+        [Mode.Flight]    = true,
+        [Mode.Station]   = true,
+        [Mode.SystemMap] = true,
+        [Mode.GalaxyMap] = true,
         [Mode.Paused]    = true,
     },
     [Mode.Paused] = {
@@ -105,7 +117,7 @@ UiOverlayCoordinator.TRANSITIONS = TRANSITIONS
 ---@param mode string
 ---@return boolean
 local function isMapMode(mode)
-    return mode == Mode.SystemMap or mode == Mode.GalaxyMap
+    return mode == Mode.SystemMap or mode == Mode.GalaxyMap or mode == Mode.MeridianLog
 end
 
 ---@return UiOverlayDescriptor[]
@@ -409,16 +421,23 @@ function UiOverlayCoordinator:isGalaxyMapOpen()
 end
 
 ---@return boolean
+function UiOverlayCoordinator:isMeridianLogOpen()
+    return self.fsm:is(Mode.MeridianLog)
+end
+
+---@return boolean
 function UiOverlayCoordinator:isMapOpen()
     return isMapMode(self.fsm:get())
 end
 
---- Numeric map mode for MapFrame and cycling (0 = none, 1 = system, 2 = galaxy).
+--- Numeric map mode for MapFrame and cycling (0 = none, 1 = system, 2 = galaxy,
+--- 3 = the Meridian Log).
 ---@return integer
 function UiOverlayCoordinator:getMapMode()
     local mode = self.fsm:get()
     if mode == Mode.SystemMap then return 1 end
     if mode == Mode.GalaxyMap then return 2 end
+    if mode == Mode.MeridianLog then return 3 end
     return 0
 end
 
@@ -639,13 +658,23 @@ function UiOverlayCoordinator:openGalaxyMap()
     CursorManager:free()
 end
 
---- Open a map by numeric mode (1 = 2D system map, 2 = galaxy map, 0 = close).
+--- The Meridian Log: the hidden places found, as a star chart.
+function UiOverlayCoordinator:openMeridianLog()
+    if not self.fsm:to(Mode.MeridianLog, "open meridian log") then return end
+    require("UI.MeridianChart").open()
+    CursorManager:free()
+end
+
+--- Open a map by numeric mode (1 = 2D system map, 2 = galaxy map, 3 = the
+--- Meridian Log, 0 = close).
 ---@param mode integer
 function UiOverlayCoordinator:setMapMode(mode)
     if mode == 1 then
         self:openSystemMap()
     elseif mode == 2 then
         self:openGalaxyMap()
+    elseif mode == 3 then
+        self:openMeridianLog()
     else
         self:closeMap()
     end

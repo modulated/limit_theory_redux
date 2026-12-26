@@ -497,7 +497,7 @@ do
     ---@return Galaxy
     local function network(pairsOf)
         ---@type Galaxy
-        local galaxy = { systems = {}, links = {}, radius = 1 }
+        local galaxy = { name = "Test", systems = {}, links = {}, radius = 1 }
         for id = 1, 3 do
             galaxy.systems[id] = { id = id, name = "S" .. id, seed = id, position = Position(id, 0, 0), links = {} }
         end

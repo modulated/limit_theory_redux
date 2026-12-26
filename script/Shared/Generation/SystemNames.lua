@@ -6,6 +6,7 @@ local WrittenNames = require("Shared.Generation.WrittenNames")
 --- they hoped.
 ---@class (exact) SystemNames
 ---@field gateWorld fun(rng: RNG): string, string
+---@field galaxy fun(seed: GameSeed): string
 ---@field draw fun(rng: RNG, used: table<string, boolean>): string
 local SystemNames = {}
 
@@ -30,6 +31,16 @@ local SAINTS_OWN = { "Rest", "Door", "Lamp", "Vigil", "Patience", "Silence" }
 local COUNTED = { "First", "Third", "Fifth", "Seventh", "Eighth", "Twelfth", "Quiet", "Unspoken" }
 local COUNTED_THINGS = { "Mercy", "Vigil", "Candle", "Bell", "Harbour", "Lesson" }
 
+-- A galaxy goes by what the first crews to cross it called it
+local GALAXY_LOOKS = {
+    "Long", "Drowned", "Pale", "Sleepless", "Crooked", "Hollow", "Slow", "Lantern", "Ember", "Ninefold", "Quiet",
+    "Tilted", "Smoking", "Patient", "Hidden", "Ashen", "Glass", "Sunken", "Wandering", "Unlit", "Silver", "Bright",
+}
+local GALAXY_THINGS = {
+    "Wheel", "Spiral", "Hearth", "Tide", "Veil", "Lantern", "River", "Crown", "Loom", "Harbour", "Garland", "Mirror",
+    "Procession", "Shoal", "Meridian", "Thread", "Orchard", "Choir", "Wake", "Stair",
+}
+
 ---@param rng RNG
 ---@param list string[]
 ---@return string
@@ -42,6 +53,21 @@ local function pick(rng, list) return list[rng:getInt(1, #list)] end
 function SystemNames.gateWorld(rng)
     local first = pick(rng, OLD_FIRST)
     return first .. pick(rng, OLD_LAST), first
+end
+
+--- What a game's galaxy is called: "The Drowned Wheel", "Ansgar's Lantern",
+--- "The Vael Shoal".
+---@param seed GameSeed the galaxy's
+---@return string
+function SystemNames.galaxy(seed)
+    local rng = RNG.Create(seed + 7310429)
+    local kind, thing = rng:getUniform(), pick(rng, GALAXY_THINGS)
+    if kind < 0.2 then return pick(rng, SAINTS) .. "'s " .. thing end
+    if kind < 0.45 then return "The " .. pick(rng, OLD_FIRST) .. " " .. thing end
+    local look = pick(rng, GALAXY_LOOKS)
+    -- (no Lantern Lantern)
+    while look == thing do look = pick(rng, GALAXY_LOOKS) end
+    return "The " .. look .. " " .. thing
 end
 
 ---@param rng RNG

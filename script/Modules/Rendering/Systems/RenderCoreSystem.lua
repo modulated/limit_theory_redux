@@ -1376,6 +1376,9 @@ function RenderCoreSystem:deferredLighting()
             if light.dir then
                 p.spotDirCone.x, p.spotDirCone.y, p.spotDirCone.z = light.dir.x, light.dir.y, light.dir.z
                 p.spotDirCone.w = light.cone or 0.8
+            else
+                p.spotDirCone.x, p.spotDirCone.y, p.spotDirCone.z = 0, 0, 0
+                p.spotDirCone.w = light.flood or 0
             end
             if entry.w then
                 pass:setScissor(entry.x, entry.y, entry.w, entry.h)

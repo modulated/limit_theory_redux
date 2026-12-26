@@ -399,7 +399,10 @@ end
 --- The log's first line, and the ship's greeting, on a new game and on a load.
 ---@param returning boolean a saved game loaded
 function Meridian:welcome(returning)
-    self:logMessage(string.format("Welcome to Meridian, %s.", self.pilotName or "pilot"), { 0.6, 0.9, 1.0 })
+    local where = self.galaxy and self.galaxy.name or "Meridian"
+    -- (in the middle of a line: "the Drowned Wheel")
+    if where:sub(1, 4) == "The " then where = "the " .. where:sub(5) end
+    self:logMessage(string.format("Welcome to %s, %s.", where, self.pilotName or "pilot"), { 0.6, 0.9, 1.0 })
     D.ShipVoice.play(returning and "welcome_back" or "welcome_aboard")
 end
 

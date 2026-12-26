@@ -252,7 +252,7 @@ local function buildGalaxy(count)
     end
 
     ---@type Galaxy
-    return { systems = systems, links = links, radius = 120 * math.sqrt(count) }
+    return { name = "Bench", systems = systems, links = links, radius = 120 * math.sqrt(count) }
 end
 
 --- Build a reusable set of MapLabel descriptors for a map frame.

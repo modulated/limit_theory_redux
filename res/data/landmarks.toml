@@ -1,0 +1,116 @@
+# The places a galaxy hides (Modules/Exploration/Managers/Landmarks). Every
+# galaxy holds all of them, in different systems each time. Nothing points to
+# one before it is found; found, it has a page in the Meridian Log.
+#
+#   id      what its scene is filed under (Modules/Exploration/LandmarkScenes),
+#           and its picture (res/tex2d/landmark/<id>.png)
+#   name    what it is called once found
+#   line    its line in the log
+#   figure  its constellation on the log's chart: lines of x, y, x, y...,
+#           y down, within 90 either way of its star
+#   radius  how big it is, in game units (10 km each): the autopilot stops
+#           outside it, and flying this close to its edge finds it
+#   belt    it lies in an asteroid belt, where its system has one
+#   word    the lore word (lore.toml) finding it changes, for good
+#   text    what that word's card says from then on: about as long as before,
+#           and nearer the truth. What the warp is, none of them settles.
+
+[settings]
+detect_range   = 2500000  # how far off a plain hull hears one's signal, game units
+identify_range = 200000   # inside this, the sensors have its exact place
+stream_range   = 60000    # built inside this distance, taken down 1.4 times as far off
+# How far from the gate, planet or field it lies by, as shares of detect_range.
+# Its signal reaches that far even for the weakest hull there is.
+near           = 0.30
+far            = 0.62
+
+[[place]]
+id = "longTable"
+name = "The Long Table"
+line = "Forty old hulls in a perfect ring, noses inward, engines cold. Nothing has been taken from them."
+figure = [[0, -54, 42, -34, 53, 12, 23, 49, -23, 49, -53, 12, -42, -34, 0, -54], [0, -54, 0, -34], [42, -34, 27, -21], [53, 12, 33, 8], [23, 49, 15, 31], [-23, 49, -15, 31], [-53, 12, -33, 8], [-42, -34, -27, -21]]
+radius = 0.6
+word = "The Answering"
+text = "One hour, 500 years ago, when every navigator awake stopped to listen. The recordings hold 40,000 voices saying one word in step. The survivors were not refusing to answer: the word was “Nothing.”"
+
+[[place]]
+id = "litHouse"
+name = "The Lit House"
+line = "A station with every window lit and no way to dock."
+figure = [[-14, 60, -14, -40, 0, -70, 14, -40, 14, 60], [-50, 60, 50, 60], [-14, 10, -40, 30, -40, 60], [14, 10, 40, 30, 40, 60]]
+radius = 6.5
+word = "The Quiet House"
+text = "Where the Vesperate sends a navigator once something in the warp starts to answer back. Some have been sealed for a century. The lights still go on every evening."
+
+[[place]]
+id = "firstHouse"
+name = "The First House"
+line = "A small round ruin, older than any realm. Its hatches open only from the outside."
+figure = [[-46, -20, 0, -36, 46, -20, 46, 26, 0, 42, -46, 26, -46, -20], [-46, -20, 0, -4, 46, -20], [0, -4, 0, 42]]
+radius = 0.3
+word = "The Vesperate"
+text = "The navigators' guild, founded by those who lived through the Answering. It trains navigators, licenses them and hunts the rest. Its first house was not a school: the hatches open only from the outside."
+
+[[place]]
+id = "queue"
+name = "The Queue"
+line = "Small ships in a line, waiting where there is no gate, thick with dust. Stop at the end and the line moves up by one."
+figure = [[-78, 14, -62, 6, -46, -2], [-30, -10, -14, -18, 2, -26], [18, -34, 34, -42, 50, -50], [-78, 14, -70, 26], [-46, -2, -38, 10], [-30, -10, -22, 2], [2, -26, 10, -14], [18, -34, 26, -22], [50, -50, 58, -38]]
+radius = 0.7
+word = "Ansgar"
+text = "A system on the rim, sealed 14 years ago with 11 million people inside. It still pays its taxes, to the day. The sum is always for 11 million and one."
+
+[[place]]
+id = "letterBarge"
+name = "The Letter Barge"
+line = "A burst hold, and thousands of pale sheets turning in the light."
+figure = [[-80, 0, -40, -18, -6, -10, -10, 16, -48, 22, -80, 0], [-6, -10, 40, -36, 88, -30], [-10, 16, 36, 26, 84, 44], [12, 2, 62, 4]]
+radius = 0.4
+word = "The levy"
+text = "Every world owes the Vesperate its gifted children. The yearly letters are all in one handwriting. It belongs to a girl taken in the first levy, nearly 500 years ago."
+
+[[place]]
+id = "twin"
+name = "The Twin"
+line = "A wreck of the ship you are flying, with your ship's name on it. It is a century old."
+figure = [[-70, 24, -8, -4, 44, -30], [-70, 24, -20, 34, 44, -30], [-8, -4, -20, 34], [44, -30, 78, -44]]
+radius = 0.15
+word = "Caller"
+text = "A ship you know, holding still, with every light on. Its words are the last that ship ever sent, and it strikes whoever comes close. A full scan from further off exposes it first."
+
+[[place]]
+id = "emptyChair"
+name = "The Empty Chair"
+line = "A navigator's pod, adrift and still sending. It goes quiet as you come near."
+figure = [[-24, -58, -20, 4, 26, 8], [-20, 4, -24, 46], [26, 8, 26, 48], [-22, -20, 20, -14, 26, 8]]
+radius = 0.12
+word = "Navigator"
+text = "One of the few the warp can feel. In a crossing, a navigator holds a pocket of our world around the ship, and something leans on it. The rule against replying was written after one did."
+
+[[place]]
+id = "twoLamps"
+name = "Two Lamps"
+line = "A Proctor's ship moored to a tiny wreck, one lamp lit on each. Nobody is aboard either."
+figure = [[-66, -10, -50, -36, -34, -10, -50, 12, -66, -10], [36, 4, 52, -22, 68, 4, 52, 28, 36, 4], [-34, -10, 0, 22, 36, 4]]
+radius = 0.15
+word = "Proctor"
+text = "A hunter for the Vesperate, courteous and relentless. Most were strays, caught young and offered a choice. They come for the stray aboard and not for you, and will say so once."
+
+[[place]]
+id = "mender"
+name = "The Mender"
+line = "A wreck that is repairing itself, badly. Each time you look back, a plate has moved."
+figure = [[-70, 10, -30, -20, 10, -14, 24, 14, -20, 28, -70, 10], [40, -30, 62, -18], [44, 24, 70, 34], [34, -4, 74, 4]]
+radius = 0.2
+word = "Husk"
+text = "A lost ship, flying wrong, with no heat inside. Its log is still being written, and the handwriting is improving. Gravity weakens it, as it does everything that comes out of a rift."
+
+[[place]]
+id = "hollow"
+name = "The Hollow"
+line = "A perfect sphere of nothing in the middle of a belt. No rock or dust drifts into it."
+figure = [[-30, -46, 6, -56, 42, -36], [56, -2, 46, 34, 12, 54], [-24, 48, -52, 22, -54, -16], [-74, -30, -62, -44], [70, 26, 78, 6]]
+radius = 0.9
+belt = true
+word = "Attendant"
+text = "A tall upright figure, at a distance that never changes. It closes the largest rifts, and nothing has ever come out of one it closed. Everyone in its reach is gone. Hurt it badly enough, and it has to begin again."

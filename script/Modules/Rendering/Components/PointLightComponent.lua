@@ -30,6 +30,7 @@ end
 ---@field intensity number
 ---@field enabled boolean
 ---@field sources PointLightSource[]|nil
+---@field flood number|nil how much more than other lights it may light a hull (light_block.glsl)
 local PointLightComponent = Subclass("PointLightComponent", Component, initPointLightComponent)
 
 ---@class (exact) PointLightComponent

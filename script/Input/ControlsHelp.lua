@@ -44,6 +44,7 @@ local KEY_NAMES = {
     GamepadSelect = "Back", GamepadStart = "Start", GamepadMode = "Guide",
     GamepadDPadUp = "D-pad up", GamepadDPadDown = "D-pad down",
     GamepadDPadLeft = "D-pad left", GamepadDPadRight = "D-pad right",
+    KeyboardSemicolon = ";",
     -- Non-keyboard OS exit event: hidden from the Controls screen key list.
     SystemExit = "",
 }

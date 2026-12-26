@@ -51,7 +51,7 @@ Custom.systems = {
 ---@type (CustomOption|{ min: integer, max: integer })[]
 Custom.galaxySizes = {
     { name = "Small", min = 5, max = 7, description = "5 to 7 star systems." },
-    { name = "Medium", min = 10, max = 16, description = "10 to 16 star systems." },
+    { name = "Medium", min = 12, max = 18, description = "12 to 18 star systems." },
     { name = "Large", min = 20, max = 26, description = "20 to 26 star systems." },
 }
 
