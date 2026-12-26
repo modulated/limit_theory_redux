@@ -26,6 +26,7 @@
 ---@field public Audio_PlayExplosion fun(p1: Audio|nil, size: number, seed: number, volume: number, distance: number, pan: number)
 ---@field public Audio_PlaySfx fun(p1: Audio|nil, kind: string|ffi.cdata*|nil, volume: number)
 ---@field public Audio_PlaySfxSpatial fun(p1: Audio|nil, kind: string|ffi.cdata*|nil, volume: number, pitch: number, distance: number, pan: number)
+---@field public Audio_PlayStationAudio fun(p1: Audio|nil, archetype: string|ffi.cdata*|nil, volume: number): boolean
 ---@field public Audio_PlayWeapon fun(p1: Audio|nil, family: string|ffi.cdata*|nil, calibre: number, pitch: number, seed: number, volume: number, distance: number, pan: number)
 ---@field public Audio_SetFlightAudioState fun(p1: Audio|nil, flight: number, boost: number, charge: number, travel: number, well: number, docked: number)
 ---@field public Audio_SetFlightAudioTimbre fun(p1: Audio|nil, timbre: number)
@@ -39,6 +40,7 @@
 ---@field public Audio_StartProceduralMusic fun(p1: Audio|nil, volume: number): boolean
 ---@field public Audio_StopFlightAudio fun(p1: Audio|nil)
 ---@field public Audio_StopProceduralMusic fun(p1: Audio|nil)
+---@field public Audio_StopStationAudio fun(p1: Audio|nil)
 ---@field public BindGroupDesc_Create fun(shader: Shader|nil, group: number): BindGroupDesc
 ---@field public BindGroupDesc_Free fun(p1: BindGroupDesc|nil)
 ---@field public BindGroupDesc_Texture fun(p1: BindGroupDesc|nil, name: string|ffi.cdata*|nil, view: TexView|nil, sampler: number)

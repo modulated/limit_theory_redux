@@ -395,3 +395,32 @@ pub fn tail_fade(t: f32, duration: f32, share: f32) -> f32 {
         (1.0 - x) * (1.0 - x)
     }
 }
+
+/// Write a sound out as a WAV file (16-bit stereo), to listen to.
+#[cfg(test)]
+pub fn write_wav(
+    path: &std::path::Path,
+    rate: u32,
+    frames: impl ExactSizeIterator<Item = (f32, f32)>,
+) {
+    let data_len = (frames.len() * 4) as u32;
+    let mut bytes = Vec::with_capacity(44 + data_len as usize);
+    bytes.extend_from_slice(b"RIFF");
+    bytes.extend_from_slice(&(36 + data_len).to_le_bytes());
+    bytes.extend_from_slice(b"WAVEfmt ");
+    bytes.extend_from_slice(&16u32.to_le_bytes());
+    bytes.extend_from_slice(&1u16.to_le_bytes()); // PCM
+    bytes.extend_from_slice(&2u16.to_le_bytes()); // stereo
+    bytes.extend_from_slice(&rate.to_le_bytes());
+    bytes.extend_from_slice(&(rate * 4).to_le_bytes());
+    bytes.extend_from_slice(&4u16.to_le_bytes());
+    bytes.extend_from_slice(&16u16.to_le_bytes());
+    bytes.extend_from_slice(b"data");
+    bytes.extend_from_slice(&data_len.to_le_bytes());
+    for (l, r) in frames {
+        for v in [l, r] {
+            bytes.extend_from_slice(&((v.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes());
+        }
+    }
+    std::fs::write(path, bytes).expect("written");
+}

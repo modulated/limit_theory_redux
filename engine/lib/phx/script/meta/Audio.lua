@@ -91,6 +91,17 @@ function Audio:startFlightAudio(volume) end
 -- Fade out and stop the continuous procedural flight soundscape.
 function Audio:stopFlightAudio() end
 
+-- Sound the inside of a station docked at, by its archetype: starts it, or
+-- with the same one playing only sets its volume (0..1.5). Another in
+-- place of it fades across.
+---@param archetype string
+---@param volume number
+---@return boolean
+function Audio:playStationAudio(archetype, volume) end
+
+-- Fade out the inside of the station (idempotent).
+function Audio:stopStationAudio() end
+
 -- Set the continuous flight soundscape volume (0..1.5).
 ---@param volume number
 function Audio:setFlightAudioVolume(volume) end

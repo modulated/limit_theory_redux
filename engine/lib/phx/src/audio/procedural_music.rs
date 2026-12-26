@@ -2427,30 +2427,12 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
 
         fn render(name: &str, dir: &std::path::Path, sound: &mut ProceduralMusicSound, secs: f32) {
-            let dt = 1.0 / 44_100.0;
             let n = (secs * 44_100.0) as usize;
-            let mut data = Vec::with_capacity(n * 4);
-            for _ in 0..n {
-                let f = sound.process_sample(dt);
-                for v in [f.left, f.right] {
-                    data.extend_from_slice(&((v.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes());
-                }
-            }
-            let mut wav = Vec::with_capacity(44 + data.len());
-            wav.extend_from_slice(b"RIFF");
-            wav.extend_from_slice(&(36 + data.len() as u32).to_le_bytes());
-            wav.extend_from_slice(b"WAVEfmt ");
-            wav.extend_from_slice(&16u32.to_le_bytes());
-            wav.extend_from_slice(&1u16.to_le_bytes()); // PCM
-            wav.extend_from_slice(&2u16.to_le_bytes()); // stereo
-            wav.extend_from_slice(&44_100u32.to_le_bytes());
-            wav.extend_from_slice(&(44_100u32 * 4).to_le_bytes());
-            wav.extend_from_slice(&4u16.to_le_bytes());
-            wav.extend_from_slice(&16u16.to_le_bytes());
-            wav.extend_from_slice(b"data");
-            wav.extend_from_slice(&(data.len() as u32).to_le_bytes());
-            wav.extend_from_slice(&data);
-            std::fs::write(dir.join(format!("{name}.wav")), wav).unwrap();
+            let frames = (0..n).map(|_| {
+                let f = sound.process_sample(1.0 / 44_100.0);
+                (f.left, f.right)
+            });
+            super::super::dsp::write_wav(&dir.join(format!("{name}.wav")), 44_100, frames);
         }
 
         for movement in 0..EXPLORE_MOVEMENTS.len() {
