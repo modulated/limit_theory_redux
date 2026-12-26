@@ -1332,7 +1332,9 @@ end
 
 -- Deferred lighting pass: global environment + directional + point lights
 -- accumulate in one pass (additive pipelines after the global term), then
--- composite with albedo
+-- composite with albedo. Every buffer is read a pixel at a time: at a hull's edge
+-- the least blend with the sky behind it, as good as endlessly far, is a distance
+-- no light can be worked out for (it came out as black specks)
 function RenderCoreSystem:deferredLighting()
     local buffer0 = self.buffers[Enums.BufferName.buffer0]   -- albedo
     local buffer1 = self.buffers[Enums.BufferName.buffer1]   -- normals/material
@@ -1348,8 +1350,7 @@ function RenderCoreSystem:deferredLighting()
     local globalShader = Cache.Shader('fullscreen_ray', 'light/global')
     pass:setPipeline(Pipelines.get(globalShader, FullscreenState))
     -- texNormalMat, texDepth, texAlbedo (ship hulls: include/ship_brdf.glsl)
-    pass:setInputs(normalMat, Samplers.LinearClamp, depth, Samplers.LinearClamp,
-        buffer0:mipView(0), Samplers.LinearClamp)
+    pass:setInputs(normalMat, Samplers.Point, depth, Samplers.Point, buffer0:mipView(0), Samplers.Point)
     pass:drawFullscreen()
 
     -- 2. Directional lights (star - no distance falloff, like the sun)
@@ -1404,9 +1405,9 @@ function RenderCoreSystem:deferredLighting()
     local compShader = Cache.Shader('fullscreen_ray', 'light/composite')
     pass:setPipeline(Pipelines.get(compShader, FullscreenState))
     pass:setInputs(
-        buffer0:mipView(0), Samplers.LinearClamp, -- texAlbedo
-        depth, Samplers.LinearClamp,              -- texDepth
-        buffer2:mipView(0), Samplers.LinearClamp) -- texLighting
+        buffer0:mipView(0), Samplers.Point, -- texAlbedo
+        depth, Samplers.Point,              -- texDepth
+        buffer2:mipView(0), Samplers.Point) -- texLighting
     pass:drawFullscreen()
     pass:finish()
 
