@@ -995,6 +995,7 @@ function Meridian:hailTarget(demandCargo)
     end
 
     if require("Modules.NPC.RiftHunters").answer(self, record) then return end
+    if require("Modules.NPC.BountyTricks").answer(self, record) then return end
 
     local contract = BountyBoard:contractOn(record)
     local bucketKey = "generic"

@@ -296,6 +296,7 @@ function Meridian:resetGalaxy()
     require("Modules.NPC.StrayRaids").reset()
     require("Modules.NPC.RiftEntities").reset()
     require("Modules.NPC.RiftHunters").reset()
+    require("Modules.NPC.BountyTricks").reset()
     require("Modules.NPC.Hunts").reset()
     require("Modules.NPC.Residents").reset()
     LootSystem.waiting = nil
@@ -537,6 +538,7 @@ function Meridian:destroyScene(keepShip)
     EnginePlumeSystem:clear()
     -- Bounty targets remembered (where, how hurt) before their ships go
     BountyBoard:leaveSystem(self)
+    require("Modules.NPC.BountyTricks").clear()
     -- An escort under way here ends with the system
     for _, m in ipairs(ContractBoard:leaveSystem(self)) do self:notify(m.text, m.color) end
     if self.npcs then

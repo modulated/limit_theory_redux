@@ -19,6 +19,20 @@ In order: each step builds on the one before.
    - [ ] **Material mastery:** recipe mastery makes runs faster and cheaper to rent; let it also
          reduce the materials a run uses.
 
+2. **Agreed with the owner, in this order.**
+   - [ ] **Story fragments and exploring.** Story is told by places, never by dialogue or a quest
+         log, and never blocks sandbox play. Finding a fragment replaces a lore tooltip with a
+         truer one of the same length (2-3 sentences, a small flame mark), in any order, a
+         different set each game. Places are their own reward: strange sights, places that do
+         something, natural spectacle; no markers, no reward screen, no data to sell. The owner
+         edits the list of places and lines first.
+   - [ ] **Station backgrounds:** a picture behind the docked screen for each station type (trade
+         hub, shipyard, refinery, outpost, hideout), a few variations each, picked from a concept
+         board; then sounds to match.
+   - [ ] **Crew a spare hull:** give a parked ship to a pilot for a lower fee and wage than a hired
+         one. Its hold, mining gear and guns decide how well it does; it is lost if destroyed.
+   - [ ] *Later:* boarding ships; passengers.
+
 ## 2. Performance
 
 - [ ] **Stutter in the first 10 s of a new game** *(earmarked; performance work is on hold)*.

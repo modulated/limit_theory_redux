@@ -79,6 +79,10 @@ lawful station or a security patrol, or opens fire. The search area round
 it grows with the sighting's age; the HUD's guide and the maps point at the
 sighting, not at the ship.
 
+A target that cloaks (`BountyTricks`) is a signal again among false copies of
+itself, each with a track of its own. A pulse near it finds the real one; a
+scan of a copy proves it false and drops it.
+
 A pirate hideout (`PirateIntel`) passes for an ordinary station. Pirates
 flying plunder home and pirate merchants leave an ion trail
 (`Config.game.sensors.trails`): orange dots that fade over minutes, which

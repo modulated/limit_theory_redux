@@ -44,6 +44,16 @@ local ShipNames = require("Shared.Generation.ShipNames")
 ---@field wins integer
 ---@field posted boolean|nil on the board this system visit
 
+--- What a target does besides shoot, and what a hunt may turn out to be
+--- (Modules/NPC/BountyTricks).
+---@alias BountyTrick "vanish"|"help"|"traps"
+---@alias BountyEvent "bribe"|"caught"|"setup"
+
+--- A target the player took a bribe from, who means to pay it back.
+---@class (exact) BountyDebt
+---@field callsign string
+---@field tier integer
+
 --- A bounty on the board, and the same record once taken (a contract).
 ---@class (exact) BountyContract
 ---@field tier integer
@@ -74,6 +84,7 @@ local ShipNames = require("Shared.Generation.ShipNames")
 ---@field offense string|nil deterministic crime summary from comms.toml
 ---@field tauntKey string|nil deterministic taunt seed key
 ---@field nemesisRemark string|nil deterministic nemesis remark when nemesis is present
+---@field event BountyEvent|nil what the hunt will turn out to be (Modules/NPC/BountyTricks), until it has
 ---@field warState string|nil active border-war tag when posted ("raided"|"captured"|"contested"|"atWar")
 
 --- How a bounty target shows to the sensors now.
@@ -97,12 +108,14 @@ local ShipNames = require("Shared.Generation.ShipNames")
 ---@field hull number|nil
 ---@field spot { x: number, y: number, z: number }|nil
 ---@field nemesis string|nil
+---@field event BountyEvent|nil
 
 ---@class (exact) BountyBoardSave
 ---@field vouchers BountyVoucher[]
 ---@field commendations integer
 ---@field kills integer
 ---@field nemeses BountyNemesis[]
+---@field debts BountyDebt[]
 ---@field contracts BountyContractSave[]
 
 ---@class (exact) BountyVoucher
@@ -133,8 +146,10 @@ local ShipNames = require("Shared.Generation.ShipNames")
 ---@field commendations integer
 ---@field kills integer
 ---@field nemeses table<string, BountyNemesis>
+---@field debts BountyDebt[]
 ---@field refillAt number
 ---@field tier fun(index: integer): BountyTierConfig
+---@field tricksOf fun(offer: { callsign: string, tier: integer, nemesis: BountyNemesis|nil }): BountyTrick[]
 ---@field shipClass fun(index: integer): string
 ---@field escortSummary fun(index: integer): string
 ---@field tierColor fun(index: integer|nil): number[]
@@ -160,6 +175,8 @@ local BountyBoard = {
     kills = 0,
     ---@type table<string, BountyNemesis> callsign -> nemesis
     nemeses = {},
+    ---@type BountyDebt[]
+    debts = {},
     refillAt = 0,        -- sim time before which an emptied slot is not refilled
 }
 
@@ -190,6 +207,35 @@ local TIER_COLORS = {
 ---@field health number|nil
 ---@field shield number|nil
 
+--- Config.game.bounties.tricks: distances in game units, hulls as shares.
+---@class (exact) BountyTricksConfig
+---@field reach number how close the player is for any of it
+---@field perTier integer[] how many a target of each tier has
+---@field vanish { hull: number, lasts: number, every: number, times: integer, copies: integer, drift: number, away: number, pulseReach: number }
+---@field help { hull: number, takes: number, ships: integer, distance: number }
+---@field traps BountyTrapsConfig
+
+---@class (exact) BountyTrapsConfig
+---@field hull number it starts dropping mines
+---@field every number seconds between them
+---@field count integer
+---@field reach number how close the player is for it to bother
+---@field arms number seconds before a mine is live
+---@field wakes number how close a ship is when it creeps after it
+---@field speed number
+---@field blast number how close it goes off
+---@field damage number share of a ship's full shield and hull
+---@field lasts number
+---@field size number
+---@field coverHull number it runs for cover
+---@field coverReach number
+
+---@class (exact) BountyEventsConfig
+---@field chance number that a posted hunt has one
+---@field bribe { hull: number, stands: number, share: number, owes: number, repayHull: number, helps: number }
+---@field caught { reach: number, distance: number, rivals: integer, freighterHull: number, thanks: number, standing: number }
+---@field setup { reach: number, ships: integer, reward: number }
+
 ---@class (exact) BountyBoardConfig
 ---@field maxOffers integer
 ---@field maxContracts integer
@@ -205,6 +251,8 @@ local TIER_COLORS = {
 ---@field wander { interval: number, chance: number }
 ---@field requisitionPrice table<string, integer>
 ---@field revenge { minHostility: integer, interval: { min: number, max: number }, distance: number }
+---@field tricks BountyTricksConfig
+---@field events BountyEventsConfig
 ---@field tiersByHostility table<integer, integer[]>
 ---@field tiers BountyTierConfig[]
 
@@ -220,6 +268,25 @@ function BountyBoard.tier(index)
     ---@type BountyTierConfig[]
     local tiers = cfg().tiers
     return tiers[math.max(1, math.min(#tiers, index or 1))]
+end
+
+local TRICKS = { "vanish", "help", "traps" } ---@type BountyTrick[]
+local EVENTS = { "bribe", "caught", "setup" } ---@type BountyEvent[]
+
+--- What a target does besides shoot: always the same for a name, so one
+--- that comes back does what it did before. A nemesis has one more.
+---@param offer { callsign: string, tier: integer, nemesis: BountyNemesis|nil }
+---@return BountyTrick[]
+function BountyBoard.tricksOf(offer)
+    local perTier = cfg().tricks.perTier
+    local count = (perTier[offer.tier] or perTier[#perTier] or 0) + (offer.nemesis and 1 or 0)
+    local first = Comms.hash("trick:" .. offer.callsign)
+    ---@type BountyTrick[]
+    local out = {}
+    -- (from the first one on, forward or backward: every pair can come up)
+    local way = math.floor(first / 3) % 2 == 0 and 1 or 2
+    for i = 0, math.min(count, #TRICKS) - 1 do out[#out + 1] = TRICKS[(first + i * way) % 3 + 1] end
+    return out
 end
 
 --- The ship archetype / hull class label for a bounty tier (e.g. "Pirate cruiser").
@@ -328,6 +395,7 @@ function BountyBoard:reset()
     self.commendations = 0
     self.kills = 0
     self.nemeses = {}
+    self.debts = {}
     self.refillAt = 0
 end
 
@@ -644,6 +712,22 @@ function BountyBoard.buildDossier(game, offer)
     return offer
 end
 
+--- Where a target waits: anywhere pirates do, or among asteroids if it is
+--- one that fights from cover.
+---@param game Meridian
+---@param callsign string
+---@param tierIndex integer
+---@param nemesis BountyNemesis|nil
+---@return NpcPoint|nil spot
+local function hidingPlace(game, callsign, tierIndex, nemesis)
+    for _, trick in ipairs(BountyBoard.tricksOf({ callsign = callsign, tier = tierIndex, nemesis = nemesis })) do
+        local places = trick == "traps" and game.npcs.places
+        local spot = places and require("Modules.NPC.Jobs.Think").lurkSpot(places, random())
+        if spot then return spot end
+    end
+    return game.npcs:startingSpot("pirate")
+end
+
 --- Put an offer up: where the target lurks (here, or another system: it is
 --- placed there when the player arrives), its tier, its worth.
 ---@param where integer|nil the system (default here)
@@ -661,8 +745,9 @@ function BountyBoard:post(game, tierIndex, callsign, nemesis, where, warCtx)
     ---@type string|nil
     local area
     if where == here then
-        spot = game.npcs:startingSpot("pirate")
+        spot = hidingPlace(game, callsign, tierIndex, nemesis)
         if not spot then return nil end
+        -- (that it is among asteroids would give its trick away)
         area = game:areaOf(spot)
     else
         local jumps = BountyBoard.jumpsBetween(game.galaxy, here, where) or 0
@@ -691,6 +776,7 @@ function BountyBoard:post(game, tierIndex, callsign, nemesis, where, warCtx)
         nemesis = nemesis,
         postedAt = game.simTime or 0,
         warState = warState,
+        event = random():getUniform() < cfg().events.chance and EVENTS[random():getInt(1, #EVENTS)] or nil,
     }
     BountyBoard.buildDossier(game, offer)
     if warCtx and warCtx.attackerName and offer.offense and not offer.offense:find(warCtx.attackerName, 1, true) then
@@ -746,7 +832,7 @@ function BountyBoard:enterSystem(game)
                 local gate = JumpGateSystem:gateTo(game.gateWatch, c.arrivedFrom)
                 if gate then spot = game.npcs:near(gate.position, gate.radius * 6) end
             end
-            c.spot = spot or game.npcs:startingSpot("pirate")
+            c.spot = spot or hidingPlace(game, c.callsign, c.tier, c.nemesis)
             if c.spot then
                 c.record = game:spawnBountyTarget(c)
                 if c.record and (c.hull or 1) < 1 then
@@ -1143,9 +1229,13 @@ function BountyBoard:snapshot()
                 arrivedFrom = k.arrivedFrom, expiresAt = k.expiresAt, hull = k.hull,
                 spot = k.spot and { x = k.spot.x, y = k.spot.y, z = k.spot.z } or nil,
                 nemesis = k.nemesis and k.nemesis.callsign or nil,
+                event = k.event,
             }
         end
     end
+    ---@type BountyDebt[]
+    local debts = {}
+    for i, d in ipairs(self.debts) do debts[i] = { callsign = d.callsign, tier = d.tier } end
     ---@type BountyVoucher[]
     local vouchers = {}
     for _, v in ipairs(self.vouchers) do
@@ -1157,6 +1247,7 @@ function BountyBoard:snapshot()
         commendations = self.commendations,
         kills = self.kills,
         nemeses = nemeses,
+        debts = debts,
         contracts = contracts,
     }
 end
@@ -1175,6 +1266,7 @@ function BountyBoard:restore(state)
     for _, n in ipairs(state.nemeses) do
         self.nemeses[n.callsign] = { callsign = n.callsign, tier = n.tier, escapes = n.escapes, wins = n.wins }
     end
+    for i, d in ipairs(state.debts) do self.debts[i] = { callsign = d.callsign, tier = d.tier } end
     -- The contracts under way (built when the player is in their system)
     for _, k in ipairs(state.contracts) do
         local tier = k.tier
@@ -1185,6 +1277,7 @@ function BountyBoard:restore(state)
             arrivedFrom = k.arrivedFrom, expiresAt = k.expiresAt, hull = k.hull,
             spot = k.spot and { x = k.spot.x, y = k.spot.y, z = k.spot.z } or nil,
             nemesis = k.nemesis and self.nemeses[k.nemesis] or nil,
+            event = k.event,
             wanderTimer = cfg().wander.interval,
         }
     end

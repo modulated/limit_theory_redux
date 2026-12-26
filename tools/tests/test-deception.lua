@@ -239,6 +239,20 @@ do
     check(npcs:canSee(near, ship), "and finds you again once it ends")
 end
 
+print("3b. A guard sees what its charge sees")
+do
+    local ship = shipWith(0, {})
+    local _, _, npcs = gameWith(ship)
+    local close = npcAt(npcs, 2, "pirate", Factions.Pirate)
+    local far = npcAt(npcs, 40, "pirate", Factions.Pirate)
+    npcs:setPlayerVisibility(false, 0.5, false)
+    check(npcs:canSee(close, ship) and not npcs:canSee(far, ship), "a quiet ship is seen only from close by")
+    npcs:assignGuard(far, close)
+    check(npcs:canSee(far, ship), "but a guard is told where it is")
+    npcs:setPlayerVisibility(true, 0.5, false)
+    check(not npcs:canSee(far, ship), "docked, nobody sees it")
+end
+
 print("4. Conjoined Fate")
 do
     local ship = shipWith(0, { "Conjoined Fate" })

@@ -980,6 +980,7 @@ end
 --- Whether a pilot can still see a ship it is after: the player's ship
 --- vanishes when it docks, and when cloaked is seen only close by (half
 --- again its cloaked detection range, so a chase isn't dropped at once).
+--- A guard also sees what the ship it guards sees.
 ---@param npc NpcRecord
 ---@param entity Entity
 ---@return boolean
@@ -994,7 +995,10 @@ function NpcSystem:canSee(npc, entity)
     if not pos then return false end
     local stats = npc.pilot.stats
     local reach = (stats.detectRange or 6) * (stats.sensor or 1) * silenced * self.playerDetection * 1.5
-    return self:distance(npc, pos) <= reach
+    if self:distance(npc, pos) <= reach then return true end
+    local charge = npc.isGuard and npc.charge
+    if not charge or charge == npc or silenced < 1 or not self:isGuarding(charge) then return false end
+    return not charge.isGuard and self:canSee(charge, entity)
 end
 
 --- The NPC record of a ship, or nil (not an NPC, or gone).

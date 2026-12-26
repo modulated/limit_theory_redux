@@ -335,7 +335,7 @@ function StationTabs.bounties(_station, W, H)
     txt("REWARD  ·  paid when you cash the voucher", F.BODY_SEMI, 12, C.DIM)
     Gui:beginVerticalContainer()
     Gui:setSpacing(px(6))
-    StationFrame.pair(rowW, "Credits", StationFrame.credits(t.credits), C.VALUE)
+    StationFrame.pair(rowW, "Credits", StationFrame.credits(o.reward), C.VALUE)
     StationFrame.pair(rowW, "Security standing", string.format("+%.2f", t.standing), C.GAIN)
     StationFrame.pair(rowW, "Commendations", string.format("+%d", t.commendations), C.VALUE)
     local prize = t.prize or 0
