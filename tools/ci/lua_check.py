@@ -46,6 +46,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import any_annotations  # noqa: E402
 import bare_functions  # noqa: E402
 import catchall_aliases  # noqa: E402
+import empty_tables  # noqa: E402
 import exact_classes  # noqa: E402
 import explicit_unknown  # noqa: E402
 import libphx_stub  # noqa: E402
@@ -695,6 +696,39 @@ def check_pcall_captures(
                 "pcall-captures", rel, hit.line, hit.col, "error", "pcall-capture",
                 f"`{hit.call}` capture {var_list} omits `---@type` (implicit `any`): "
                 "add `---@type boolean, <Type>` above the capture"))
+    return diags
+
+
+# --------------------------------------------------------------------------- empty tables
+
+
+def scan_empty_tables() -> dict[str, list[empty_tables.EmptyTable]]:
+    """Every non-meta Lua file's unannotated non-module empty local table declarations."""
+    found: dict[str, list[empty_tables.EmptyTable]] = {}
+    for path in list_checked_lua_files():
+        rel = normalize_rel_path(path)
+        hits = empty_tables.scan(path.read_text(encoding="utf-8", errors="replace"))
+        if hits:
+            found[rel] = hits
+    return found
+
+
+def check_empty_tables(
+    target_set: set[str] | None,
+    found: dict[str, list[empty_tables.EmptyTable]] | None = None,
+) -> list[Diagnostic]:
+    """Strict zero-tolerance check (empty_tables.py): every unannotated non-module `local x = {}` fails."""
+    hits_by_file = scan_empty_tables() if found is None else found
+    diags: list[Diagnostic] = []
+    for rel in sorted(hits_by_file):
+        if target_set is not None and rel not in target_set:
+            continue
+        for hit in hits_by_file[rel]:
+            var_list = ", ".join(f"`{v}`" for v in hit.vars)
+            diags.append(Diagnostic(
+                "empty-tables", rel, hit.line, hit.col, "error", "empty-table",
+                f"unannotated empty local table {var_list} (`= {{}}`): "
+                "add a concrete `---@type` annotation above the declaration"))
     return diags
 
 
@@ -1619,7 +1653,7 @@ def write_step_summary(
         f"- **Scope:** {scope_desc} ({scope_flags})",
         f"- **luacheck:** {len(luacheck_diags)} issue(s)",
         f"- **lua-language-server:** {len(luals_diags)} issue(s)",
-        f"- **suppressions, untyped parameters, missing returns, loose tables, any annotations, bare functions, exact classes, runtime casts, pcall captures, and no-unknown:** {len(suppression_diags)}",
+        f"- **suppressions, untyped parameters, missing returns, loose tables, any annotations, bare functions, exact classes, runtime casts, pcall captures, empty tables, and no-unknown:** {len(suppression_diags)}",
         f"- **Total:** {errors} error(s), {warnings} warning(s)",
         "",
     ]
@@ -1796,6 +1830,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     exact_class_diags: list[Diagnostic] = []
     runtime_cast_diags: list[Diagnostic] = []
     pcall_capture_diags: list[Diagnostic] = []
+    empty_table_diags: list[Diagnostic] = []
     if not args.skip_python_checks:
         print("\n=== missing requires ===")
         require_diags = check_requires(target_set)
@@ -1869,6 +1904,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"{d.file}:{d.line}:{d.col}: [ERROR] ({d.code}) {d.message}")
         print(f"found {len(pcall_capture_diags)} unannotated pcall/xpcall capture(s).")
 
+        print("\n=== empty tables ===")
+        empty_table_diags = check_empty_tables(target_set)
+        for d in empty_table_diags:
+            print(f"{d.file}:{d.line}:{d.col}: [ERROR] ({d.code}) {d.message}")
+        print(f"found {len(empty_table_diags)} unannotated empty local table(s).")
+
     no_unknown_diags: list[Diagnostic] = []
     if no_unknown_by_file is not None:
         print("\n=== no-unknown ===")
@@ -1931,6 +1972,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         + exact_class_diags
         + runtime_cast_diags
         + pcall_capture_diags
+        + empty_table_diags
         + no_unknown_diags
         + luarc_global_diags
         + luarc_diag_diags

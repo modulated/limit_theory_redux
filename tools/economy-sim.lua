@@ -2152,6 +2152,7 @@ do
         end
     end
 end
+---@type table<integer, integer>, table<integer, integer>
 local beforeSnap, afterSnap = {}, {}
 
 --- A snapshot of every station's stock, to difference against.

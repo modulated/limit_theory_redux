@@ -29,6 +29,7 @@ do -- Global Symbol Table
         GetSize     = libphx.MemPool_GetSize,
     }
 
+    ---@type FfiMetatable<MemPoolModule>
     local mt = {}
 
     if onDef_MemPool then onDef_MemPool(MemPool, mt) end
