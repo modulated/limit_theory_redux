@@ -27,15 +27,6 @@ pub struct RenderStats {
     pub state_changes: u64,
     /// Time blocked inside `swap_buffers` (vsync wait) in the last frame
     pub present_wait_us: u64,
-    /// Texture binds actually issued in the last frame (cache misses)
-    pub texture_bind_calls: u64,
-    /// Texture binds skipped due to caching in the last frame
-    pub texture_binds_skipped: u64,
-    /// Texture cache invalidations in the last frame
-    pub texture_cache_invalidations: u64,
-    /// Texture cache invalidations in the last frame, by source
-    pub texture_invalidations_on_shader_bind: u64,
-    pub texture_invalidations_on_shader_unbind: u64,
     /// Draw calls in the last frame, split by kind
     pub draw_mesh_calls: u64,
     pub draw_immediate_calls: u64,
@@ -49,9 +40,6 @@ pub struct RenderStats {
     /// The true GPU vertex load - items * per-mesh vertex count - is what
     /// sync/frame time actually reflects for dense instanced scenes.
     pub vertices_drawn: u64,
-    /// Uniform-location cache hits vs driver round-trips in the last frame
-    pub uniform_cache_hits: u64,
-    pub uniform_cache_misses: u64,
     /// Command counts per category in the last frame (CommandCategory order)
     pub category_counts: [u64; 12],
     /// Executor time per category in the last frame, microseconds
@@ -66,8 +54,6 @@ pub struct RenderStats {
     pub shader_bind_commands: u64,
     pub shader_redundant_binds: u64,
     pub shader_distinct_programs: u64,
-    /// Texture binds skipped due to caching (cumulative)
-    pub texture_binds_skipped_cumulative: u64,
     /// Render passes begun in the last frame
     pub passes: u64,
     /// `SetBindGroup` commands executed in the last frame

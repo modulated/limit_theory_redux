@@ -120,7 +120,6 @@ dashboard merges the two back into a flat view after fetching. Keys:
 | `render.shader_distinct_programs` | Pipeline switches this frame |
 | `render.gpu` | GPU time per render pass (see below) |
 | `render.categories` | Per-`CommandCategory` objects with `{ "count", "time_us" }`. `count` is the per-frame command count; `time_us` stays `0` on wgpu because `RenderStats::category_time_us` is currently unpopulated (see `TODO.md`) |
-| `render.texture_bind_calls`, `render.texture_binds_skipped*`, `render.texture_cache_invalidations`, `render.uniform_cache_*` | Left from the OpenGL executor: the wgpu executor binds whole bind groups, so these stay 0 |
 | `server_time_us` | Publication timestamp (µs since the UNIX epoch), used by the dashboard for wall-clock FPS averaging |
 
 ### `render.gpu` — GPU time per pass

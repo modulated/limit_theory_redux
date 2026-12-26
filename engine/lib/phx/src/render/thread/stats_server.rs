@@ -46,20 +46,12 @@ fn render_stats_to_json(r: &RenderStats) -> String {
          \x20 \"draw_calls\": {},\n\
          \x20 \"state_changes\": {},\n\
          \x20 \"present_wait_us\": {},\n\
-         \x20 \"texture_bind_calls\": {},\n\
-         \x20 \"texture_binds_skipped\": {},\n\
-         \x20 \"texture_cache_invalidations\": {},\n\
-         \x20 \"texture_invalidations_on_shader_bind\": {},\n\
-         \x20 \"texture_invalidations_on_shader_unbind\": {},\n\
          \x20 \"draw_mesh_calls\": {},\n\
          \x20 \"draw_immediate_calls\": {},\n\
          \x20 \"draw_instanced_calls\": {},\n\
          \x20 \"immediate_vertices\": {},\n\
          \x20 \"instanced_data_items\": {},\n\
          \x20 \"vertices_drawn\": {},\n\
-         \x20 \"uniform_cache_hits\": {},\n\
-         \x20 \"uniform_cache_misses\": {},\n\
-         \x20 \"texture_binds_skipped_cumulative\": {},\n\
          \x20 \"recv_wait_us\": {},\n\
          \x20 \"recv_wait_count\": {},\n\
          \x20 \"shader_bind_commands\": {},\n\
@@ -77,20 +69,12 @@ fn render_stats_to_json(r: &RenderStats) -> String {
         r.draw_calls,
         r.state_changes,
         r.present_wait_us,
-        r.texture_bind_calls,
-        r.texture_binds_skipped,
-        r.texture_cache_invalidations,
-        r.texture_invalidations_on_shader_bind,
-        r.texture_invalidations_on_shader_unbind,
         r.draw_mesh_calls,
         r.draw_immediate_calls,
         r.draw_instanced_calls,
         r.immediate_vertices,
         r.instanced_data_items,
         r.vertices_drawn,
-        r.uniform_cache_hits,
-        r.uniform_cache_misses,
-        r.texture_binds_skipped_cumulative,
         r.recv_wait_us,
         r.recv_wait_count,
         r.shader_bind_commands,
