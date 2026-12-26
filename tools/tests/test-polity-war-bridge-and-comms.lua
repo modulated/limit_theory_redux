@@ -762,7 +762,7 @@ for section, tbl in pairs(commsData) do
     end
 end
 
-check(baseBucketCount >= 85, string.format("comms.toml contains all 59 original + 4 situational + 1 suppress + 14 proctor/allied/encounter base buckets (got %d)", baseBucketCount))
+check(baseBucketCount >= 89, string.format("comms.toml contains all 59 original + 4 situational + 1 suppress + 18 proctor/allied/encounter base buckets (got %d)", baseBucketCount))
 check(#thinBuckets == 0, "all base buckets contain >= 5 templates"
     .. (#thinBuckets > 0 and (" (thin: " .. table.concat(thinBuckets, ", ") .. ")") or ""))
 check(badTemplateCount == 0, "zero base templates render raw braces or 'unknown'")
@@ -807,9 +807,9 @@ end
 check(encounterLinesOk, "Proctor and Stray raid encounter helpers render cleanly with zero unresolved tokens")
 
 -- ---------------------------------------------------------------------------
--- Test 8: Full reachability across all 15 doctrines & 85 base buckets
+-- Test 8: Full reachability across all 15 doctrines & 89 base buckets
 -- ---------------------------------------------------------------------------
-print("Test 8: Full reachability across all 15 doctrines and 85 base buckets")
+print("Test 8: Full reachability across all 15 doctrines and 89 base buckets")
 CommsData.reload()
 local reachData = CommsData.load()
 
@@ -871,7 +871,7 @@ for section, tbl in pairs(reachData) do
         collectBaseBuckets(tbl, tostring(section), nil)
     end
 end
-check(#baseBuckets == 85, string.format("collected all 85 base buckets for reachability check (got %d)", #baseBuckets))
+check(#baseBuckets == 89, string.format("collected all 89 base buckets for reachability check (got %d)", #baseBuckets))
 
 local shadowedBuckets = 0
 local unreachableBaseTemplates = 0
@@ -931,7 +931,7 @@ for _, arch in ipairs(allArchs) do
     end
 end
 
-check(shadowedBuckets == 0, string.format("0 of 85 base buckets are shadowed across all 15 doctrines (shadowed=%d)", shadowedBuckets))
+check(shadowedBuckets == 0, string.format("0 of 89 base buckets are shadowed across all 15 doctrines (shadowed=%d)", shadowedBuckets))
 check(unreachableBaseTemplates == 0,
     string.format("all base templates are reachable across all 15 doctrines (missing=%d)", unreachableBaseTemplates))
 check(unreachableVoiceTemplates == 0,

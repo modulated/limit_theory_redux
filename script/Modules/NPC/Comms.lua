@@ -630,7 +630,7 @@ function Comms.emitResponderDispatch(game, responder, victim)
     })
 end
 
----@alias BountyLine "vanish"|"help"|"traps"|"setup"|"bribe"|"bribe_taken"|"bribe_refused"
+---@alias BountyLine "vanish"|"help"|"traps"|"link"|"overload"|"turrets"|"swarm"|"setup"|"bribe"|"bribe_taken"|"bribe_refused"
 
 --- Something a bounty target says as it pulls a trick (Modules/NPC/BountyTricks).
 ---@param game Meridian

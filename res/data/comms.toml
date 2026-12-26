@@ -364,6 +364,34 @@ traps = [
     "{callsign}: There's a reason nobody chases me twice.",
     "{callsign}: Careful, hunter. The dark has teeth out here.",
 ]
+link = [
+    "{callsign}: You'll go through every one of my people first.",
+    "{callsign}: My shield has friends. Does yours?",
+    "{callsign}: Keep shooting. They can do this all day.",
+    "{callsign}: Close up on me. Hold the shield.",
+    "{callsign}: You came alone, hunter. That was the mistake.",
+]
+overload = [
+    "{callsign}: Everything to the guns.",
+    "{callsign}: Hold still, hunter. This one's for you.",
+    "{callsign}: Burn the coils out if you have to. Charge them.",
+    "{callsign}: I only need to hit you once.",
+    "{callsign}: Do you see that glow? Take a good look.",
+]
+turrets = [
+    "{callsign}: You didn't think I'd wait out here without company?",
+    "{callsign}: Mind the guns. They don't like strangers.",
+    "{callsign}: I picked this spot, hunter. Look around you.",
+    "{callsign}: Come in. The guns are warm.",
+    "{callsign}: I sleep better with a few barrels round me.",
+]
+swarm = [
+    "{callsign}: Let them out. All of them.",
+    "{callsign}: How's your shield, hunter? Hungry little things.",
+    "{callsign}: Go on, swat them. I'll wait.",
+    "{callsign}: They're small. There are a lot of them.",
+    "{callsign}: Bays open. Strip that ship.",
+]
 
 setup = [
     "{callsign}: Who do you think posted that bounty?",

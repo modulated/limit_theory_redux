@@ -1,7 +1,8 @@
 --[[----------------------------------------------------------------------------
   test-bounty-tricks: what a bounty target does besides shoot, and what a hunt
   turns out to be (Modules.NPC.BountyTricks): cloaking among false copies,
-  calling for help, mines and cover; a bribe, a robbery, a setup.
+  calling for help, mines and cover, escorts that hold its shield, overloaded
+  guns, turrets, a drone swarm; a bribe, a robbery, a setup.
 ----------------------------------------------------------------------------]]
 
 ---@type string
@@ -31,6 +32,7 @@ end)
 
 local BountyBoard = require("Modules.Economy.Managers.BountyBoard")
 local BountyTricks = require("Modules.NPC.BountyTricks")
+local Common = require("Modules.NPC.Encounters.Common")
 local ConstructComponents = require("Modules.Constructs.Components")
 local CoreComponents = require("Modules.Core.Components")
 local Factions = require("Modules.NPC.Factions")
@@ -69,6 +71,14 @@ local ship = env.makeMockShip({ name = "Hunter", health = 400, shield = 100, arm
 local mock = env.makeMockGame({ playerShip = ship, seed = 733, currentSystemId = 1 })
 ---@type Entity|nil
 local released
+-- What stands for a ship's guns: whether they may fire
+---@class (exact) BountyTrickMockBattery : WeaponBattery
+---@field __index? BountyTrickMockBattery
+local BountyTrickMockBatteryMT = {}
+BountyTrickMockBatteryMT.__index = BountyTrickMockBatteryMT
+local live = {} ---@type table<WeaponBattery, boolean>
+---@param active boolean
+function BountyTrickMockBatteryMT:setAIActive(active) live[self] = active end
 rawset(mock, "galaxy", galaxy)
 rawset(mock, "isTravelGame", function() return true end)
 ---@param _ HeadlessMockGame
@@ -110,7 +120,7 @@ local ships = {}
 local function spawn(_, role, at, _seed, overrides)
     local def = Config.game.npc.roles[role]
     local mockShip = env.makeMockShip({ name = role, health = overrides and overrides.maxHealth or def.maxHealth,
-        shield = 0, sizeClass = def.sizeClass, pos = { x = at.x, y = at.y, z = at.z } })
+        shield = def.maxShield or 0, sizeClass = def.sizeClass, pos = { x = at.x, y = at.y, z = at.z } })
     local body = assert(mockShip:get(PhysicsComponents.RigidBody))
     local handle = setmetatable({ entity = mockShip }, BountyTrickMockHandleMT)
     local entry = setmetatable({ entity = mockShip, label = def.label }, BountyTrickMockLabelMT)
@@ -118,7 +128,7 @@ local function spawn(_, role, at, _seed, overrides)
     local record = {
         faction = overrides and overrides.faction or Factions.here(def.faction or Factions.Pirate), role = role,
         toughness = 1, handle = handle, entity = mockShip, body = body:getRigidBody(),
-        pilot = NpcComponents.Pilot(role, def), battery = nil, cargo = { count = 0, capacity = 1 },
+        pilot = NpcComponents.Pilot(role, def), battery = setmetatable({}, BountyTrickMockBatteryMT), cargo = { count = 0, capacity = 1 },
         label = def.label or role, labelEntry = entry,
     }
     ships[#ships + 1] = record
@@ -127,6 +137,8 @@ end
 local gate = { position = Position(300, 0, 0), radius = 5, destination = { id = 2, name = "Elsewhere" } }
 local npcs = setmetatable({
     records = ships,
+    playerDetection = 1,
+    playerHidden = false,
     spawn = spawn,
     places = { gates = { gate }, belts = {} },
     ---@param _ BountyTrickMockNpcSystem
@@ -152,7 +164,20 @@ local function thing(at)
     return entity, assert(entity:get(PhysicsComponents.RigidBody)):getRigidBody()
 end
 BountyTricks.createCopy, BountyTricks.createMine = thing, thing
+---@param at NpcPoint
+---@return Entity
+BountyTricks.createGlow = function(at) return (thing(at)) end
 BountyTricks.destroyEntity = function() end
+-- The beams of a shield link
+---@class (exact) BountyTrickMockBeam : MiningBeam
+---@field __index? BountyTrickMockBeam
+local BountyTrickMockBeamMT = {}
+BountyTrickMockBeamMT.__index = BountyTrickMockBeamMT
+local beams = 0
+function BountyTrickMockBeamMT:start() beams = beams + 1 end
+function BountyTrickMockBeamMT:stop() beams = beams - 1 end
+function BountyTrickMockBeamMT:update() end
+BountyTricks.createTether = function() return setmetatable({}, BountyTrickMockBeamMT) end
 local blasts = 0
 BountyTricks.blast = function() blasts = blasts + 1 end
 
@@ -172,13 +197,18 @@ local function told(word)
     end
     return false
 end
+---@param record NpcRecord
+local function kill(record)
+    hurt(record.entity, 0)
+    record.dead = true
+end
 --- A name whose one trick is `trick`.
 ---@param trick BountyTrick
 ---@return string
 local function nameWith(trick)
     for i = 1, 200 do
         local name = "Grim " .. i
-        if BountyBoard.tricksOf({ callsign = name, tier = 1 })[1] == trick then return name end
+        if BountyBoard.tricksOf({ callsign = name, tier = 3 })[1] == trick then return name end
     end
     error("no name with " .. trick)
 end
@@ -196,27 +226,44 @@ local function hunt(trick, event)
     hurt(ship, 1)
     local record = spawn(nil, "pirateRaider", { x = 3, y = 0, z = 0 })
     ---@type BountyContract
-    local contract = { tier = 1, tierName = "Petty", callsign = nameWith(trick), kind = "Pirate", reward = 5000,
+    local contract = { tier = 3, tierName = "Rogue", callsign = nameWith(trick), kind = "Pirate", reward = 5000,
         systemId = 1, record = record, event = event }
     BountyBoard.contracts[1] = contract
     return contract, record
 end
 
 print("1. Who does what")
-local seen = {} ---@type table<BountyTrick, integer>
-for i = 1, 300 do
-    local one = BountyBoard.tricksOf({ callsign = "Name " .. i, tier = 1 })
-    seen[one[1]] = (seen[one[1]] or 0) + 1
-    if #one ~= 1 then check(false, "a petty target has one trick") end
-end
-check((seen.vanish or 0) > 60 and (seen.help or 0) > 60 and (seen.traps or 0) > 60, "each trick is common")
-local pair = BountyBoard.tricksOf({ callsign = "Red Marl", tier = 7 })
-local again = BountyBoard.tricksOf({ callsign = "Red Marl", tier = 7 })
-check(#pair == 2 and pair[1] ~= pair[2], "a dreadnought has two different ones")
-check(pair[1] == again[1] and pair[2] == again[2], "always the same for a name")
+---@param name string
+---@param tier integer
+---@param nemesis BountyNemesis|nil
+---@return BountyTrick[]
+local function of(name, tier, nemesis) return BountyBoard.tricksOf({ callsign = name, tier = tier, nemesis = nemesis }) end
 ---@type BountyNemesis
 local nemesis = { callsign = "Red Marl", tier = 7, escapes = 1, wins = 0 }
-check(#BountyBoard.tricksOf({ callsign = "Red Marl", tier = 7, nemesis = nemesis }) == 3, "a nemesis one more")
+local wanted, right, more = { 0, 0, 1, 1, 2, 2, 3 }, true, true
+for tier, count in ipairs(wanted) do
+    right = right and #of("Red Marl", tier) == count
+    more = more and #of("Red Marl", tier, nemesis) == count + 1
+end
+check(right, "none for Petty and Scoundrel, 1 for Rogue and Notorious, 2 for Marauder and Kingpin, 3 for a Dreadnought")
+check(more, "a nemesis one more, at any rank")
+local seen = {} ---@type table<BountyTrick, integer>
+local twice, linkless = false, true
+for i = 1, 700 do
+    local three = of("Name " .. i, 7)
+    seen[three[1]] = (seen[three[1]] or 0) + 1
+    twice = twice or three[1] == three[2] or three[2] == three[3] or three[1] == three[3]
+    linkless = linkless and of("Name " .. i, 2, nemesis)[1] ~= "link"
+end
+local rarest = math.huge
+for _, trick in ipairs({ "vanish", "help", "traps", "link", "overload", "turrets", "swarm" }) do
+    rarest = math.min(rarest, seen[trick] or 0)
+end
+check(rarest > 60, string.format("each of the seven is common (the rarest first in %d of 700)", rarest))
+check(not twice, "never the same one twice")
+check(linkless, "no shield link for one without escorts")
+local pair, again = of("Red Marl", 7), of("Red Marl", 7)
+check(pair[1] == again[1] and pair[2] == again[2] and pair[3] == again[3], "always the same for a name")
 
 print("2. Vanishing")
 local _, record = hunt("vanish")
@@ -304,7 +351,105 @@ GravityWellSystem.zones = {}
 local action = assert(record.pilot:currentAction())
 check(told("gravity well") and action:getName() == "Running for cover", "badly hurt, it runs for a gravity well")
 
-print("5. The bribe")
+print("5. Escorts that hold its shield")
+---@param entity Entity
+---@return DefenseComponent
+local function shieldOf(entity) return assert(entity:get(ConstructComponents.Defense)) end
+_, record = hunt("link")
+local guard = spawn(nil, "pirate", { x = 3.5, y = 0, z = 0 })
+npcs:assignGuard(guard, record)
+local held = shieldOf(record.entity)
+BountyTricks.update(game, 0.1)
+check(beams == 0 and not told("SHIELD LINK"), "nothing shows before the fight")
+held:setCurrentShield(1)
+BountyTricks.update(game, 0.1)
+check(held:getCurrentShield() == held:getMaxShield() and beams == 1 and told("SHIELD LINK"), "hit, its escort holds it up")
+guard.body:setPos(Position(3 + tricks.link.reach * 1.3, 0, 0))
+held:setCurrentShield(1)
+BountyTricks.update(game, 0.1)
+check(held:getCurrentShield() == 1 and beams == 0 and told("too far from its escorts"), "not from too far away")
+guard.body:setPos(Position(3.5, 0, 0))
+BountyTricks.update(game, 0.1)
+check(held:getCurrentShield() == held:getMaxShield() and beams == 1, "back beside it, again")
+kill(guard)
+held:setCurrentShield(1)
+BountyTricks.update(game, 0.1)
+check(held:getCurrentShield() == 1 and beams == 0 and told("escorts of"), "and not once they are dead")
+
+print("6. Overloaded guns")
+_, record = hunt("overload")
+local guns = assert(record.battery)
+record.entity:add(ConstructComponents.ShipFlightControl())
+local flight = assert(record.entity:get(ConstructComponents.ShipFlightControl))
+BountyTricks.update(game, 0.1)
+clock(100 + tricks.overload.first)
+BountyTricks.update(game, 0.1)
+check(live[guns] == nil and not told("OVERLOADING"), "unhurt, it only shoots")
+hurt(record.entity, 0.95)
+BountyTricks.update(game, 0.1)
+clock(120)
+BountyTricks.update(game, 0.1)
+check(not live[guns] and told("GUNS OVERLOADING"), "in the fight it holds its fire to charge, and says so")
+clock(120 + tricks.overload.charge)
+BountyTricks.update(game, 0.1)
+check(live[guns] and flight.weaponOverclockDmg == tricks.overload.power, "then everything at once")
+clock(130)
+BountyTricks.update(game, 0.1)
+check(not live[guns] and flight.weaponOverclockDmg == nil and flight.damageBarrierMult == tricks.overload.soft, "spent, it is weak")
+clock(130 + tricks.overload.weak)
+BountyTricks.update(game, 0.1)
+check(live[guns] and flight.damageBarrierMult == nil, "and then itself again")
+clock(130 + tricks.overload.weak + tricks.overload.every)
+BountyTricks.update(game, 0.1)
+check(not live[guns], "and does it again")
+
+print("7. Turrets")
+_, record = hunt("turrets")
+BountyTricks.update(game, 0.1)
+local set = tricks.turrets.perTier[3]
+check(#ships == 1 + set and ships[2].role == "pirateGun" and ships[2].faction == record.faction and told("GUN TURRETS"),
+    "found, it has guns round it")
+local job = assert(ships[2].mind)(ships[2], npcs)
+check(job:getName() == "Attacking", "that shoot at the player")
+kill(ships[2])
+BountyTricks.update(game, 0.1)
+check(not told("turrets are down"), "one down is not all")
+for i = 3, #ships do kill(ships[i]) end
+BountyTricks.update(game, 0.1)
+check(told("turrets are down") and #ships == 1 + set, "all down, that is that")
+_, record = hunt("turrets")
+BountyTricks.update(game, 0.1)
+kill(record)
+BountyTricks.update(game, 0.1)
+local gun = ships[2]
+check(live[assert(gun.battery)] == false and assert(gun.mind)(gun, npcs):getName() == "Standing watch" and not gun.removed,
+    "without it they go dark")
+gun.body:setPos(Position(tricks.turrets.arrives * 1.1, 0, 0))
+BountyTricks.update(game, 0.1)
+check(gun.removed == true and not ships[3].removed, "and go once they are far off")
+
+print("8. A drone swarm")
+_, record = hunt("swarm")
+shieldOf(ship):setCurrentShield(shieldOf(ship):getMaxShield())
+hurt(record.entity, tricks.swarm.hull)
+BountyTricks.update(game, 0.1)
+check(#ships == 1 + tricks.swarm.count and ships[2].minor == true and told("DRONE SWARM"), "hurt, it sends drones out")
+check(assert(ships[2].mind)(ships[2], npcs):getName() == "Swarming", "that make for the player")
+local hullWas, full = Common.hullLeft(ship), shieldOf(ship):getMaxShield()
+BountyTricks.update(game, 1)
+check(shieldOf(ship):getCurrentShield() == full, "far off they do nothing")
+for i = 2, #ships do ships[i].body:setPos(Position(tricks.swarm.bites * 0.5, 0, 0)) end
+BountyTricks.update(game, 1)
+check(shieldOf(ship):getCurrentShield() < full and shieldOf(ship):getCurrentShield() > 0, "close, they eat its shield")
+BountyTricks.update(game, 100)
+check(shieldOf(ship):getCurrentShield() == 0 and Common.hullLeft(ship) == hullWas, "all of it, and never the hull")
+kill(record)
+BountyTricks.update(game, 0.1)
+local gone = true
+for i = 2, #ships do gone = gone and ships[i].removed == true end
+check(gone, "and they die with their ship")
+
+print("9. The bribe")
 local contract
 contract, record = hunt("help", "bribe")
 hurt(record.entity, events.bribe.hull)
@@ -340,7 +485,7 @@ BountyTricks.update(game, 0.1)
 check(told("A DEBT REPAID") and #BountyBoard.debts == 0 and ships[2].faction == Factions.Player
     and npcs:isAttacking(ships[2], ships[1].entity), "then it comes, and fights for the player")
 
-print("6. Wrong place, wrong time")
+print("10. Wrong place, wrong time")
 local robbed = 0
 for _ = 1, 30 do
     contract, record = hunt("help", "caught")
@@ -360,7 +505,7 @@ for _ = 1, 30 do
 end
 check(robbed > 5 and robbed < 30, "it is robbing someone, or fighting another clan")
 
-print("7. A setup")
+print("11. A setup")
 contract = hunt("help", "setup")
 assert(ship:get(PhysicsComponents.RigidBody)):getRigidBody():setPos(Position(-events.setup.reach, 0, 0))
 BountyTricks.update(game, 0.1)
@@ -370,7 +515,7 @@ BountyTricks.update(game, 0.1)
 check(told("IT WAS A SETUP") and #ships == 1 + events.setup.ships, "its friends are there")
 check(contract.reward == 5000 * events.setup.reward, "and the board pays more")
 
-print("8. Kept in a save")
+print("12. Kept in a save")
 hunt("help", "setup")
 BountyBoard.debts = { { callsign = "Old Friend", tier = 2 } }
 local save = BountyBoard:snapshot()

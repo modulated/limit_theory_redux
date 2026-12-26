@@ -810,7 +810,7 @@ end
 function Meridian:onNpcDestroyed(record)
     -- Only a ship that was shot to pieces: one whose entity is already gone
     -- (removed, not killed) has no wreck, and its body may be freed with it
-    if record.unit or record.armyShip or record.carried or not record.body or not record.entity:isValid() then return end
+    if record.unit or record.armyShip or record.carried or record.minor or not record.body or not record.entity:isValid() then return end
     local health = record.entity:get(CoreComponentsAll.Health)
     if not (health and health:isDestroyed()) then return end
     self:onShipLost(record)

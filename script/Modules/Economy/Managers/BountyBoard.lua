@@ -46,7 +46,7 @@ local ShipNames = require("Shared.Generation.ShipNames")
 
 --- What a target does besides shoot, and what a hunt may turn out to be
 --- (Modules/NPC/BountyTricks).
----@alias BountyTrick "vanish"|"help"|"traps"
+---@alias BountyTrick "vanish"|"help"|"traps"|"link"|"overload"|"turrets"|"swarm"
 ---@alias BountyEvent "bribe"|"caught"|"setup"
 
 --- A target the player took a bribe from, who means to pay it back.
@@ -210,10 +210,15 @@ local TIER_COLORS = {
 --- Config.game.bounties.tricks: distances in game units, hulls as shares.
 ---@class (exact) BountyTricksConfig
 ---@field reach number how close the player is for any of it
+---@field fight number how close the player is to be fighting it
 ---@field perTier integer[] how many a target of each tier has
 ---@field vanish { hull: number, lasts: number, every: number, times: integer, copies: integer, drift: number, away: number, pulseReach: number }
 ---@field help { hull: number, takes: number, ships: integer, distance: number }
 ---@field traps BountyTrapsConfig
+---@field link { reach: number }
+---@field overload { first: number, charge: number, fires: number, power: number, weak: number, soft: number, every: number, glow: number }
+---@field turrets { role: string, arrives: number, ring: number, reach: number, perTier: integer[], tougher: number }
+---@field swarm { role: string, hull: number, count: integer, times: integer, every: number, bites: number, drain: number }
 
 ---@class (exact) BountyTrapsConfig
 ---@field hull number it starts dropping mines
@@ -270,7 +275,7 @@ function BountyBoard.tier(index)
     return tiers[math.max(1, math.min(#tiers, index or 1))]
 end
 
-local TRICKS = { "vanish", "help", "traps" } ---@type BountyTrick[]
+local TRICKS = { "vanish", "help", "traps", "link", "overload", "turrets", "swarm" } ---@type BountyTrick[]
 local EVENTS = { "bribe", "caught", "setup" } ---@type BountyEvent[]
 
 --- What a target does besides shoot: always the same for a name, so one
@@ -280,12 +285,13 @@ local EVENTS = { "bribe", "caught", "setup" } ---@type BountyEvent[]
 function BountyBoard.tricksOf(offer)
     local perTier = cfg().tricks.perTier
     local count = (perTier[offer.tier] or perTier[#perTier] or 0) + (offer.nemesis and 1 or 0)
-    local first = Comms.hash("trick:" .. offer.callsign)
-    ---@type BountyTrick[]
-    local out = {}
-    -- (from the first one on, forward or backward: every pair can come up)
-    local way = math.floor(first / 3) % 2 == 0 and 1 or 2
-    for i = 0, math.min(count, #TRICKS) - 1 do out[#out + 1] = TRICKS[(first + i * way) % 3 + 1] end
+    ---@type BountyTrick[], BountyTrick[]
+    local out, left = {}, { unpack(TRICKS) }
+    while #out < count and #left > 0 do
+        local pick = table.remove(left, Comms.hash("trick" .. #left .. ":" .. offer.callsign) % #left + 1)
+        -- (only a target with escorts has anyone to hold its shield)
+        if pick ~= "link" or (BountyBoard.tier(offer.tier).escorts or 0) > 0 then out[#out + 1] = pick end
+    end
     return out
 end
 

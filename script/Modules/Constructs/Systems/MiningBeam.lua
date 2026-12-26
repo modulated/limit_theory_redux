@@ -53,6 +53,9 @@ local STYLES = {
     -- The Lunar Lance: a siege beam, thick and steady, lighting the moon's face
     lance   = { color = Color(0.78, 1.00, 0.86, 1.0), light = Color(0.80, 1.0, 0.90, 1.0), width = 7, glow = 14,
                 steady = true },
+    -- An escort holding another ship's shield up (Modules/NPC/BountyTricks)
+    link    = { color = Color(0.45, 0.78, 1.00, 1.0), light = Color(0.50, 0.80, 1.00, 1.0), width = 2, glow = 3,
+                steady = true },
 }
 local WIDTH = 0.004                  -- game units (40 m)
 local STRIKE_MIN, STRIKE_MAX = 2.4, 4.2 -- seconds on one spot
@@ -186,7 +189,7 @@ end
 ---@param ship Entity
 ---@param rock Entity
 ---@param source (fun(): Position|nil)|nil where the laser's mount is now (else the ship's nose)
----@param style string|nil "mining" (default), "salvage" or "lance"
+---@param style string|nil "mining" (default), "salvage", "lance" or "link"
 ---@param surface boolean|nil a round body (a moon): the beam strikes its surface, close round the point nearest the ship
 function MiningBeam:start(ship, rock, source, style, surface)
     style = style or "mining"

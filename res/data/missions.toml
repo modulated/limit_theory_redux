@@ -26,7 +26,8 @@ distance     = 4.5
 # target of each tier has; a nemesis has one more.
 [bounties.tricks]
 reach   = 400
-perTier = [1, 1, 1, 2, 2, 2, 2]
+fight   = 80
+perTier = [0, 0, 1, 1, 2, 2, 3]   # and a nemesis one more
 
 # Cloaks and leaves false copies on the sensors
 [bounties.tricks.vanish]
@@ -61,6 +62,40 @@ lasts      = 60
 size       = 0.12
 coverHull  = 0.6
 coverReach = 400
+
+# Its escorts hold its shield up while one of them is this near
+[bounties.tricks.link]
+reach = 25
+
+# Holds its fire to charge, then everything at once; weak after
+[bounties.tricks.overload]
+first  = 8
+charge = 5
+fires  = 4
+power  = 3.0
+weak   = 8
+soft   = 1.6     # how much more damage it takes
+every  = 22
+glow   = 14
+
+# Guns round the place where the player finds it
+[bounties.tricks.turrets]
+role    = "pirateGun"
+arrives = 150
+ring    = 16
+reach   = 60
+perTier = [2, 2, 2, 2, 3, 3, 4]
+tougher = 0.5    # hull, for each tier up
+
+# Small drones that eat the player's shield
+[bounties.tricks.swarm]
+role  = "pirateDrone"
+hull  = 0.9
+count = 8
+times = 2
+every = 40
+bites = 3
+drain = 0.012    # of a full shield a second, each
 
 # What a hunt may turn out to be; the board never says
 [bounties.events]

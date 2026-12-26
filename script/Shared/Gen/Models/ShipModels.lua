@@ -62,6 +62,7 @@ local PALETTES = {
     gaunt           = { paint = { 0.10, 0.10, 0.12, 0.72 }, glow = { 0.80, 0.94, 1.00 }, trim = { 0.30, 0.31, 0.34 }, hullTex = "01",       trimTex = "01" },
     familiar        = { paint = { 0.14, 0.13, 0.18, 0.70 }, glow = { 1.00, 0.24, 0.55 }, trim = { 0.55, 0.50, 0.62 }, hullTex = "02_gray",  trimTex = "03" },
     carrionDrone    = { paint = { 0.05, 0.05, 0.06, 0.80 }, glow = { 1.00, 0.68, 0.22 }, trim = { 0.30, 0.26, 0.20 }, hullTex = "01",       trimTex = "01" },
+    stinger         = { paint = { 0.40, 0.10, 0.08, 0.80 }, glow = { 1.00, 0.34, 0.16 }, trim = { 0.22, 0.20, 0.20 }, hullTex = "01",       trimTex = "01" },
     grotesque       = { paint = { 0.34, 0.34, 0.33, 0.85 }, glow = { 1.00, 0.36, 0.14 }, trim = { 0.22, 0.21, 0.20 }, hullTex = "01",       trimTex = "01" },
     chorister       = { paint = { 0.58, 0.55, 0.48, 0.60 }, glow = { 0.55, 0.95, 0.85 }, trim = { 0.72, 0.58, 0.30 }, hullTex = "02_gray",  trimTex = "03" },
     graveLantern    = { paint = { 0.13, 0.13, 0.14, 0.85 }, glow = { 0.80, 0.92, 1.00 }, trim = { 0.52, 0.42, 0.24 }, hullTex = "01",       trimTex = "03" },
@@ -3378,7 +3379,7 @@ end
 
 local builders = {
     graveLantern = graveLantern, pallbearer = pallbearer, picker = picker, gleaner = gleaner, gravedigger = gravedigger,
-    familiar = familiar, carrionDrone = carrionDrone, grotesque = grotesque, chorister = chorister, mender = mender,
+    familiar = familiar, carrionDrone = carrionDrone, stinger = carrionDrone, grotesque = grotesque, chorister = chorister, mender = mender,
     motes = motes, gaunt = gaunt, drifter = drifter, unmaker = unmaker, attendant = attendant,
     solo = interceptor, fighter = interceptor, pirate = interceptor, pirateScout = interceptor,
     wraith = interceptor, small = escort, security = escort, mercenary = escort,
@@ -3656,7 +3657,7 @@ function ShipModels.defaultDimensions(archetype)
         return { length = 11.7, beam = 9.36, height = 2.86 }
     end
     if archetype == "familiar" then return { length = 3.4, beam = 2.2, height = 1.1 } end
-    if archetype == "carrionDrone" then return { length = 2.8, beam = 3.0, height = 1.0 } end
+    if archetype == "carrionDrone" or archetype == "stinger" then return { length = 2.8, beam = 3.0, height = 1.0 } end
     if archetype == "grotesque" then return { length = 2.8, beam = 2.2, height = 1.5 } end
     if archetype == "chorister" then return { length = 2.2, beam = 1.7, height = 1.7 } end
     if archetype == "graveLantern" then return { length = 2.4, beam = 1.6, height = 1.4 } end

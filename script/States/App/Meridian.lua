@@ -1090,7 +1090,7 @@ function Meridian:onCombatKill(event)
     -- (what only pretended to be a ship: nobody is wronged by its end)
     local fallen = self.npcs and self.npcs:recordOf(event.target)
     if fallen and fallen.disguise then require("Modules.NPC.RiftHunters").unmask(fallen) end
-    if not self.npcs then return end
+    if not self.npcs or (fallen and fallen.minor) then return end
     -- Who shot whom down, NPC or not: a pirate that kills a hauler takes
     -- its cargo home (onNpcDestroyed)
     local victim = self.npcs:recordOf(event.target)

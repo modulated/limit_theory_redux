@@ -16,15 +16,22 @@ local SignalTracker = require("Modules.Sensors.SignalTracker")
 --- What a bounty target does besides shoot, and what else a hunt may turn
 --- out to be (Config.game.bounties.tricks, .events).
 ---
---- Tricks: every target has one, a tougher one two, a nemesis one more
---- (BountyBoard.tricksOf: always the same for a name). The board never says
---- which: the player finds out in the fight.
+--- Tricks: none for the least of them, up to three for a dreadnought, and a
+--- nemesis one more (BountyBoard.tricksOf: always the same for a name). The
+--- board never says which: the player finds out in the fight.
 ---
 --- - vanish: hurt, it cloaks and leaves false copies on the sensors. A pulse
 ---   tells them apart, and so does a scan of the right one.
 --- - help: at half hull it calls for more ships. Kill it first, or jam it.
 --- - traps: it waits among asteroids, drops mines behind it, and breaks for
 ---   the nearest rocks or gravity well when hurt.
+--- - link: its escorts feed its shield, which holds while one of them is by
+---   it. Kill them first, or draw it away from them.
+--- - overload: it stops firing to charge its guns, fires them all at several
+---   times their strength, and is weak for a while after.
+--- - turrets: it has set guns round the place where the player finds it.
+--- - swarm: it sends out small drones that eat the player's shield. They die
+---   with it.
 ---
 --- Events: some hunts have one, and the board says nothing about it.
 ---
@@ -66,14 +73,34 @@ local SignalTracker = require("Modules.Sensors.SignalTracker")
 ---@field offerCredits integer|nil
 ---@field fleeAt number|nil what the offer put off
 ---@field freighter NpcRecord|nil whoever it was robbing
+---@field fought boolean|nil the player is close, and it has been hit
+---@field linked NpcRecord[]|nil the escorts that feed its shield
+---@field tethers table<NpcRecord, MiningBeam>|nil what is seen of that
+---@field linkHeld boolean|nil
+---@field surge BountySurge|nil its overload, while it lasts
+---@field surgeAt number|nil when it can next overload
+---@field guns NpcRecord[]|nil the turrets it set
+---@field gunsDown boolean|nil
+---@field swarm NpcRecord[]|nil the drones it sent out
+---@field swarms integer|nil how often it has
+---@field swarmAt number|nil when it can next send some
+
+---@class (exact) BountySurge
+---@field phase "charge"|"fire"|"weak"
+---@field began number
+---@field ends number
+---@field glow Entity|nil the light of its guns
 
 ---@class (exact) BountyTricks
 ---@field hunts table<BountyContract, BountyHunt>
 ---@field mines BountyMine[]
 ---@field helper { record: NpcRecord, leavesAt: number }|nil someone the player let go, paying it back
+---@field dark NpcRecord[] turrets whose owner is gone
 ---@field copySerial integer
 ---@field createCopy fun(at: NpcPoint): Entity, RigidBody
 ---@field createMine fun(at: NpcPoint): Entity, RigidBody
+---@field createGlow fun(at: NpcPoint): Entity
+---@field createTether fun(): MiningBeam
 ---@field destroyEntity fun(entity: Entity)
 ---@field blast fun(game: Meridian, at: NpcPoint)
 ---@field cover fun(game: Meridian, from: NpcPoint, reach: number): NpcPoint|nil, "rocks"|"well"|nil
@@ -95,11 +122,15 @@ local BountyTricks = {
     ---@type BountyMine[]
     mines = {},
     helper = nil,
+    ---@type NpcRecord[]
+    dark = {},
     copySerial = 0,
 }
 
 local WARN, GOLD, GOOD = Common.WARN, { 1.0, 0.82, 0.3 }, { 0.45, 0.95, 0.6 }
 local MINE_COLOR = { 1.0, 0.30, 0.20 }
+local FEEDING = "Feeding a shield"
+local GLOW_COLOR = { 1.0, 0.55, 0.18 }
 
 ---@return BountyTricksConfig
 local function tricks() return Config.game.bounties.tricks end
@@ -141,6 +172,21 @@ function BountyTricks.createMine(at)
     transform:setScale(size)
     return entity, body
 end
+
+--- The light of guns about to go off.
+---@param at NpcPoint
+---@return Entity
+function BountyTricks.createGlow(at)
+    local Rendering = require("Modules.Rendering.Components")
+    local entity = require("Modules.PhysicalEntity")("GunGlow", BountyTricks.copySerial,
+        Rendering.PointLight(Color.from(GLOW_COLOR, 1.0), 0.6, 0))
+    assert(entity:get(PhysicsComponents.Transform)):setPos(Position(at.x, at.y, at.z))
+    return entity
+end
+
+--- The beam an escort feeds a shield through.
+---@return MiningBeam
+function BountyTricks.createTether() return require("Modules.Constructs.Systems.MiningBeam").new() end
 
 --- Take one of them out of the scene.
 ---@param entity Entity
@@ -327,7 +373,7 @@ local function stepVanish(game, contract, hunt, near, hull, dt)
         end
         if t >= hunt.hiddenUntil then uncloak(game, hunt) end
     elseif near and hull <= c.hull and hunt.vanishes < c.times and t >= hunt.vanishAt
-        and not hunt.callEnds and not hunt.offerEnds then
+        and not hunt.callEnds and not hunt.offerEnds and not hunt.surge then
         vanish(game, contract, hunt)
     end
 end
@@ -537,6 +583,306 @@ local function stepTraps(game, contract, hunt, near, hull, away)
 end
 
 ------------------------------------------------------------------------------
+-- Shield link
+
+---@param hunt BountyHunt
+local function dropTethers(hunt)
+    for _, beam in pairs(hunt.tethers or {}) do beam:stop() end
+    hunt.tethers = {}
+end
+
+---@param game Meridian
+---@param contract BountyContract
+---@param hunt BountyHunt
+---@param dt number
+local function stepLink(game, contract, hunt, dt)
+    local record = hunt.record
+    local defense = record.entity:get(ConstructComponents.Defense)
+    if not hunt.fought or not defense or defense:getMaxShield() <= 0 then return end
+    local first = hunt.linked == nil
+    -- (those it came with: whoever it calls in later only fights)
+    local linked = hunt.linked or { unpack(record.guards or {}) }
+    hunt.linked = linked
+    local tethers = hunt.tethers or {}
+    hunt.tethers = tethers
+    local at, holds, left = record.body:getPos(), false, 0
+    for i, guard in ipairs(linked) do
+        local alive = NpcLifecycle:isActive(guard) and NpcLifecycle:isAlive(guard)
+        if alive then left = left + 1 end
+        -- They keep beside it, and shoot from there
+        local doing = guard.pilot:currentAction()
+        if alive and (not doing or doing:getName() ~= FEEDING) then
+            guard.pilot:clearActions(guard)
+            guard.pilot:pushAction(Actions.Orbit(record.entity, 0.5 + 0.1 * i, 14 + 3 * i, 30, FEEDING))
+        end
+        local beam = tethers[guard]
+        -- (a little further to break it than to make it)
+        local reach = tricks().link.reach * (beam and 1.2 or 1)
+        if alive and not hunt.hiddenUntil and Common.distance(guard.body:getPos(), at) <= reach then
+            holds = true
+            if not beam then
+                beam = BountyTricks.createTether()
+                tethers[guard] = beam
+                beam:start(guard.entity, record.entity, nil, "link")
+            end
+            beam:update(dt)
+        elseif beam then
+            beam:stop()
+            tethers[guard] = nil
+        end
+    end
+    if holds then defense:setCurrentShield(defense:getMaxShield()) end
+    if first and holds then
+        Comms.emitBountyLine(game, record, contract, "link")
+        game:alert("SHIELD LINK", string.format("The escorts of '%s' are holding its shield up. Kill them first, or draw it away from them.",
+            contract.callsign), WARN)
+    elseif hunt.linkHeld and not holds and not hunt.hiddenUntil then
+        game:notify(string.format(left == 0 and "The escorts of '%s' are gone. Its shield can fall."
+            or "'%s' is too far from its escorts. Its shield can fall.", contract.callsign), GOOD)
+    end
+    hunt.linkHeld = holds
+end
+
+------------------------------------------------------------------------------
+-- Overload
+
+--- Its guns are its own again.
+---@param hunt BountyHunt
+local function calm(hunt)
+    local surge = hunt.surge
+    if not surge then return end
+    hunt.surge = nil
+    if surge.glow then BountyTricks.destroyEntity(surge.glow) end
+    local flight = hunt.record.entity:isValid() and hunt.record.entity:get(ConstructComponents.ShipFlightControl)
+    if flight then flight.weaponOverclockDmg, flight.damageBarrierMult = nil, nil end
+end
+
+---@param game Meridian
+---@param contract BountyContract
+---@param hunt BountyHunt
+---@param away number
+local function stepOverload(game, contract, hunt, away)
+    local c, t, record = tricks().overload, Common.now(game), hunt.record
+    local surge = hunt.surge
+    if not surge then
+        if not hunt.fought or away > tricks().fight or hunt.hiddenUntil or hunt.offerEnds or record.fleeing then return end
+        local startsAt = hunt.surgeAt or t + c.first
+        hunt.surgeAt = startsAt
+        if t < startsAt then return end
+        BountyTricks.copySerial = BountyTricks.copySerial + 1
+        local p = record.body:getPos()
+        hunt.surge = { phase = "charge", began = t, ends = t + c.charge,
+            glow = BountyTricks.createGlow({ x = p.x, y = p.y, z = p.z }) }
+        if record.battery then record.battery:setAIActive(false) end
+        Comms.emitBountyLine(game, record, contract, "overload")
+        require("Shared.Audio.Sfx").play("salvo_warning", 0.85, 0.25)
+        game:alert("GUNS OVERLOADING", string.format("'%s' is charging everything it has: %d seconds. Boost aside or get behind something.",
+            contract.callsign, c.charge), WARN)
+        return
+    end
+    if hunt.offerEnds or record.fleeing then
+        calm(hunt)
+        hunt.surgeAt = t + c.every
+        return
+    end
+    local flight = record.entity:get(ConstructComponents.ShipFlightControl)
+    if surge.phase == "charge" then
+        local here = game:shipPosition()
+        local transform = surge.glow and surge.glow:get(PhysicsComponents.Transform)
+        local light = surge.glow and surge.glow:get(require("Modules.Rendering.Components").PointLight)
+        if here and transform and away > 0 then
+            -- (on the side the player sees)
+            local p, k = record.body:getPos(), record.body:getBoundingRadius() * 1.4 / away
+            transform:setPos(Position(p.x + (here.x - p.x) * k, p.y + (here.y - p.y) * k, p.z + (here.z - p.z) * k))
+        end
+        if light then light:setIntensity(c.glow * math.min(1, (t - surge.began) / c.charge) ^ 2) end
+        if t < surge.ends then return end
+        surge.phase, surge.ends = "fire", t + c.fires
+        if record.battery then record.battery:setAIActive(true) end
+    end
+    -- (each step: the ship's own bracing and salvos write to these too)
+    if surge.phase == "fire" then
+        if flight then flight.weaponOverclockDmg = c.power end
+        if t < surge.ends then return end
+        surge.phase, surge.ends = "weak", t + c.weak
+        if surge.glow then BountyTricks.destroyEntity(surge.glow) end
+        surge.glow = nil
+        if flight then flight.weaponOverclockDmg = nil end
+        if record.battery then record.battery:setAIActive(false) end
+        game:notify(string.format("'%s' is spent for %d seconds: its guns are cold and it takes more damage.",
+            contract.callsign, c.weak), GOOD)
+    end
+    if flight then flight.damageBarrierMult = c.soft end
+    if t < surge.ends then return end
+    calm(hunt)
+    hunt.surgeAt = t + c.every
+    if record.battery then record.battery:setAIActive(true) end
+end
+
+------------------------------------------------------------------------------
+-- Turrets
+
+---@param game Meridian
+---@param contract BountyContract
+---@param hunt BountyHunt
+local function setGuns(game, contract, hunt)
+    local c, record = tricks().turrets, hunt.record
+    local base = Config.game.npc.roles[c.role]
+    local at, tier = record.body:getPos(), contract.tier
+    local count = c.perTier[tier] or c.perTier[#c.perTier] or 0
+    ---@type NpcRecord[]
+    local guns = {}
+    hunt.guns = guns
+    local turn = math.random() * 2 * math.pi
+    for i = 1, count do
+        local a = turn + i / count * 2 * math.pi
+        local gun = game.npcs:spawn(c.role,
+            { x = at.x + math.cos(a) * c.ring, y = at.y + (i % 2 - 0.5) * c.ring * 0.4, z = at.z + math.sin(a) * c.ring },
+            math.random(1, 2 ^ 30), {
+                faction = record.faction,
+                maxHealth = (base.maxHealth or 500) * (1 + c.tougher * (tier - 1)),
+                offenseTier = math.max(1, math.min(4, math.floor((tier + 1) / 2))),
+            })
+        if gun then
+            guns[#guns + 1] = gun
+            gun.mind = function(self)
+                local ship, here = game.playerShip, game:shipPosition()
+                if hunt.guns and ship and here and Common.playerSeen(game)
+                    and Common.distance(self.body:getPos(), here) <= c.reach then
+                    return Actions.Attack(ship)
+                end
+                return Actions.Wait(2, "Standing watch")
+            end
+        end
+    end
+    if #guns == 0 then return end
+    Comms.emitBountyLine(game, record, contract, "turrets")
+    game:alert("GUN TURRETS", string.format("'%s' has set %d gun turrets here. Take them out, or fight it out of their reach.",
+        contract.callsign, #guns), WARN)
+end
+
+---@param game Meridian
+---@param contract BountyContract
+---@param hunt BountyHunt
+---@param up boolean
+---@param away number
+local function stepTurrets(game, contract, hunt, up, away)
+    if not hunt.guns then
+        if up and away <= tricks().turrets.arrives then setGuns(game, contract, hunt) end
+        return
+    end
+    if hunt.gunsDown or #hunt.guns == 0 then return end
+    for _, gun in ipairs(hunt.guns) do
+        if NpcLifecycle:isAlive(gun) then return end
+    end
+    hunt.gunsDown = true
+    game:notify("The turrets are down.", GOOD)
+end
+
+--- Turrets nobody commands any more stay dark, and go once out of sight.
+---@param game Meridian
+local function stepDark(game)
+    local here = game:shipPosition()
+    for i = #BountyTricks.dark, 1, -1 do
+        local gun = BountyTricks.dark[i]
+        if not NpcLifecycle:isAlive(gun) then
+            table.remove(BountyTricks.dark, i)
+        elseif here and Common.distance(gun.body:getPos(), here) > tricks().turrets.arrives then
+            table.remove(BountyTricks.dark, i)
+            game.npcs:remove(gun, "its owner is gone")
+        end
+    end
+end
+
+------------------------------------------------------------------------------
+-- Drone swarm
+
+---@param game Meridian
+---@param contract BountyContract
+---@param hunt BountyHunt
+local function launch(game, contract, hunt)
+    local c, record = tricks().swarm, hunt.record
+    local out = hunt.swarm or {}
+    hunt.swarm = out
+    for i = 1, c.count do
+        local drone = game.npcs:spawn(c.role, game.npcs:near(record.body:getPos(), 0.2), math.random(1, 2 ^ 30),
+            { faction = record.faction })
+        if drone then
+            drone.minor = true
+            out[#out + 1] = drone
+            drone.mind = function()
+                local ship = game.playerShip
+                if ship and Common.playerSeen(game) then
+                    return Actions.Orbit(ship, c.bites * (0.3 + 0.05 * i), 3 + 0.4 * i, 3, "Swarming")
+                end
+                return Actions.Orbit(record.entity, 0.4, 10, 3, "Circling")
+            end
+        end
+    end
+    Comms.emitBountyLine(game, record, contract, "swarm")
+    game:alert("DRONE SWARM", string.format("'%s' has sent out %d drones to eat your shield. Flak clears them, and they die with their ship.",
+        contract.callsign, c.count), WARN)
+end
+
+---@param game Meridian
+---@param contract BountyContract
+---@param hunt BountyHunt
+---@param hull number
+---@param away number
+---@param dt number
+local function stepSwarm(game, contract, hunt, hull, away, dt)
+    local c, t = tricks().swarm, Common.now(game)
+    local here, ship = game:shipPosition(), game.playerShip
+    local out, near = hunt.swarm or {}, 0
+    for i = #out, 1, -1 do
+        if not NpcLifecycle:isAlive(out[i]) then
+            table.remove(out, i)
+        elseif here and Common.distance(out[i].body:getPos(), here) <= c.bites then
+            near = near + 1
+        end
+    end
+    -- Only ever the shield: the hull is left for its guns
+    local defense = near > 0 and ship and not game.debugGod and not game.docked and not game.playerDead
+        and ship:get(ConstructComponents.Defense)
+    if defense and defense:getCurrentShield() > 0 then
+        defense:applyDamage(math.min(defense:getCurrentShield(), defense:getMaxShield() * c.drain * near * dt))
+    end
+    local sent = hunt.swarms or 0
+    if hunt.fought and away <= tricks().fight and hull <= c.hull and sent < c.times and #out == 0
+        and t >= (hunt.swarmAt or 0) and not hunt.hiddenUntil and not hunt.offerEnds then
+        hunt.swarms, hunt.swarmAt = sent + 1, t + c.every
+        launch(game, contract, hunt)
+    end
+end
+
+--- A hunt is over: what the target left in the scene goes with it.
+---@param game Meridian|nil nil: the scene is going, and its ships with it
+---@param hunt BountyHunt
+local function close(game, hunt)
+    for _, copy in ipairs(hunt.copies) do dropCopy(copy) end
+    hunt.copies = {}
+    dropTethers(hunt)
+    calm(hunt)
+    local swarm, guns = hunt.swarm or {}, hunt.guns or {}
+    hunt.swarm, hunt.guns = nil, nil
+    if not game then return end
+    for _, drone in ipairs(swarm) do
+        if NpcLifecycle:isAlive(drone) then
+            local p = drone.body:getPos()
+            BountyTricks.blast(game, { x = p.x, y = p.y, z = p.z })
+            game.npcs:remove(drone, "its ship is gone")
+        end
+    end
+    for _, gun in ipairs(guns) do
+        if NpcLifecycle:isAlive(gun) then
+            if gun.battery then gun.battery:setAIActive(false) end
+            gun.pilot:clearActions(gun)
+            BountyTricks.dark[#BountyTricks.dark + 1] = gun
+        end
+    end
+end
+
+------------------------------------------------------------------------------
 -- The bribe
 
 --- It keeps fighting: the offer ran out, or was answered with a shot.
@@ -562,7 +908,7 @@ local function stepBribe(game, contract, hunt, near, hull)
         if t >= hunt.offerEnds or hull < (hunt.offerHull or 0) - 0.02 then withdraw(game, contract, hunt) end
         return
     end
-    if not near or hull > c.hull or hunt.hiddenUntil or hunt.callEnds or record.fleeing then return end
+    if not near or hull > c.hull or hunt.hiddenUntil or hunt.callEnds or hunt.surge or record.fleeing then return end
     contract.event = nil
     hunt.offerEnds, hunt.offerHull = t + c.stands, hull
     hunt.offerCredits = math.floor(contract.reward * c.share / 50 + 0.5) * 50
@@ -589,6 +935,7 @@ function BountyTricks.answer(game, record)
             game:notify(string.format("'%s' pays %s and leaves. The contract is off.", contract.callsign,
                 PlayerWallet.format(pay)), GOLD)
             BountyTricks.hunts[contract] = nil
+            close(game, hunt)
             BountyBoard:abandon(contract)
             -- Nobody says which it will be
             if math.random() < events().bribe.owes then
@@ -764,14 +1111,26 @@ local function step(game, contract, hunt, dt)
         spring(game, contract, hunt)
     end
     local near = up and away <= tricks().reach
+    if not hunt.fought and up and away <= tricks().fight then
+        local defense = record.entity:get(ConstructComponents.Defense)
+        hunt.fought = hull < 0.999 or defense ~= nil and defense:getCurrentShield() < defense:getMaxShield() * 0.99
+    end
     if contract.event == "bribe" or hunt.offerEnds then stepBribe(game, contract, hunt, near, hull) end
     for _, trick in ipairs(BountyBoard.tricksOf(contract)) do
         if trick == "vanish" then
             stepVanish(game, contract, hunt, near, hull, dt)
         elseif trick == "help" then
             stepHelp(game, contract, hunt, near, hull)
-        else
+        elseif trick == "traps" then
             stepTraps(game, contract, hunt, near, hull, away)
+        elseif trick == "link" then
+            stepLink(game, contract, hunt, dt)
+        elseif trick == "overload" then
+            stepOverload(game, contract, hunt, away)
+        elseif trick == "turrets" then
+            stepTurrets(game, contract, hunt, up, away)
+        else
+            stepSwarm(game, contract, hunt, hull, away, dt)
         end
     end
     require("Shared.Helpers.CloakVisuals").update(record.entity, hunt.hiddenUntil ~= nil, false, dt)
@@ -799,18 +1158,19 @@ function BountyTricks.update(game, dt)
     end
     for contract, hunt in pairs(BountyTricks.hunts) do
         if not live[contract] then
-            for _, copy in ipairs(hunt.copies) do dropCopy(copy) end
             BountyTricks.hunts[contract] = nil
+            close(game, hunt)
         end
     end
+    stepDark(game)
     stepMines(game, dt)
     stepDebts(game)
 end
 
 --- The system goes: everything that was in it goes with it.
 function BountyTricks.clear()
-    for _, copy in ipairs(BountyTricks.copies()) do dropCopy(copy) end
-    BountyTricks.hunts = {}
+    for _, hunt in pairs(BountyTricks.hunts) do close(nil, hunt) end
+    BountyTricks.hunts, BountyTricks.dark = {}, {}
     for i = #BountyTricks.mines, 1, -1 do removeMine(i) end
     BountyTricks.helper = nil
 end

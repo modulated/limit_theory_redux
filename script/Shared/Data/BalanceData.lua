@@ -143,8 +143,9 @@ end
 ---@return BountyTricksConfig
 local function parseBountyTricks(f)
     local vanish, help, traps = f:sub("vanish"), f:sub("help"), f:sub("traps")
+    local overload, turrets, swarm = f:sub("overload"), f:sub("turrets"), f:sub("swarm")
     return {
-        reach = Units.km(f:num("reach", 0)),
+        reach = Units.km(f:num("reach", 0)), fight = Units.km(f:num("fight", 0)),
         perTier = f:intList("perTier"),
         vanish = {
             hull = vanish:num("hull", 0), lasts = vanish:num("lasts", 0), every = vanish:num("every", 0),
@@ -161,6 +162,20 @@ local function parseBountyTricks(f)
             speed = Units.km(traps:num("speed", 0)), blast = Units.km(traps:num("blast", 0)),
             damage = traps:num("damage", 0), lasts = traps:num("lasts", 0), size = Units.km(traps:num("size", 0)),
             coverHull = traps:num("coverHull", 0), coverReach = Units.km(traps:num("coverReach", 0)),
+        },
+        link = { reach = Units.km(f:sub("link"):num("reach", 0)) },
+        overload = {
+            first = overload:num("first", 0), charge = overload:num("charge", 0), fires = overload:num("fires", 0),
+            power = overload:num("power", 0), weak = overload:num("weak", 0), soft = overload:num("soft", 0),
+            every = overload:num("every", 0), glow = overload:num("glow", 0),
+        },
+        turrets = {
+            role = turrets:str("role"), arrives = Units.km(turrets:num("arrives", 0)), ring = Units.km(turrets:num("ring", 0)),
+            reach = Units.km(turrets:num("reach", 0)), perTier = turrets:intList("perTier"), tougher = turrets:num("tougher", 0),
+        },
+        swarm = {
+            role = swarm:str("role"), hull = swarm:num("hull", 0), count = swarm:int("count", 0), times = swarm:int("times", 0),
+            every = swarm:num("every", 0), bites = Units.km(swarm:num("bites", 0)), drain = swarm:num("drain", 0),
         },
     }
 end
