@@ -474,6 +474,7 @@ function Meridian:weaponMounts()
                     falloff = falloff,
                     maxRange = maxRange,
                     state = state,
+                    ammo = ammo,
                     firing = firing,
                     glow = glow,
                     aimError = turret.aimError,
@@ -499,6 +500,7 @@ function Meridian:weaponMounts()
                 entry.falloff = falloff
                 entry.maxRange = maxRange
                 entry.state = state
+                entry.ammo = ammo
                 entry.firing = firing
                 entry.glow = glow
                 entry.aimError = turret.aimError
