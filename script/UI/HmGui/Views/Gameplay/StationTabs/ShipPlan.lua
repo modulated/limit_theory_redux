@@ -103,7 +103,7 @@ local function slotTile(s, on, w, h)
     local textW = w - pic - 3 * pad
     Gui:beginStackContainer()
     Gui:setFixedSize(px(w), px(h))
-    local hover = Gui:isMouseOver(FocusType.Mouse)
+    local hover = EdgeStyle.hover()
     Gui:setBackgroundColor(on and C.SELECT or (hover and C.HOVER or C.TILE))
     Gui:beginHorizontalContainer()
     Gui:setAlignment(LEFT, MIDDLE)

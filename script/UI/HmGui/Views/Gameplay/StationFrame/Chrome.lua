@@ -287,7 +287,7 @@ local function tabStrip(args)
         Gui:beginStackContainer()
         Gui:setFixedHeight(px(TABS_H))
         Gui:setPadding(px(tabPad), 0)
-        local hover = Gui:isMouseOver(FocusType.Mouse)
+        local hover = EdgeStyle.hover(not active and args.onTab ~= nil)
         plainTxt(tab.label, F.BODY_SEMI, 13, active and C.TEXT or (hover and C.SUB or C.DIM))
         Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
         if active then

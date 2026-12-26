@@ -184,6 +184,7 @@ function Lists.row(height, selected, padX, spacing)
     -- The keyboard's cursor, in the list with the keys
     local keyed, enter = Lists.navSlot()
     local mouseOver = hover
+    if mouseOver then EdgeStyle.wantInteractCursor() end
     if keyed then
         hover = true
         Gui:setBorderWidth(1)
