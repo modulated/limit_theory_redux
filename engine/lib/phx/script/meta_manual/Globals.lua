@@ -343,6 +343,7 @@ UIComponent = {}
 ---@field InteractMarkers InteractMarkers
 ---@field InteractPrompt InteractPrompt
 ---@field LabelSlots LabelSlots
+---@field LoadingBodies LoadingBodies
 ---@field LoadingScreen LoadingScreen
 ---@field MapFrame MapFrame
 ---@field MapLabels MapLabels

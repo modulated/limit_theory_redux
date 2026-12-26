@@ -1,5 +1,6 @@
 local DrawEx = require("UI.DrawEx")
 local EdgeStyle = require("UI.HmGui.Styles.EdgeStyle")
+local LoadingBodies = require("UI.LoadingBodies")
 local OrbitSpinner = require("UI.OrbitSpinner")
 local PoiIcons = require("UI.PoiIcons")
 local ControlsHelp = require("Input.ControlsHelp")
@@ -19,12 +20,14 @@ local Cache = require("Render.Cache")
 --- bar follows the real work. It eases toward the stage reached and creeps
 --- on within a long one, never standing still; done, it fills and fades.
 ---
---- What it shows: a starfield (streaking outward, a jump's warp, when
---- jumping) and a tip. Launching a pilot (a first launch or a relaunch) puts
+--- What it shows: a starfield before faint clouds (streaking outward, a jump's
+--- warp, when jumping). Launching a pilot (a first launch or a relaunch) puts
 --- a pilot card at the left -- the pilot's name, a few facts, the steps and
 --- a bar -- beside a star system forming step by step, the pilot's ship
---- marker arriving last. The rest (the game starting, a jump) show the title
---- and a subtitle in the destination's colour under the orbit spinner
+--- marker arriving last. The game starting shows the wordmark beside a star
+--- that heats up from an ember to full light as the work goes on. (The star
+--- and the planets: UI/LoadingBodies.lua.) A jump shows the title and a
+--- subtitle in the destination's colour under the orbit spinner
 --- (UI/OrbitSpinner.lua, the busy cursor's moon and orbit), over a progress
 --- bar with what is being done.
 ---@class (exact) LoadingScreenCurrent
@@ -48,6 +51,7 @@ local Cache = require("Render.Cache")
 ---@field stageLabel string|nil
 ---@field share number the bar as drawn, easing toward the target
 ---@field drawnAt number
+---@field creep { far: number, over: number } how far the bar creeps on within a stage, and how slowly (seconds)
 
 ---@class (exact) LoadingScreen
 ---@field current LoadingScreenCurrent|nil
@@ -105,10 +109,23 @@ local TIPS = {
     "Contracts and bounties earn rank with a realm or clan. Each rank brings a piece of its own gear.",
 }
 
---- A small fixed starfield: { x, y (-1..1 about the centre), b (brightness), s (speed) }.
----@type { a: number, dx: number, dy: number, r: number, b: number, s: number }[]|nil
+---@class (exact) LoadingStar
+---@field a number a jump: the way it streaks out from the middle, radians
+---@field dx number
+---@field dy number
+---@field r number a jump: how far out it starts, 0..1
+---@field b number brightness
+---@field s number speed
+---@field x number otherwise: its place on the screen, 0..1
+---@field y number
+---@field size number its radius in design pixels
+---@field warm number 0 blue to 1 yellow
+
+--- A small fixed starfield. A jump streaks the first `WARP_STARS`.
+local STARS, WARP_STARS = 1100, 260
+---@type LoadingStar[]|nil
 local stars = nil
----@return { a: number, dx: number, dy: number, r: number, b: number, s: number }[]
+---@return LoadingStar[]
 local function starfield()
     if stars then return stars end
     stars = {}
@@ -118,7 +135,7 @@ local function starfield()
         seed = (seed * 48271) % 2147483647
         return seed / 2147483647
     end
-    for i = 1, 260 do
+    for i = 1, STARS do
         local a = rnd() * math.pi * 2
         stars[i] = {
             a = a,
@@ -127,6 +144,10 @@ local function starfield()
             r = rnd(),
             b = 0.25 + 0.75 * rnd() ^ 2,
             s = 0.4 + rnd(),
+            x = rnd(),
+            y = rnd(),
+            size = 0.9 + 1.0 * rnd() ^ 5,
+            warm = rnd(),
         }
     end
     return stars
@@ -177,7 +198,10 @@ function LoadingScreen.show(args)
         stageLabel = nil,
         share = 0,          -- the bar as drawn, easing toward the target
         drawnAt = 0,
+        -- The start has only two stages, and its star heats up with the bar
+        creep = args.kind == "start" and { far = 0.32, over = 4 } or { far = 0.06, over = 1.8 },
     }
+    if args.kind ~= "jump" then LoadingBodies.prepare() end
     sliceStart = TimeStamp.Now()
 end
 
@@ -274,16 +298,24 @@ end
 -- A launch: the pilot card and the forming system
 ------------------------------------------------------------------------------
 
---- Each planet's lit colour and its dark side's, { r, g, b, dr, dg, db }
-local PLANET_COLORS = {
-    { 0.50, 0.69, 0.78, 0.05, 0.11, 0.16 },
-    { 0.66, 0.77, 0.54, 0.09, 0.13, 0.05 },
-    { 0.60, 0.55, 0.81, 0.10, 0.08, 0.19 },
-    { 0.82, 0.84, 0.86, 0.11, 0.13, 0.16 },
-    { 0.79, 0.64, 0.48, 0.17, 0.11, 0.07 },
+--- The system a launch forms, in design pixels (a 1080 high screen)
+local STAR_R = 105
+---@class (exact) FormingPlanet
+---@field look LoadingPlanet
+---@field orbit number
+---@field r number
+---@field speed number radians a second
+---@field from number where on its orbit it starts, radians
+---@type FormingPlanet[]
+local PLANETS = {
+    { look = { kind = LoadingBodies.ROCK, seed = 3, tilt = 0, ring = false }, orbit = 213, r = 25, speed = 0.16, from = 2.7 },
+    { look = { kind = LoadingBodies.OCEAN, seed = 8, tilt = 0.3, ring = false }, orbit = 352, r = 54, speed = 0.09, from = 0.62 },
+    { look = { kind = LoadingBodies.GIANT, seed = 5, tilt = -0.35, ring = true }, orbit = 488, r = 75, speed = 0.04, from = 3.95 },
 }
 --- How flat the orbits are drawn (seen from above the plane, tilted)
-local ORBIT_SQUASH = 0.42
+local ORBIT_SQUASH = 0.40
+--- Where the bodies are in their boiling and turning when a screen comes up
+local BODY_TIME = 20
 
 ---@param x number
 ---@return number
@@ -301,7 +333,7 @@ end
 --- on (x, y) and reaching `rx` by `ry` pixels from it, blended over what is
 --- behind (Imm.Icon would add to it). DrawEx.Circle is no glow: it is a hard
 --- disc, drawn at twice its colour.
----@param name "glow"|"disc"|"ring"|"planet-lit"|"star-corona"|"star-core"
+---@param name "glow"|"disc"|"ring"
 ---@param x number
 ---@param y number
 ---@param rx number
@@ -313,21 +345,43 @@ local function soft(name, x, y, rx, c, ry)
         0, 0, 1, 1, c)
 end
 
---- Part of an orbit, from the top, `share` of the way round.
+--- Where a point of an orbit is on the screen, from the star; nearer (z > 0,
+--- in front of the star) it is a little further out and larger.
+---@param orbit number
+---@param a number
+---@return number x
+---@return number y
+---@return number z -1 (behind) to 1 (in front)
+---@return number scale
+local function orbitPoint(orbit, a)
+    local z = math.sin(a)
+    return math.cos(a) * orbit * (1 + 0.05 * z), z * orbit * ORBIT_SQUASH, z, 1 + 0.22 * z
+end
+
+--- A planet's orbit, drawn back from where it is, `share` of the way round:
+--- brighter just behind it, clear of the planet itself and of the star.
 ---@param cx number
 ---@param cy number
----@param r number
+---@param unit number pixels to a design pixel
+---@param planet FormingPlanet
+---@param a number where the planet is on it
 ---@param share number
----@param c Color
-local function orbitArc(cx, cy, r, share, c)
-    local n = math.max(1, math.floor(96 * share + 0.5))
-    local a0 = -math.pi / 2
-    local px, py = cx + math.cos(a0) * r, cy + math.sin(a0) * r * ORBIT_SQUASH
-    for i = 1, n do
-        local a = a0 + i / n * share * math.pi * 2
-        local nx, ny = cx + math.cos(a) * r, cy + math.sin(a) * r * ORBIT_SQUASH
-        DrawEx.SimpleLine(px, py, nx, ny, c, 1)
-        px, py = nx, ny
+---@param alpha number
+local function orbitTrail(cx, cy, unit, planet, a, share, alpha)
+    local n = 96
+    local px, py, _, scale = orbitPoint(planet.orbit, a)
+    local clear = planet.r * scale * (planet.look.ring and 2.5 or 1.25)
+    local x0, y0 = px, py
+    for i = 1, math.floor(n * share + 0.5) do
+        local x, y, z = orbitPoint(planet.orbit, a - i / n * 2 * math.pi)
+        local dx, dy = x0 - px, (y0 - py) * (planet.look.ring and 1.7 or 1)
+        local behindStar = z < 0 and x * x + y * y < (STAR_R * 1.1) ^ 2
+        if dx * dx + dy * dy > clear * clear and not behindStar then
+            local glow = 0.10 + 0.05 * (z + 1) + 0.3 * (1 - i / n) ^ 3
+            DrawEx.SimpleLine(cx + x0 * unit, cy + y0 * unit, cx + x * unit, cy + y * unit,
+                Color(0.81, 0.88, 0.92, glow * share * alpha), 1.2)
+        end
+        x0, y0 = x, y
     end
 end
 
@@ -349,16 +403,11 @@ end
 ---@field sc number
 ---@field cardX number
 ---@field cardW number
----@field boxX number
----@field boxY number
----@field boxW number
----@field boxH number
----@field boxCx number
----@field boxCy number
+---@field starX number
+---@field starY number
 
---- Shared launch layout: pilot card on the left and the remaining right-hand
---- safe box (with inner gutter and viewport edge padding) for the forming
---- star system.
+--- Shared launch layout: the pilot card at the left, and the middle of the
+--- star system forming in the room right of it.
 ---@param w number
 ---@param h number
 ---@return LaunchLayout
@@ -367,101 +416,74 @@ local function launchLayout(w, h)
     local sc = math.min(w / 1920, h / 1080)
     local cardX = math.floor(w * 0.08 + 0.5)
     local cardW = 768 * sc
-    local gutter = 48 * sc
-    local edgePad = 48 * sc
-    local boxX = cardX + cardW + gutter
-    local boxY = edgePad
-    local boxW = math.max(1, w - boxX - edgePad)
-    local boxH = math.max(1, h - 2 * edgePad)
+    local boxX = cardX + cardW + 48 * sc
     return {
         sc = sc,
         cardX = cardX,
         cardW = cardW,
-        boxX = boxX,
-        boxY = boxY,
-        boxW = boxW,
-        boxH = boxH,
-        boxCx = boxX + boxW * 0.5,
-        boxCy = boxY + boxH * 0.5,
+        starX = boxX + math.max(1, w - boxX - 48 * sc) * 0.42,
+        starY = h * 0.486,
     }
 end
 
---- The star system forming: the star lights on the first step, each later
---- step draws an orbit and sets its planet going, and the pilot's ship
---- marker flies in on the last; done, a bracket closes on it.
+--- The star system forming: the star lights on the first step, the planets
+--- come up one by one over the middle ones, each drawing its orbit behind it,
+--- and the pilot's ship marker flies in on the last; done, a bracket closes
+--- on it.
 ---@param c LoadingScreenCurrent
 ---@param p number how far along, 0..1
 ---@param t number seconds since shown
 ---@param alpha number
 ---@param layout LaunchLayout
 local function drawForming(c, p, t, alpha, layout)
-    local h = Window:height()
-    local cx, cy = layout.boxCx, layout.boxCy
+    local cx, cy, unit = layout.starX, layout.starY, layout.sc
     local n = #c.steps
     local at = p * n
+    local bodyT = BODY_TIME + t
 
-    -- Proportionally clamp the star system so the outermost orbit + planet
-    -- sprite radius (and ship approach) stay inside the right-hand safe box.
-    local starMaxR = h * 0.085 * 1.085
-    local shipOrbitR = h * (0.08 + math.min(2, math.max(0, n - 1)) * 0.075) * 1.12
-    local shipPad = h * 0.045 * 1.6
-    local needX = math.max(starMaxR, shipOrbitR + shipPad)
-    local needY = math.max(starMaxR, shipOrbitR * ORBIT_SQUASH + h * 0.035 + shipPad)
-    if n > 1 then
-        local outerOrbit = h * (0.08 + (n - 1) * 0.075)
-        local maxPr = h * 0.023
-        needX = math.max(needX, outerOrbit + maxPr)
-        needY = math.max(needY, outerOrbit * ORBIT_SQUASH + maxPr)
-    end
-    local sysScale = math.min(1, (layout.boxW * 0.5) / math.max(1, needX), (layout.boxH * 0.5) / math.max(1, needY))
-    local unit = h * sysScale
+    soft("glow", cx, cy, 900 * unit, Color(0.30, 0.15, 0.08, 0.55 * easeOut(clamp01(at)) * alpha))
+    local lit = clamp01(at * 1.1)
+    lit = lit * lit * (3 - 2 * lit)
+    local starR = STAR_R * (0.85 + 0.15 * easeOut(clamp01(at))) * unit
 
-    -- The star, breathing
-    local lit = easeOut(clamp01(at * 1.3))
-    if lit > 0 then
-        local pulse = 1 + 0.07 * math.sin(t * 1.6) + 0.015 * math.sin(t * 7.3)
-        local r = unit * 0.085 * lit * pulse
-        soft("star-corona", cx, cy, r, Color(1.0, 0.62, 0.35, lit * alpha))
-        soft("star-core", cx, cy, r, Color(1.0, 0.96, 0.87, lit * alpha))
-    end
-
-    -- An orbit and its planet for each later step
-    ---@param i number
-    ---@return number
-    local function radius(i) return unit * (0.08 + i * 0.075) end
-    for i = 1, n - 1 do
-        local born = clamp01((at - i) * 1.2)
+    -- Far to near: the planets behind the star, the star, those before it
+    ---@type { planet: FormingPlanet, x: number, y: number, z: number, r: number, a: number, born: number }[]
+    local bodies = {}
+    for i, planet in ipairs(PLANETS) do
+        local born = clamp01((at - 1 - (i - 1) * (n - 2) / #PLANETS) * 1.6)
         if born > 0 then
-            local r = radius(i)
-            orbitArc(cx, cy, r, born, Color(1, 1, 1, 0.14 * born * alpha))
-            if born >= 1 then
-                local a = t * (0.5 / i) + i * 1.9
-                local col = PLANET_COLORS[(i - 1) % #PLANET_COLORS + 1]
-                local pr = unit * (0.011 + 0.006 * ((i * 7) % 3))
-                local px, py = cx + math.cos(a) * r, cy + math.sin(a) * r * ORBIT_SQUASH
-                soft("disc", px, py, pr, Color(col[4], col[5], col[6], alpha))
-                soft("planet-lit", px, py, pr, Color(col[1], col[2], col[3], alpha))
-            end
+            local a = planet.from + t * planet.speed
+            local x, y, z, scale = orbitPoint(planet.orbit, a)
+            orbitTrail(cx, cy, unit, planet, a, born, alpha)
+            bodies[#bodies + 1] = { planet = planet, x = cx + x * unit, y = cy + y * unit, z = z,
+                r = planet.r * scale * (0.7 + 0.3 * born) * unit, a = a, born = born * born * (3 - 2 * born) }
         end
     end
+    table.sort(bodies, function(m, k) return m.z < k.z end)
+    local starDrawn = false
+    for _, b in ipairs(bodies) do
+        if b.z > 0 and not starDrawn then
+            LoadingBodies.star(cx, cy, starR, 4, 1, bodyT, lit * alpha)
+            starDrawn = true
+        end
+        -- Lit by the star, and a little from the viewer's side: the near ones
+        -- would be all night
+        LoadingBodies.planet(b.planet.look, b.x, b.y, b.r,
+            { x = -math.cos(b.a), y = 0.12 + 0.22 * b.z, z = 0.55 - 0.6 * b.z }, bodyT, b.born * alpha)
+    end
+    if not starDrawn then LoadingBodies.star(cx, cy, starR, 4, 1, bodyT, lit * alpha) end
 
     -- The pilot's ship flies in on the last step
     local into = clamp01(at - (n - 1))
     if into > 0 then
-        local r = radius(math.min(2, math.max(0, n - 1))) * 1.12
-        local a = t * 0.22 + 3.9
-        local tx, ty = cx + math.cos(a) * r, cy + math.sin(a) * r * ORBIT_SQUASH - unit * 0.035
-        local k = easeOut(into)
-        local startX = layout.boxX + layout.boxW
-        local startY = layout.boxY + layout.boxH * 0.12
-        local sx, sy = tx + (startX - tx) * (1 - k), ty + (startY - ty) * (1 - k)
+        local away = 1 - easeOut(into)
+        local sx, sy = cx + (165 + 405 * away) * unit, cy + (315 - 375 * away) * unit
         local a2 = math.min(1, into * 3) * alpha
-        local size = unit * 0.045
-        soft("glow", sx, sy, size * 1.6, Color(TEAL[1], TEAL[2], TEAL[3], 0.45 * a2))
-        PoiIcons.draw("ship-small", sx, sy, size * 0.5, { 0.59, 0.94, 0.91 }, a2)
+        soft("glow", sx, sy, 38 * unit, Color(TEAL[1], TEAL[2], TEAL[3], 0.40 * a2))
+        PoiIcons.draw("ship-small", sx, sy, 19 * unit, { 0.59, 0.94, 0.91 }, a2)
         if c.finished then
             local closing = easeOut(clamp01(since(c.finished) / 0.5))
-            bracket(sx, sy, unit * (0.05 - 0.018 * closing), Color(TEAL[1], TEAL[2], TEAL[3], 0.85 * closing * alpha))
+            bracket(sx, sy, (54 - 19 * closing) * unit, Color(TEAL[1], TEAL[2], TEAL[3], closing * alpha))
         end
     end
 end
@@ -634,6 +656,46 @@ local function drawCard(c, p, share, alpha, layout)
     end
 end
 
+------------------------------------------------------------------------------
+-- The game starting: first light
+------------------------------------------------------------------------------
+
+--- The wordmark's height to its width (res/tex2d/ui/meridian_wordmark.png)
+local WORDMARK_ASPECT = 230 / 1400
+
+--- The wordmark, the bar and what is being done at the left; at the right a
+--- star, a dark ember that heats up as the bar fills, with a small world
+--- crossing it.
+---@param c LoadingScreenCurrent
+---@param share number the bar
+---@param step string
+---@param t number seconds since shown
+---@param alpha number
+local function drawFirstLight(c, share, step, t, alpha)
+    local w, h = Window:width(), Window:height()
+    local sc = math.min(w / 1920, h / 1080)
+    local heat = share * share * (3 - 2 * share)
+    local cx, cy = w - 360 * sc, h * 0.5 + 30 * sc
+    soft("glow", cx, cy, 1300 * sc, Color(0.32, 0.15, 0.08, 0.6 * heat * alpha))
+    LoadingBodies.star(cx, cy, 495 * sc, 2.6, 0.12 + 0.88 * heat, BODY_TIME + t, alpha)
+    LoadingBodies.planet(PLANETS[1].look, cx - (510 - 450 * share) * sc, cy + (135 - 105 * share) * sc, 25 * sc,
+        { x = 0.75, y = -0.05, z = -0.45 }, BODY_TIME + t, alpha)
+
+    local x, markW = math.floor(w * 0.066 + 0.5), 840 * sc
+    Imm.Image(Cache.Texture("ui/meridian_wordmark", true), Samplers.LinearMipClamp, x, h * 0.5 - 147 * sc,
+        markW, markW * WORDMARK_ASPECT, 0, 0, 1, 1, Color(1, 1, 1, alpha))
+    local by, barW = math.floor(h * 0.5 + 33 * sc + 0.5), 630 * sc
+    DrawEx.SimpleRect(x, by, barW, 2, Color(1, 1, 1, 0.14 * alpha))
+    DrawEx.SimpleRect(x, by, barW * share, 2, Color(TEAL[1], TEAL[2], TEAL[3], 0.95 * alpha))
+    local size = scaledPx(24, sc)
+    local baseline = by + 28 * sc + size
+    textAt(FONT, size, step, x, baseline, EdgeStyle.alpha(EdgeStyle.color.sub, EdgeStyle.color.sub.a * alpha))
+    if not c.finished then
+        textAt(FONT, size, string.format("%d%%", math.floor(share * 100 + 0.5)), x + advance(FONT, size, step) + 18 * sc,
+            baseline, EdgeStyle.alpha(DIM, DIM.a * alpha))
+    end
+end
+
 --- Draw it, over everything.
 function LoadingScreen.draw()
     local c = LoadingScreen.current
@@ -645,6 +707,7 @@ function LoadingScreen.draw()
         local x = 1 - since(c.finished) / FADE
         if x <= 0 then
             LoadingScreen.current = nil
+            LoadingBodies.release()
             return
         end
         alpha = x * x * (3 - 2 * x)
@@ -656,17 +719,16 @@ function LoadingScreen.draw()
     local isLaunch = c.kind == "new" or c.kind == "load"
     local layout = isLaunch and launchLayout(w, h) or nil
 
-    -- The dark, and the stars
+    -- The dark, the clouds and the stars
     DrawEx.SimpleRect(0, 0, w, h, Color(0.01, 0.015, 0.03, alpha))
-    if layout then
-        -- A launch: a faint blue light behind the system forming
-        soft("glow", layout.boxCx, layout.boxCy, w * 1.2, Color(0.043, 0.082, 0.141, alpha), h)
-    end
     local reach = math.sqrt(cx * cx + cy * cy)
     local warp = c.kind == "jump"
-    for _, star in ipairs(starfield()) do
-        local dx, dy = star.dx, star.dy
+    if not warp then LoadingBodies.sky(alpha) end
+    local dot = math.min(w / 1920, h / 1080)
+    for i, star in ipairs(starfield()) do
         if warp then
+            if i > WARP_STARS then break end
+            local dx, dy = star.dx, star.dy
             -- Streaking out from the middle, faster and longer as the jump builds
             local speed = star.s * (0.35 + math.min(1.5, t * 0.8))
             local r = (star.r + t * speed * 0.35) % 1
@@ -676,11 +738,11 @@ function LoadingScreen.draw()
             DrawEx.SimpleLine(cx + dx * r0, cy + dy * r0, cx + dx * r1, cy + dy * r1,
                 Color(0.7 + 0.3 * col[1], 0.7 + 0.3 * col[2], 0.7 + 0.3 * col[3], b), 1.5)
         else
-            -- Drifting slowly, twinkling
-            local r = (star.r * reach + t * 6 * star.s) % reach
-            local x, y = cx + dx * r, cy + dy * r * 0.62
-            local tw = 0.6 + 0.4 * math.sin(t * 2.3 * star.s + star.a * 7)
-            DrawEx.SimpleRect(x, y, 2, 2, Color(0.85, 0.9, 1.0, star.b * tw * alpha * 0.8))
+            -- Still, twinkling
+            local tw = 0.75 + 0.25 * math.sin(t * 1.5 * star.s + star.a * 7)
+            local b = math.min(1, 0.16 + 0.95 * star.b * star.size ^ 2 * 0.6) * tw * alpha
+            soft("disc", star.x * w, star.y * h, math.max(1, star.size * dot),
+                Color(0.70 + 0.30 * star.warm, 0.84, 1.0 - 0.35 * star.warm, b))
         end
     end
 
@@ -690,11 +752,11 @@ function LoadingScreen.draw()
     c.drawnAt = t
     ---@type number
     local goal
-    if c.finished then
+    if c.built then
         goal = 1
     else
         local inStage = t - (c.stageAt or 0)
-        goal = math.min(0.97, (c.target or 0) + 0.06 * (1 - math.exp(-inStage / 1.8)))
+        goal = math.min(0.97, (c.target or 0) + c.creep.far * (1 - math.exp(-inStage / c.creep.over)))
     end
     local rate = c.finished and 12 or 6
     local eased = (c.share or 0) + (goal - (c.share or 0)) * (1 - math.exp(-dt * rate))
@@ -706,6 +768,13 @@ function LoadingScreen.draw()
         local p = c.finished and 1 or math.min(1, share / 0.92)
         drawForming(c, p, t, alpha, layout)
         drawCard(c, p, share, alpha, layout)
+        return
+    end
+
+    local step = c.finished and "Ready" or c.stageLabel
+        or c.steps[math.min(#c.steps, math.floor(share / 0.92 * #c.steps) + 1)]
+    if c.kind == "start" then
+        drawFirstLight(c, share, step, t, alpha)
         return
     end
 
@@ -735,8 +804,6 @@ function LoadingScreen.draw()
         DrawEx.TextAlpha(FONT, c.from, small, bx, by - 26 * sc, barW, 18 * sc, 0.76, 0.79, 0.82, alpha, 0, 0.5)
         DrawEx.TextAlpha(FONT, c.title, small, bx, by - 26 * sc, barW, 18 * sc, 0.89, 0.91, 0.93, alpha, 1, 0.5)
     end
-    local step = c.finished and "Done" or c.stageLabel
-        or c.steps[math.min(#c.steps, math.floor(share / 0.92 * #c.steps) + 1)]
     DrawEx.TextAlpha(FONT_LABEL, string.format("%s · %d%%", step, math.floor(share * 100 + 0.5)):upper(),
         scaledPx(10, sc), 0, by + 12 * sc, w, 16 * sc, DIM.r, DIM.g, DIM.b, alpha, 0.5, 0.5)
 

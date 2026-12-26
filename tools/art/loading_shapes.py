@@ -3,9 +3,6 @@ alpha is the shape, tinted where they are drawn (script/UI/LoadingScreen.lua).
 
     glow         alpha falling evenly from the middle to nothing at the edge
     disc, ring   a crisp disc, and a thin ring
-    planet-lit   the lit part of a planet lit from the upper left, drawn over
-                 a disc of its dark colour
-    star-corona, star-core   the star's two layers, corona first
 
 Needs numpy and Pillow. Run from the repo root: python3 tools/art/loading_shapes.py
 """
@@ -34,39 +31,12 @@ def save(name, alpha):
     Image.fromarray(out, 'RGBA').save(os.path.join(OUT, name + '.png'), optimize=True)
 
 
-def planet_lit(x, y, r):
-    """1 at the highlight to 0 at the far limb: a gradient between the circle
-    (-0.45, -0.45) of radius 0.1 and the planet's own, (0, 0) of radius 1."""
-    fx, fy, r0 = -0.45, -0.45, 0.1
-    dx, dy, dr = -fx, -fy, 1 - r0
-    px, py = x - fx, y - fy
-    a = dx * dx + dy * dy - dr * dr
-    b = px * dx + py * dy + r0 * dr
-    c = px * px + py * py - r0 * r0
-    t = (b - np.sqrt(np.maximum(0, b * b - a * c))) / a
-    return np.where(r <= 1, 1 - np.clip(t, 0, 1), 0)
-
-
-def star(r):
-    """The star's gradient split over two tints, the corona's and the core's."""
-    stops = [0, 0.18, 0.45, 1]
-    alpha = np.interp(r, stops, [1, 0.85, 0.22, 0])
-    white = np.interp(r, stops, [1, 0.56, 0.12, 0])  # how far the colour is toward the core's
-    core = alpha * white
-    corona = np.where(core < 1, (alpha - core) / np.maximum(1 - core, 1e-6), 0)
-    return corona, core
-
-
 def main():
     os.makedirs(OUT, exist_ok=True)
     x, y, r = grid(256)
     save('glow', 1 - r)
-    corona, core = star(r)
-    save('star-corona', corona)
-    save('star-core', core)
     x, y, r = grid(128)
     save('disc', (r <= 1).astype(float))
-    save('planet-lit', planet_lit(x, y, r))
     save('ring', ((r <= 1) & (r >= 0.84)).astype(float))
 
 
