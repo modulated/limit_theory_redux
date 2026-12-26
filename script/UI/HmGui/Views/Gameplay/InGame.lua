@@ -171,10 +171,10 @@ local function updateAutopilot(ship)
             hud.apActive = true
             hud.apKicker = "STATION HAS HELM"
             hud.apTarget = (berthing.dock and berthing.dock.label) or "Station"
-            hud.apMeta = berthing.clamped and " · Clamps closing"
+            hud.apMeta = BerthApproach.isClamped() and " · Clamps closing"
                 or (berthing.capital and " · Coming alongside" or " · Coming in")
             hud.apCancelKey = ControlsHelp.interactKey()
-            hud.apCancelVerb = berthing.clamped and "skip to docked" or "skip to docked · thrust to break off"
+            hud.apCancelVerb = BerthApproach.isClamped() and "skip to docked" or "skip to docked · thrust to break off"
             return
         end
         hud.apActive = false

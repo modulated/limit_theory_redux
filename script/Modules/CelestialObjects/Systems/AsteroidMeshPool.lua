@@ -165,7 +165,9 @@ function AsteroidMeshPool:getEntityLodMesh(index)
         local mesh = self:getLod(vIdx, lod)
         if mesh then
             local r = ENTITY_LOD_RANGES[lod + 1]
-            lm:add(mesh, r[1], r[2])
+            -- (a copy, which shares the points: `add` takes the mesh it is given,
+            -- and this one is still the pool's)
+            lm:add(mesh:clone(), r[1], r[2])
             added = true
         end
     end
