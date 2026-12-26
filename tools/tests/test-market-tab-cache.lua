@@ -390,6 +390,7 @@ local function test(name, fn)
     searchQueries["market"] = ""
     meridianState.docked = { key = "1:1", hideout = false }
 
+    ---@type boolean, string?
     local ok, err = pcall(fn)
     if ok then
         passed = passed + 1
@@ -576,6 +577,7 @@ test("steady-state MarketTab frames reuse caches with zero items/depth/sort/requ
         end
     )
 
+    ---@type boolean, string?
     local ok, err = pcall(function()
         for _ = 1, 10 do
             MarketTab(station, 1600, 900)

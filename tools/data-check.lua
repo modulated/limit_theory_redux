@@ -56,6 +56,7 @@ end
 ---@cast reg -string
 local OreData = require("Shared.Data.OreData")
 local LootData = require("Shared.Data.LootData")
+---@type boolean, string[]|string
 local okLoot, lootErr = pcall(LootData.roles)
 if not okLoot then
     io.stderr:write(tostring(lootErr) .. "\n")
@@ -70,11 +71,13 @@ if not okDoctrines then
 end
 ---@cast doctrines -string
 local CommsData = require("Shared.Data.CommsData")
+---@type boolean, CommsTable|string
 local okComms, commsErr = pcall(CommsData.load)
 if not okComms then
     io.stderr:write(tostring(commsErr) .. "\n")
     os.exit(1)
 end
+---@type boolean, LoreWord[]|string
 local okLore, loreErr = pcall(require("Shared.Data.LoreData").words)
 if not okLore then
     io.stderr:write(tostring(loreErr) .. "\n")

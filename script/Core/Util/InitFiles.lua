@@ -209,6 +209,7 @@ function InitFiles:readUserInits()
     end
 
     for lineNumber, line in ipairs(lines) do
+        ---@type boolean, string?
         local ok, err = pcall(readLine, lineNumber, line)
         if not ok then
             Log.Warn("user.ini line %d skipped, it could not be read (%s): %s", lineNumber, tostring(err), line)

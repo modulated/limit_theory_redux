@@ -57,6 +57,7 @@ function InitSystem()
         ---@param files string[]
         local function loadConfigFiles(files)
             -- Ensure dependencies are loaded first
+            ---@type boolean, Items|string
             local itemsOk, items = pcall(require, "Shared.Registries.Items")
             if not itemsOk then
                 Log.Error("Failed to load Shared.Registries.Items: %s", tostring(items))
@@ -71,6 +72,7 @@ function InitSystem()
                     not string.find(fpath, "Rulesets") and
                     not string.find(fpath, "Scenarios") then
                     Log.Debug("Loading config file: %s", fpath)
+                    ---@type boolean, string?
                     local ok, res = pcall(dofile, fpath)
                     if not ok then
                         Log.Warn("Config file %s could not be executed: %s", fpath, tostring(res))
@@ -87,6 +89,7 @@ function InitSystem()
         -- A mistake in res/data/*.toml stops the game here, saying where it is:
         -- a game with half its items missing would only fail later, somewhere
         -- that has nothing to do with the mistake.
+        ---@type boolean, { Items: Items, Productions: Productions, Fittings: Fittings, Hulls: Hulls }|string
         local defsOk, defsErr = pcall(require, "Shared.Definitions")
         if not defsOk then
             Log.Error("Failed to load the game's data: %s", tostring(defsErr))
@@ -134,13 +137,18 @@ function InitSystem()
         -- check for / and replace with . to allow for subdirectory calls (e.g. ECS/UniverseCreationTest)
         if app:find("/") then app = app:gsub("/", ".") end
 
+        ---@type boolean, Application|string
         local foundState, state = pcall(require, 'States.App.' .. app)
+        ---@type boolean, Application|string
         local foundTest, test = pcall(require, 'States.App.Tests.' .. app)
 
+        ---@type Application|nil
         local appState = nil
         if foundState then
+            ---@cast state -string
             appState = state
         elseif foundTest then
+            ---@cast test -string
             appState = test
         end
 
@@ -156,17 +164,17 @@ function InitSystem()
 
         --- Run the active application state's initialization hook.
         function AppInit()
-            Core.Call(function() appState:appInit() end)
+            Core.Call(function() assert(appState):appInit() end)
         end
 
         --- Run the active application state's main event loop.
         function AppEventLoop()
-            Core.Call(function() appState:eventLoop() end)
+            Core.Call(function() assert(appState):eventLoop() end)
         end
 
         --- Run the active application state's exit hook and disable global restrictions.
         function AppClose()
-            Core.Call(function() appState:doExit() end)
+            Core.Call(function() assert(appState):doExit() end)
             GlobalRestrict.Off()
         end
     end)

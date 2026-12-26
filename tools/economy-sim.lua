@@ -1318,6 +1318,7 @@ if args.selftest then
     }
     for _, plugin in ipairs(ScenarioRegistry.plugins) do
         if plugin.selftest then
+            ---@type boolean, string?
             local okPlugin, errPlugin = pcall(plugin.selftest, selftestCtx, check)
             if not okPlugin then
                 check(false, string.format("plugin %s crashed: %s", plugin.id, tostring(errPlugin)))

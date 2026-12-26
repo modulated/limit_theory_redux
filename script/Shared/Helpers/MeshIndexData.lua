@@ -18,6 +18,7 @@ local callback = ffi.cast("void (*)(int*, uint64)", function(indices, count)
     local fn = reader
     if not fn then return end
     -- No Lua error may unwind through the engine's C frames: keep it for later
+    ---@type boolean, string?
     local ok, err = pcall(fn, indices, count)
     if not ok then
         readError = err

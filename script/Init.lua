@@ -184,6 +184,7 @@ Namespace.Inject(Core.FFI, 'Core.FFI', Core.FFI.Base, 'Core.FFI.Base')
 -- Load type definitions. A function the engine binary lacks means it is
 -- older than these scripts (pulled, not rebuilt): say so, not where.
 for k, v in pairs(genFiles or {}) do
+    ---@type boolean, ModuleValue?
     local ok, obj = pcall(v.defineType)
     if not ok then
         local symbol = string.match(tostring(obj), "cannot resolve symbol '([%w_]+)'")
@@ -217,16 +218,14 @@ Render = requireAll('Render')
 Namespace.Inline(Render, 'Render')
 
 -- Call Function for Running main with errorHandler
----@generic T
----@param fn fun(): T?
----@return T?
+---@param fn fun()
 function Core.Call(fn)
+    ---@type boolean, string?
     local status, ret = xpcall(fn, ErrorHandler)
     if not status then
         printf('Error calling: %s. Ret: %s', tostring(fn), tostring(ret))
         os.exit(1) -- a failure exit code, so scripts and tests see the crash
     end
-    return ret
 end
 
 --- Hand an engine object to the garbage collector, which calls `free_func`

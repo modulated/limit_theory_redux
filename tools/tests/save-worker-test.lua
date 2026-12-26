@@ -345,8 +345,10 @@ end
 ------------------------------------------------------------------------------
 -- Hook real system zlib via FFI to match engine Bytes:compress/decompress
 ------------------------------------------------------------------------------
+---@type boolean, ffi.namespace*|string
 local okZ, zlib = pcall(ffi.load, "z")
 if okZ then
+    ---@cast zlib -string
     ffi.cdef[[
         unsigned long compressBound(unsigned long sourceLen);
         int compress2(uint8_t *dest, unsigned long *destLen, const uint8_t *source, unsigned long sourceLen, int level);
@@ -440,7 +442,9 @@ do
     ---@param label string
     ---@param value T
     local function assertSameError(label, value)
+        ---@type boolean, string
         local okRef, errRef = pcall(refEncode, value)
+        ---@type boolean, string
         local okNew, errNew = pcall(SaveCodec.encode, value)
         assert(not okRef and not okNew, label .. ": expected both to error")
         assert(errNew == errRef, string.format("%s: error mismatch\n  expected: %s\n  actual:   %s",
@@ -489,6 +493,7 @@ do
         rmdirOne(tempDir)
     end
 
+    ---@type boolean, string?
     local okRun, runErr = xpcall(function()
     -- Set up minimal globals required to load SaveWorker.lua and SaveGame.lua standalone
     rawset(_G, "ffi", ffi)

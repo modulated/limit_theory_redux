@@ -86,6 +86,7 @@ local failed = 0
 local function test(name, fn)
     loggedErrors = {}
     MarketSystem:resetParked()
+    ---@type boolean, string?
     local ok, err = pcall(fn)
     if ok and #loggedErrors > 0 then
         ok = false

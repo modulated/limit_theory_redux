@@ -17,6 +17,7 @@ local failed = 0
 ---@param name string
 ---@param fn fun()
 local function test(name, fn)
+    ---@type boolean, string?
     local ok, err = pcall(fn)
     if ok then
         passed = passed + 1
