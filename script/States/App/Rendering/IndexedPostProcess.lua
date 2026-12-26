@@ -25,6 +25,7 @@ local TARGET_W = 128
 local TARGET_H = 128
 local SOURCE_COLOR = {0.125, 0.25, 0.75}
 
+---@return Mesh
 local function makeQuad()
     local mesh = Mesh.Create()
     mesh:addVertex(-1.0, -1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0)

@@ -273,6 +273,7 @@ function Benchmark:setCameraPosRot(pos, lookAt)
 end
 
 -- Orbit position around the planet at the current orbit angle/pitch/radius.
+---@return Vec3f
 function Benchmark:orbitCamPos()
     local x = math.sin(self.orbitAngle) * math.cos(self.orbitPitch) * self.orbitRadius
     local y = math.sin(self.orbitPitch) * self.orbitRadius
@@ -358,6 +359,7 @@ end
 
 -- Pick a random spawned asteroid as the zoom target. Prefers larger ones
 -- (they read better at close-up). Returns { pos=Vec3f, scale=number } or nil.
+---@return { pos: Vec3f, scale: number }|nil
 function Benchmark:pickZoomTarget()
     local spawned = AsteroidFieldSystem:getSpawnedEntities()
     if not spawned or #spawned == 0 then return nil end
@@ -388,6 +390,7 @@ end
 
 -- Pick the first moon as the zoom target. Returns { pos=Vec3f, scale=number }
 -- or nil if no moons exist.
+---@return { pos: Vec3f, scale: number }|nil
 function Benchmark:pickMoonTarget()
     if not self.moons or #self.moons == 0 then return nil end
     local moon = self.moons[1]

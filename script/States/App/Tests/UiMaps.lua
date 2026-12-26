@@ -8,6 +8,7 @@ local Test = require('States.Application')
 local Pipelines = require('Render.Pipelines')
 local ffi = require('ffi')
 
+---@return string
 function Test:getTitle() return 'UI Maps' end
 
 function Test:onInit()

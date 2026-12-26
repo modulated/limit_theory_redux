@@ -13,6 +13,7 @@
 ---@field titleFont Font
 local Test = require('States.Application')
 
+---@return string
 function Test:getTitle() return 'HmGui Shapes' end
 
 local white = Color(1.0, 1.0, 1.0, 1.0)
@@ -31,6 +32,7 @@ local center = { AlignHorizontal.Center, AlignVertical.Center }
 local TAPE = 320 -- widget size: the line's outer radius is 160
 local FADE = { centre = 270, visible = 15, gone = 40 }
 
+---@return UIComponent[]
 local function tapePieces()
     ---@param args UIComponentWedgeConstructor
     ---@return UIComponent

@@ -44,6 +44,7 @@ local nextId = 1
 ---@type TimeStamp|nil
 local lastTime = nil
 
+---@return number
 local function stepDt()
     local now = TimeStamp.Now()
     local dt = lastTime and Math.Clamp(now:getDifference(lastTime), 0.001, 0.05) or 0.016

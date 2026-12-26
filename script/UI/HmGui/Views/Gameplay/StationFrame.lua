@@ -1314,6 +1314,7 @@ function StationFrame.matches(query, ...)
 end
 
 --- Whether the mouse is inside the current container (as laid out last frame).
+---@return boolean
 local function mouseInside()
     local pos, size = Gui:containerPos(), Gui:containerSize()
     local m = Input:mouse():position()

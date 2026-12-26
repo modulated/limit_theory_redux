@@ -282,6 +282,7 @@ function Station:onViewOpen(_isPageOpen) end
 -- screen is open (the station's factory floor is running), and the buttons
 -- have to be enabled or disabled with them. One station's worth of rows is
 -- about twenty, so this is cheap enough and always right.
+---@return boolean
 local function mapOpen()
     return Meridian ~= nil and Meridian:isMapOpen()
 end

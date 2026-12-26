@@ -156,8 +156,10 @@ Shared.state = {
     },
 }
 
+---@return Meridian
 function Shared.game() return Meridian end
 
+---@return string|nil
 function Shared.stationKey()
     local dock = Shared.game().docked
     return dock and dock.key or nil

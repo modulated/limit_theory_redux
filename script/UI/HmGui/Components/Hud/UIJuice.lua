@@ -115,6 +115,7 @@ local function easeOutCubic(u)
     return 1 - inv * inv * inv
 end
 
+---@return number
 local function stepDt()
     local now = TimeStamp.Now()
     local dt = lastTime and Math.Clamp(now:getDifference(lastTime), 0.001, 0.05) or 0.016

@@ -18,6 +18,7 @@ local RenderCoreSystem = require('Modules.Rendering.Systems.RenderCoreSystem')
 ---@field last table<string, { target: number, current: number }>|nil
 local AutoExposure = Subclass('AutoExposure', Application)
 
+---@return string
 function AutoExposure:getTitle() return 'Auto-exposure' end
 
 local DT = 1 / 60

@@ -9,6 +9,7 @@ local Application = require('States.Application')
 ---@field frames integer
 local TexKinds = Subclass('TexKinds', Application)
 
+---@return string
 function TexKinds:getTitle() return 'Texture kinds' end
 
 local failures, checks = 0, 0

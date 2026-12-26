@@ -4,6 +4,7 @@ local Label = require("UI.HmGui.Components.MainMenu.MenuWidgets.Label")
 local C = MenuStyle.color
 
 ---The game version, bottom left in the sidebar.
+---@return MenuWidget
 local function Version()
     return Label {
         x = 12, y = 1082, size = 18, font = "regular", color = C.dim,

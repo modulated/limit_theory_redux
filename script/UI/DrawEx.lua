@@ -106,6 +106,7 @@ function DrawEx.Cross(x, y, r, color)
     DrawEx.Line(x - r, y + r, x + r, y - r, color, false)
 end
 
+---@return number
 function DrawEx.GetAlpha()
     return alphaStack:last() or 1
 end
