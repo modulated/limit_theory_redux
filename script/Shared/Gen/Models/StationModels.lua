@@ -503,7 +503,7 @@ local function hullOnSlip(k, l, built, seed)
             -- (the welders are where the plating ends)
             for i = 1, 4 do
                 local x = (chance(seed + i) - 0.5) * 1.7 * a[2]
-                k.cool:addBox(k:point(x, a[1] + 0.03, (chance(seed + i + 5) - 0.5) * (a[3] or a[2])), { 0.012, 0.012, 0.012 })
+                k:light(k.cool, k:point(x, a[1] + 0.03, (chance(seed + i + 5) - 0.5) * (a[3] or a[2])), { 0.012, 0.012, 0.012 })
             end
         end
     end)
@@ -520,7 +520,7 @@ local function slip(k, side, seed)
         k:dress(deck, seed + 9, 0.5, 2.0, 0.3)
         for i = 2, 8, 2 do k:block(k.trim, deck[2][i], 0.5, 0.92, deck[2][i].w, 0.04, 0.05) end
         for i = 0, 11 do
-            for _, cx in ipairs({ -w, w }) do k.warm:addBox(k:point(cx * 0.92, 0.01, l * (i / 5.5 - 1) * 0.95), { 0.03, 0.010, 0.05 }) end
+            for _, cx in ipairs({ -w, w }) do k:light(k.warm, k:point(cx * 0.92, 0.01, l * (i / 5.5 - 1) * 0.95), { 0.03, 0.010, 0.05 }) end
         end
     end)
     k:body(slab(0.05), { { -h - 0.3, w, l }, { h * 0.4, w, l } })

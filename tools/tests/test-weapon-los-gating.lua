@@ -94,6 +94,7 @@ TestLosBodyMT.__index = TestLosBodyMT
 ---@field burstRemaining? integer
 ---@field burstGap? number
 ---@field shotGlow? number
+---@field heat? number
 ---@field silenced? boolean
 ---@field ready? boolean
 ---@field inRange? boolean
@@ -478,6 +479,10 @@ local function runTests()
         assert(math.abs(mount.component.cooldown - 0.2) < 1e-6, "cooldown should still tick")
         assert(math.abs(mount.component.burstGap - 0.1) < 1e-6, "burstGap should still tick")
         assert(math.abs(mount.component.shotGlow - 0.4) < 1e-6, "shotGlow should still decay")
+        local warm = mount.component.heat or 0
+        assert(warm > 0.2 and warm < 1, "a gun that has just fired warms")
+        for _ = 1, 100 do WeaponSystem:update(state, 0.1) end
+        assert(mount.component.heat < 0.01, "and is cold again ten seconds later")
         local buf = assert(state.trackingBuffers)
         assert(buf.hasSolution[1] == 1, "flat tracking buffer should retain solution")
         assert(mount.component.fireSolution == nil, "fireSolution should remain lazy on non-firing tick")

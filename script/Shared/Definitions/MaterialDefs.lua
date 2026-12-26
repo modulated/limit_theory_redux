@@ -41,6 +41,9 @@ end
 ---@field DriveMetal MaterialType
 ---@field DriveGlow MaterialType
 ---@field StationWindow MaterialType
+---@field LampHalo MaterialType
+---@field GunBore MaterialType
+---@field GunHeat MaterialType
 ---@field DebugColor MaterialType
 ---@field Beacon MaterialType
 ---@field PlanetBaked MaterialType
@@ -144,6 +147,45 @@ MaterialType {
         color3 = Vec3f(0.80, 0.40, 0.16),
     },
     perDraw  = metalDraw,
+}
+
+-- The glow round a station's lamps: quads that face the eye (wvp_halo.glsl)
+MaterialType {
+    name     = "LampHalo",
+    shader   = { "wvp_halo", "material/lamphalo" },
+    state    = { blend = BlendMode.Additive, cull = CullFace.None, depthWrite = false },
+    defaults = {
+        color0 = Vec3f(0.95, 0.74, 0.46),
+        color1 = Vec3f(0.36, 0.28, 0.17),
+        color2 = Vec3f(0.58, 0.70, 0.80),
+        color3 = Vec3f(0.80, 0.40, 0.16),
+        spread = 1.0,
+    },
+}
+
+-- drawUser[0].x = how hot the turret's gun is (TurretComponent.heat)
+---@param entity Entity|nil
+---@param user DrawUserBuffer
+local function gunDraw(entity, user)
+    local turret = entity and entity:get(require("Modules.Constructs.Components").Turret)
+    user[0].x = turret and turret.heat or 0
+    user[0].y, user[0].z, user[0].w = 0, 0, 0
+    metalDraw(entity, user)
+end
+
+MaterialType {
+    name     = "GunBore",
+    shader   = { "wvp", "material/gunbore" },
+    state    = { blend = BlendMode.Disabled },
+    defaults = { color = Vec3f(0.35, 0.85, 1.0) },
+    perDraw  = gunDraw,
+}
+
+MaterialType {
+    name     = "GunHeat",
+    shader   = { "wvp", "material/gunheat" },
+    state    = { blend = BlendMode.Additive, depthWrite = false },
+    perDraw  = gunDraw,
 }
 
 MaterialType {

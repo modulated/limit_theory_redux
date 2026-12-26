@@ -8,6 +8,7 @@
 --- Turret extents sit around [-1, 1] in X/Y with barrels extending forward
 --- toward -Z (-1.4 .. -2.9) so they scale naturally with `weapon.turretScale`
 --- and aim cleanly toward their tracked targets.
+local Materials = require("Shared.Registries.Materials")
 local MeshBuilder = require("Shared.Gen.Models.MeshBuilder")
 local WeaponRegistry = require("Shared.Registries.WeaponRegistry")
 
@@ -65,6 +66,79 @@ local function addTurretBase(hull, glow, trim, radius, height, isMk2)
     end
 end
 
+--- A ring of wall between two circles across Z, facing outward unless `inward`.
+--- (With both at one place it is a flat washer; from a radius of nothing, a disc.)
+---@param mesh Mesh
+---@param x number
+---@param y number
+---@param sides integer
+---@param a number[] { z, radius, uv.x } of its front
+---@param b number[] { z, radius, uv.x } of its back
+---@param slot number uv.y
+---@param inward boolean|nil
+local function addRing(mesh, x, y, sides, a, b, slot, inward)
+    local length, flare = b[1] - a[1], b[2] - a[2]
+    local size = math.max(math.sqrt(length * length + flare * flare), 1e-6)
+    local out, along = length / size, -flare / size
+    if inward then out, along = -out, -along end
+    local first = mesh:getVertexCount()
+    for i = 0, sides do
+        local angle = math.pi / sides - i / sides * 2 * math.pi
+        local c, s = math.cos(angle), math.sin(angle)
+        for _, ring in ipairs({ a, b }) do
+            mesh:addVertex(x + c * ring[2], y + s * ring[2], ring[1], c * out, s * out, along, ring[3], slot)
+        end
+    end
+    for i = 0, sides - 1 do
+        local k = first + i * 2
+        if inward then
+            mesh:addTri(k + 2, k + 3, k + 1)
+            mesh:addTri(k + 2, k + 1, k)
+        else
+            mesh:addTri(k, k + 1, k + 3)
+            mesh:addTri(k, k + 3, k + 2)
+        end
+    end
+end
+
+---@class (exact) GunMuzzle
+---@field at number[] { x, y, z } of the barrel's front face
+---@field outer number
+---@field bore number the radius of the hole
+---@field deep number how far the muzzle stands out from the barrel, which is how deep the hole is
+---@field sides integer|nil
+---@field single boolean|nil without its mirror image
+---@field launcher boolean|nil a missile's tube, which warms less than a barrel
+---@field hot number[][] the barrel behind it, { z, radius, heat } from front to back: what glows
+
+--- The open end of a barrel: a steel lip round a dark hole, and the glow it
+--- takes on as the gun fires.
+---@param trim MeshBuilder
+---@param glow MeshBuilder
+---@param m GunMuzzle
+local function addMuzzle(trim, glow, m)
+    local sides, y, back = m.sides or 8, m.at[2], m.at[3]
+    local front = back - m.deep
+    for _, side in ipairs(m.single and { 1 } or { 1, -1 }) do
+        local x = m.at[1] * side
+        local steel, dark, heat = trim:getMesh(), glow:getMesh(), assert(glow.heat)
+        addRing(steel, x, y, sides, { front, m.outer, 0.72 }, { back, m.outer, 0.72 }, 0.5)
+        addRing(steel, x, y, sides, { front, m.bore, 0.6 }, { front, m.outer, 0.8 }, 0.5)
+        local rim = m.launcher and 0.35 or 0.95
+        local mouth, floor = m.launcher and -0.4 or 0, m.launcher and -0.2 or 1
+        addRing(dark, x, y, sides, { front, m.bore, mouth }, { back - 0.01, m.bore * 0.94, floor }, 0, true)
+        -- (a tool has its lens down there)
+        addRing(dark, x, y, sides, { back - 0.01, 0, floor }, { back - 0.01, m.bore * 0.94, floor }, glow._curUvY == 2 and 2 or 0)
+        addRing(heat, x, y, sides, { front - 0.003, m.bore, rim }, { front - 0.003, m.outer + 0.004, rim }, 0)
+        ---@type number[]
+        local last = { front - 0.003, m.outer + 0.004, rim }
+        for _, ring in ipairs(m.hot) do
+            addRing(heat, x, y, sides, last, ring, 0)
+            last = ring
+        end
+    end
+end
+
 --- 1. Focused Optical Laser Turret (twin crystal lenses + cooling fins)
 ---@param hull MeshBuilder
 ---@param glow MeshBuilder
@@ -94,11 +168,12 @@ local function buildLaser(hull, glow, trim, isMk2)
     if isMk2 then
         hull:addBox({ 0, 0.68, 0.05 }, { 0.22, 0.12, 0.52 }, { ao = 0.95, foreScale = 0.7 })
     end
-    -- Glowing wavelength emitter cores & dorsal conduit strip
-    glow:addPrism({ 0.26, 0.20, -1.92 }, 0.14, {
-        radiusA = 0.09, radiusB = 0.11, sides = 8, axis = "z", mirror = true,
-    })
+    -- Dorsal conduit strip
     glow:addBox({ 0, 0.64, -0.12 }, { 0.10, 0.05, 0.44 })
+    addMuzzle(trim, glow, {
+        at = { 0.26, 0.2, -1.89 }, outer = 0.15, bore = 0.095, deep = 0.1, sides = 8,
+        hot = { { -1.89, 0.154, 0.95 }, { -1.89, 0.164, 0.95 }, { -1.66, 0.156, 0.7 }, { -1.66, 0.133, 0.7 }, { -1.1, 0.153, 0 } },
+    })
 end
 
 --- 2. Point-Defense Laser Bolt Turret (compact dome + quad rapid-fire micro-barrels)
@@ -122,8 +197,9 @@ local function buildLaserBolt(hull, glow, trim, isMk2)
         trim:addPrism({ o[1], o[2], -0.95 }, 1.15, {
             radiusA = 0.065, radiusB = 0.085, sides = 6, axis = "z", ao = 0.78, mirror = true,
         })
-        glow:addPrism({ o[1], o[2], -1.55 }, 0.10, {
-            radiusA = 0.055, radiusB = 0.06, sides = 6, axis = "z", mirror = true,
+        addMuzzle(trim, glow, {
+            at = { o[1], o[2], -1.525 }, outer = 0.075, bore = 0.048, deep = 0.09, sides = 6,
+            hot = { { -1.525, 0.079, 0.95 }, { -1.525, 0.07, 0.9 }, { -1, 0.079, 0 } },
         })
     end
     trim:addBox({ 0.24, 0.18, -0.92 }, { 0.10, 0.20, 0.10 }, { ao = 0.70, mirror = true })
@@ -159,10 +235,11 @@ local function buildPlasma(hull, glow, trim, isMk2)
     if isMk2 then
         hull:addWedge({ 0, 0.84, -0.02 }, { 0.46, 0.14, 0.48 }, "fore", { ao = 0.96 })
     end
-    -- Glowing plasma accelerator strips & muzzle glow
+    -- Plasma accelerator strips
     glow:addBox({ 0.34, 0.48, -1.10 }, { 0.07, 0.05, 0.52 }, { mirror = true })
-    glow:addPrism({ 0.34, 0.26, -1.75 }, 0.10, {
-        radiusA = 0.14, radiusB = 0.16, sides = 8, axis = "z", mirror = true,
+    addMuzzle(trim, glow, {
+        at = { 0.34, 0.26, -1.72 }, outer = 0.2, bore = 0.14, deep = 0.1, sides = 8,
+        hot = { { -1.632, 0.204, 0.85 }, { -1.632, 0.254, 0.8 }, { -1.528, 0.254, 0.65 }, { -1.528, 0.201, 0.65 }, { -1.295, 0.208, 0 } },
     })
 end
 
@@ -193,8 +270,9 @@ local function buildFlak(hull, glow, trim, isMk2)
     -- Targeting radar vane on top
     trim:addBox({ 0, 0.78, 0.26 }, { 0.38, 0.14, 0.06 }, { ao = 0.82 })
     glow:addBox({ 0, 0.70, -0.34 }, { 0.14, 0.06, 0.05 })
-    glow:addPrism({ 0.26, 0.28, -1.86 }, 0.06, {
-        radiusA = 0.09, radiusB = 0.09, sides = 6, axis = "z", mirror = true,
+    addMuzzle(trim, glow, {
+        at = { 0.26, 0.28, -1.85 }, outer = 0.18, bore = 0.11, deep = 0.06, sides = 8,
+        hot = { { -1.85, 0.184, 0.95 }, { -1.588, 0.135, 0.7 }, { -1.588, 0.116, 0.7 }, { -0.9, 0.133, 0 } },
     })
 end
 
@@ -223,6 +301,12 @@ local function buildRailgun(hull, glow, trim, isMk2)
     -- Glowing electromagnetic induction channel running down the center between rails
     glow:addBox({ 0, 0.26, railCenterZ }, { 0.09, 0.07, railLen * 0.46 })
     glow:addBox({ 0.37, 0.26, -0.95 }, { 0.03, 0.08, 0.65 }, { mirror = true })
+    -- A muzzle block holds the ends of the rails, with the bore between them
+    local front = railCenterZ - railLen * 0.5
+    addMuzzle(trim, glow, {
+        at = { 0, 0.26, front }, outer = 0.32, bore = 0.13, deep = 0.18, single = true,
+        hot = { { front, 0.324, 0.6 } },
+    })
 end
 
 --- 6. Capital Beam (monumental triple-barrel array + capacitor banks)
@@ -255,10 +339,16 @@ local function buildCapitalBeam(hull, glow, trim, isMk2)
     hull:addPrism({ 0, 0.32, -1.90 }, 0.26, {
         rxA = 0.62, ryA = 0.44, rxB = 0.66, ryB = 0.48, sides = 8, axis = "z", ao = 0.82,
     })
-    -- Glowing high-energy beam cores & capacitor charge strips
-    glow:addPrism({ 0, 0.52, -2.58 }, 0.18, { radiusA = 0.12, radiusB = 0.15, sides = 8, axis = "z" })
-    glow:addPrism({ 0.38, 0.16, -2.30 }, 0.16, { radiusA = 0.10, radiusB = 0.12, sides = 8, axis = "z", mirror = true })
+    -- Capacitor charge strips
     glow:addBox({ 1.12, 0.68, 0.22 }, { 0.10, 0.06, 0.54 }, { mirror = true })
+    addMuzzle(trim, glow, {
+        at = { 0, 0.52, -2.555 }, outer = 0.19, bore = 0.125, deep = 0.14, sides = 8, single = true,
+        hot = { { -2.555, 0.194, 0.95 }, { -2.555, 0.174, 0.9 }, { -2.03, 0.192, 0.15 } },
+    })
+    addMuzzle(trim, glow, {
+        at = { 0.38, 0.16, -2.275 }, outer = 0.16, bore = 0.1, deep = 0.12, sides = 8,
+        hot = { { -2.275, 0.164, 0.95 }, { -2.275, 0.144, 0.9 }, { -2.03, 0.153, 0.25 } },
+    })
 end
 
 --- 7. Wasp Swarm Pod (sloped armored 6-cell rocket launcher box)
@@ -275,7 +365,7 @@ local function buildMissilePod(hull, glow, trim, isMk2)
     hull:addWedge({ 0, 0.88, -0.06 }, { 0.84, 0.12, 0.88 }, "aft", { ao = 0.94 })
     -- Exhaust vent baffle at rear
     trim:addBox({ 0, 0.34, 0.92 }, { 0.64, 0.36, 0.12 }, { ao = 0.55 })
-    -- 2x3 recessed rocket tube collars & glowing warhead tips
+    -- 2x3 rocket tube collars and their open tubes
     for row = 0, 1 do
         local y = 0.18 + row * 0.32
         for col = -1, 1 do
@@ -283,8 +373,9 @@ local function buildMissilePod(hull, glow, trim, isMk2)
             trim:addPrism({ x, y, -0.86 }, 0.16, {
                 radiusA = 0.16, radiusB = 0.17, sides = 6, axis = "z", ao = 0.62,
             })
-            glow:addPrism({ x, y, -0.94 }, 0.08, {
-                radiusA = 0.10, radiusB = 0.12, sides = 6, axis = "z",
+            addMuzzle(trim, glow, {
+                at = { x, y, -0.94 }, outer = 0.16, bore = 0.12, deep = 0.06, sides = 6, single = true, launcher = true,
+                hot = { { -0.94, 0.164, 0.2 } },
             })
         end
     end
@@ -307,8 +398,9 @@ local function buildTorpedoBay(hull, glow, trim, isMk2)
         trim:addPrism({ 0.44, ty, -1.04 }, 0.30, {
             radiusA = 0.24, radiusB = 0.26, sides = 8, axis = "z", ao = 0.66, mirror = true,
         })
-        glow:addPrism({ 0.44, ty, -1.18 }, 0.10, {
-            radiusA = 0.16, radiusB = 0.18, sides = 8, axis = "z", mirror = true,
+        addMuzzle(trim, glow, {
+            at = { 0.44, ty, -1.19 }, outer = 0.24, bore = 0.175, deep = 0.08, sides = 8, launcher = true,
+            hot = { { -1.19, 0.244, 0.2 } },
         })
     end
 end
@@ -557,7 +649,10 @@ function WeaponModels.getTurretMeshes(weapon, toolKind)
 
     local hull = MeshBuilder.new()
     local trim = MeshBuilder.new()
-    local glow = MeshBuilder.new()
+    -- A gun's strips light as it fires; a tool's lens is always lit (gunbore.glsl)
+    local glow = MeshBuilder.new(nil, BUILDERS[toolKind] and 2 or 1)
+    local heatMesh = Mesh.Create()
+    glow.heat = heatMesh
     local builder = BUILDERS[archetype] or buildLaser
     builder(hull, glow, trim, isMk2)
 
@@ -567,12 +662,13 @@ function WeaponModels.getTurretMeshes(weapon, toolKind)
     local hullTex = WEAPON_TEX[archetype] or "01"
     local hullMat = MeshBuilder.metalMaterial(hullPaint, { 0.20, 1.8, 0.35, 0.1 }, hullTex, 0.86)
     local trimMat = MeshBuilder.shipTrim()
-    local glowMat = MeshBuilder.emissiveMaterial(glowRGB[1], glowRGB[2], glowRGB[3])
+    local glowMat = MeshBuilder.emissiveMaterial(glowRGB[1], glowRGB[2], glowRGB[3], 1, Materials.GunBore)
 
     local meshes = MeshBuilder.assemble({
         { mesh = hullMesh, material = hullMat },
         { mesh = trimMesh, material = trimMat },
-        { mesh = glowMesh, material = glowMat },
+        { mesh = glowMesh, material = glowMat, lod = false },
+        { mesh = heatMesh, material = Materials.GunHeat:instance(), lod = false },
     })
 
     modelCache[key] = { meshes = meshes, bodyMesh = hullMesh }

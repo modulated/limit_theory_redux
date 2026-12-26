@@ -13,6 +13,10 @@ return function(WeaponSystemClass, D)
     local LoadoutRangePolicy = require("Shared.Helpers.LoadoutRangePolicy")
     local WeaponTrackingBuffers = require("Modules.Constructs.Systems.WeaponTrackingBuffers")
     local ROOT_EPSILON = D.ROOT_EPSILON
+    -- Barrels glow as they fire: one shot warms them by about two thirds, and they
+    -- are nearly dark again five seconds after the last
+    local HEAT_RATE = 4.5
+    local COOL_TIME = 1.7
 
 ---Materialize a WeaponFireSolution from flat buffers on demand (only when a mount actually fires).
 ---@param state WeaponBattery
@@ -88,6 +92,9 @@ local function updateFromTrackingBuffers(self, state, buf)
         turret.cooldown = cooldown > 0 and cooldown or 0
         local shotGlow = (turret.shotGlow or 0) - dt * 4
         turret.shotGlow = shotGlow > 0 and shotGlow or 0
+        local heat = turret.heat or 0
+        if shotGlow > 0 then heat = heat + (1 - heat) * math.min(1, dt * HEAT_RATE) end
+        turret.heat = heat > 0.002 and heat * math.exp(-dt / COOL_TIME) or 0
 
         local hasSol = bufActive and bufHasSolution[i] == 1
         ---@type number, number, number
