@@ -35,6 +35,8 @@ local TextEntry = {}
 ---@field selection Color|nil
 ---@field background Color|nil
 ---@field align { [1]: AlignHorizontal, [2]: AlignVertical }|nil
+---@field onSubmit (fun(value: string))|nil
+---@field onCancel (fun())|nil
 
 ---@class (exact) TextEntryField
 ---@field value string|number the value the box last showed or was typed
@@ -42,6 +44,8 @@ local TextEntry = {}
 ---@field height number|nil
 ---@field size number
 ---@field family string
+---@field onSubmit (fun(value: string))|nil
+---@field onCancel (fun())|nil
 ---@field view UIComponentTextView
 ---@field render fun(self: TextEntryField)
 
@@ -87,12 +91,19 @@ end
 
 --- After the box's widget is drawn (it is the last one): Escape or Enter,
 --- or a blur asked for, lets go of the keyboard.
-local function afterDraw()
+---@param field TextEntryField
+local function afterDraw(field)
     if not Gui:hasFocus() then return end
     local enter = Input:isPressed(Button.KeyboardEnter) or Input:isPressed(Button.KeyboardNumpadEnter)
-    if blurWanted or enter or Input:isPressed(Button.KeyboardEscape) then
+    local escape = Input:isPressed(Button.KeyboardEscape)
+    if blurWanted or enter or escape then
         Gui:setFocus(false)
         blurWanted = false
+        if enter then
+            if field.onSubmit then field.onSubmit(tostring(field.value)) end
+        elseif escape then
+            if field.onCancel then field.onCancel() end
+        end
     end
 end
 
@@ -110,6 +121,8 @@ local function newField(text, opts, size, family, number)
         height = opts.height,
         size = size,
         family = family,
+        onSubmit = opts.onSubmit,
+        onCancel = opts.onCancel,
         view = UIComponent.TextView {
             text = text,
             editable = true,
@@ -130,7 +143,7 @@ local function newField(text, opts, size, family, number)
             if number then TextView.number(self.view) end
             self.view:render()
             if number then TextView.number(self.view) end
-            afterDraw()
+            afterDraw(self)
         end,
     }
     return field
@@ -166,6 +179,8 @@ function TextEntry.text(id, value, opts, onTyped)
         f = newField(str, opts, size, family, false)
         fields[id] = f
     end
+    f.onSubmit = opts.onSubmit
+    f.onCancel = opts.onCancel
     return f
 end
 
@@ -203,6 +218,8 @@ function TextEntry.number(id, value, opts, onTyped, min, max)
         f.value = value
         fields[id] = f
     end
+    f.onSubmit = opts.onSubmit
+    f.onCancel = opts.onCancel
     return f
 end
 

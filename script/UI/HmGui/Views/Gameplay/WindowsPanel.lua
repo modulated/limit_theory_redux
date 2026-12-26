@@ -169,7 +169,7 @@ local function empty(text, height)
     Gui:setBorderWidth(1)
     Gui:setBorderColor(C.hairSoft)
     Gui:setChildrenAlignment(height and AlignHorizontal.Center or AlignHorizontal.Left, AlignVertical.Center)
-    Gui:text(text, E.font(12), C.dim)
+    E.para(text, E.font(12), C.dim, INNER - 32)
     Gui:endContainer()
 end
 
@@ -909,11 +909,20 @@ function WindowsPanel.whereIs(game, ship)
 end
 
 ---@param ship PlayerShip
-local function finishRename(ship)
+---@param name? string
+---@param blur? boolean
+local function finishRename(ship, name, blur)
     if renaming and renaming.id == ship.id then
-        PlayerFleet:rename(ship, renaming.text)
+        PlayerFleet:rename(ship, name ~= nil and name or renaming.text)
         local unit = ship.crewId and PlayerForces:get(ship.crewId)
         if unit then unit.name = ship.name end
+        renaming = nil
+        if blur ~= false then TextEntry.blur() end
+    end
+end
+
+local function cancelRename()
+    if renaming then
         renaming = nil
         TextEntry.blur()
     end
@@ -936,6 +945,7 @@ local function fleet(game)
             Gui:setSpacing(6)
             local editing = renaming and renaming.id == ship.id and renaming or nil
             local wasEditing = editing ~= nil
+            local rightW = wasEditing and 154 or 92
             E.splitRow(inner, function(availW)
                 if not editing then
                     local f = E.font(16, "medium")
@@ -948,24 +958,33 @@ local function fleet(game)
                 Gui:setBorderWidth(1)
                 Gui:setBorderColor(C.teal)
                 Gui:setPaddingEx(8, 0, 8, 0)
-                TextEntry.text("fleet:" .. ship.id, editing.text, { width = availW - 24, height = 26, size = 14 },
-                    function(typed) editing.text = typed:sub(1, PlayerFleet.NAME_MAX) end):render()
+                TextEntry.text("fleet:" .. ship.id, editing.text, {
+                    width = availW - 24,
+                    height = 26,
+                    size = 14,
+                    onSubmit = function(value) finishRename(ship, value, false) end,
+                    onCancel = function() renaming = nil end,
+                }, function(typed) editing.text = typed:sub(1, PlayerFleet.NAME_MAX) end):render()
                 if editing.fresh then
                     Gui:setFocus(true)
                     editing.fresh = false
-                elseif Input:isPressed(Button.KeyboardEnter) or Input:isPressed(Button.KeyboardNumpadEnter) then
-                    finishRename(ship)
                 end
                 Gui:endContainer()
             end, function()
-                if E.button(wasEditing and "Save" or "Rename", 92) then
-                    if wasEditing then
+                if wasEditing then
+                    Gui:beginHorizontalContainer()
+                    Gui:setSpacing(6)
+                    if E.button("Save", 68, true) then
                         finishRename(ship)
-                    else
-                        renaming = { id = ship.id, text = ship.name, fresh = true }
                     end
+                    if E.button("Cancel", 80) then
+                        cancelRename()
+                    end
+                    Gui:endContainer()
+                elseif E.button("Rename", 92) then
+                    renaming = { id = ship.id, text = ship.name, fresh = true }
                 end
-            end, { rightWidth = 92 })
+            end, { rightWidth = rightW })
             E.label(string.format("%s%s · class %s", flown and "Flying now · " or "",
                 hull and hull.displayName or "?", hull and hull.class or "?"))
             local where, away = WindowsPanel.whereIs(game, ship)
@@ -974,7 +993,7 @@ local function fleet(game)
         end)
     end
     if #ships == 1 then
-        empty("Buy a hull at a station's market and commission it on the Fitting tab to own another ship.")
+        empty("Buy a hull at a station's market and fit it out on the Hangar tab to own another ship.")
     end
 end
 
@@ -1062,7 +1081,10 @@ WindowsPanel.TABS = {
 
 function WindowsPanel.render()
     local game = Meridian
-    if not (game and game.windowsShowing and game:windowsShowing()) then return end
+    if not (game and game.windowsShowing and game:windowsShowing()) then
+        cancelRename()
+        return
+    end
     local s = E.hudScale()
     local open = game:getDrawerTab()
 
@@ -1135,6 +1157,7 @@ function WindowsPanel.render()
     if lastTab ~= open then
         -- A new page starts at its top
         lastTab = open
+        cancelRename()
         Gui:updateElementOffset(Vec2f(0, 1e6))
     end
     Gui:endContainer()
