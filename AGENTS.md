@@ -53,12 +53,14 @@ Enable the repository's pre-push hook once per clone (`git push --no-verify` in 
 git config core.hooksPath .githooks
 ```
 
-### Rust Engine (`.github/workflows/ci.yaml`, `.githooks/pre-push`)
+### Rust Engine and Shaders (`.github/workflows/ci.yaml`, `.githooks/pre-push`)
+`.github/workflows/ci.yaml` is the single CI owner of Rust checks and Naga shader validation (running full workspace tests including `layout_parity` on Rust changes, or the fast `phx` `layout_parity` check alone on shader-only changes, matching `.githooks/pre-push`):
 ```bash
 cargo +nightly fmt --check
 cargo clippy --profile ci-test --workspace --all-targets -- -D warnings
 cargo test --profile ci-test --no-fail-fast
 cargo clippy --profile ci-test -p phx -p meridian -p internal --all-targets --features stats-server -- -D warnings
+cargo test --profile ci-test -p phx --lib layout_parity   # shader-only fast check
 ```
 
 ### Crash Relay (`.github/workflows/crash-relay.yaml`, `.githooks/pre-push`)
