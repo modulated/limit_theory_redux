@@ -392,6 +392,19 @@ play(1)
 check(StationSieges.siege == nil and PlayerWallet.balance == rich + 2 * cfg.besiegers.pay
     and Reputation:get(docks[2].faction) > liked, "a siege broken is paid for, by the ship, and remembered")
 
+StationSieges.reset()
+arrive()
+rawset(docks[2].entity, "stationArchetype", "garrison")
+StationSieges.besiege(game, docks[2], foe)
+play(cfg.besiegers.warning + 2)
+fleet = assert(assert(StationSieges.siege).records)
+local fort, capitals = cfg.besiegers.fortress, 0
+for _, r in ipairs(fleet) do capitals = capitals + (r.role == "besiegerCapital" and 1 or 0) end
+check(capitals == fort.capitals and #fleet >= fort.ships + fort.capitals, string.format("for a garrison they bring %d ships, %d of them capitals", #fleet, capitals))
+check(fleet[1].entity.breakerWard == fort.ward and fleet[2].entity.breakerWard == nil, "the first of those warded against a Worldbreaker")
+StationSieges.reset()
+arrive()
+
 print("6. Saves")
 setHull(docks[2], 0.5)
 play(1)

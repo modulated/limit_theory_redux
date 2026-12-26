@@ -636,11 +636,15 @@ local function arrive(game, siege)
     ---@type NpcRecord[]
     local records = {}
     siege.records = records
-    for i = 1, c.ships + math.floor((level or 0) * c.perLevel) do
-        local record = game.npcs:spawn(i <= c.heavies and "besieger" or "besiegerEscort",
+    -- (a garrison shoots back: what comes for one comes prepared)
+    local fort = siege.dock.entity.stationArchetype == "garrison" and c.fortress or nil
+    local capitals, heavies = fort and fort.capitals or 0, fort and fort.heavies or c.heavies
+    for i = 1, capitals + (fort and fort.ships or c.ships) + math.floor((level or 0) * c.perLevel) do
+        local record = game.npcs:spawn(i <= capitals and "besiegerCapital" or i <= capitals + heavies and "besieger" or "besiegerEscort",
             i == 1 and from or game.npcs:near(from, 1.5), math.random(1, 2 ^ 30), { faction = siege.by })
         if record then
             records[#records + 1] = record
+            if fort and i == 1 then record.entity.breakerWard = fort.ward end
             if record.battery then record.battery.attackEntity = siege.dock.entity end
         end
     end

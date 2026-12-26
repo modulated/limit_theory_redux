@@ -1425,6 +1425,11 @@ function Meridian:spawnGarrison(usedNames)
     local oreIds = self:systemOreIds()
     ProductionSystem:assign(station, rng, false, oreIds, "garrison")
     StationTradeSystem:stock(station, rng, oreIds)
+    if station.stationMuzzle then
+        -- A shot or more for its great gun
+        local fuel = Config.game.garrisons.worldbreaker.fuel
+        assert(station:get(EconomyComponents.Stock)):set(require("Modules.NPC.Worldbreaker").fuel().id, fuel.units * rng:getInt(1, fuel.keeps))
+    end
     table.insert(self.stations, station)
     local label = StationNames.forStation(system, Garrisons.PLACE, { station = station, fallbackSeed = self.seed, used = usedNames })
     self:attachStationWeaponBattery(station, label, hostilityIdx, Garrisons.PLACE)

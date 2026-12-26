@@ -30,6 +30,8 @@ local Units = require("Shared.Units")
 ---@field HISTORY integer
 ---@field GAZE_TIME number
 ---@field GAZE_LINGER number
+---@field WARD_BEAMS number
+---@field wardOf fun(ship: Entity): number
 ---@field incoming fun(target: Entity, damage: number, classKey: string|nil): number
 ---@field struck fun(target: Entity, source: Entity|nil, damage: number, classKey: string|nil)
 ---@field gaze fun(target: Entity, source: Entity|nil, held: number)
@@ -63,6 +65,9 @@ ModuleTraits.HISTORY = 12
 --- long a ship stays slowed once out of them.
 ModuleTraits.GAZE_TIME = 3
 ModuleTraits.GAZE_LINGER = 3
+--- Unbroken World: how much of its ward against a Worldbreaker also holds
+--- against capital beams.
+ModuleTraits.WARD_BEAMS = 0.4
 
 ---@param ship Entity|nil
 ---@return LoadoutComponent|nil
@@ -102,6 +107,15 @@ local function toughness(ship)
     return math.max(1, (defense and defense:getMaxShield() or 0) + (health and health:getMaxHealth() or 0))
 end
 
+--- The share of a Worldbreaker a ship turns aside: its keystone's, or what a
+--- siege's flagship came with.
+---@param ship Entity
+---@return number
+function ModuleTraits.wardOf(ship)
+    local loadout = loadoutOf(ship)
+    return math.min(1, (loadout and loadout:getStat("breakerWard", 0) or 0) + (ship.breakerWard or 0))
+end
+
 --- What a target's own modules, and the ship lending it shields, leave of a
 --- hit before its shield and armor take it.
 ---@param target Entity
@@ -109,6 +123,11 @@ end
 ---@param classKey string|nil the weapon class that hit (WeaponClassData)
 ---@return number damage
 function ModuleTraits.incoming(target, damage, classKey)
+    if classKey == "worldbreaker" then
+        damage = damage * (1 - ModuleTraits.wardOf(target))
+    elseif classKey == "capital_beam" then
+        damage = damage * (1 - ModuleTraits.wardOf(target) * ModuleTraits.WARD_BEAMS)
+    end
     local loadout = loadoutOf(target)
     if loadout then
         if loadout:getStat("mournveil", 0) > 0 and damage >= toughness(target) * ModuleTraits.VEIL_SHARE then

@@ -36,8 +36,9 @@ local function demand()
     return package.loaded["Modules.Economy.Managers.Demand"]
 end
 
---- Extra units of an item a station wants: for its rebuild orders, and
---- for what its people, its visiting ships and its builders use (Demand).
+--- Extra units of an item a station wants: for its rebuild orders, for what
+--- its people, its visiting ships and its builders use (Demand), and for the
+--- shots a great gun keeps ready (Worldbreaker).
 ---@param station StationEntity
 ---@param itemId integer
 ---@return number
@@ -50,6 +51,11 @@ local function wantedExtra(station, itemId)
     end
     local d = demand()
     if d then extra = extra + d:targetExtra(station, itemId) end
+    if station.stationMuzzle then
+        local fuel = Config.game.garrisons.worldbreaker.fuel
+        local def = Items:getByName(fuel.item)
+        if def and def.id == itemId then extra = extra + fuel.units * fuel.keeps end
+    end
     return extra
 end
 

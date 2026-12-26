@@ -130,7 +130,7 @@ for _, config in ipairs(STATIONS) do
         check(#model.hardpoints == (config.guns or 8), label .. string.format("has places for %d guns", #model.hardpoints))
         local batteries = 0
         for _, gun in ipairs(model.hardpoints) do
-            if gun.house and gun.forward and gun.mountRole == (name == "culverin" and "capital-heavy" or "heavy") then batteries = batteries + 1 end
+            if gun.house and gun.forward and (gun.mountRole == "heavy" or name == "culverin" and gun.mountRole == "capital-heavy") then batteries = batteries + 1 end
         end
         check(batteries == (config.batteries or 0), label .. string.format("%d of them batteries", batteries))
         local berths = model.berths or {}

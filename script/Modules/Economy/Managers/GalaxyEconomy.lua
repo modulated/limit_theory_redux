@@ -237,6 +237,7 @@ end
 ---@field remnantSupply integer|nil Raw Remnant, at a trade hub its system's rifts keep supplied (RemnantOps)
 ---@field gatefireSupply boolean|nil whether a trade hub has local or neighbouring rift supply for Gatefire (RemnantOps)
 ---@field isHideout boolean|nil
+---@field stationMuzzle StationModelMuzzle|nil never: it has no great gun
 ---@field systemHostility integer|nil
 ---@field systemRuleset string|nil
 ---@field marketRefreshedAt number|nil

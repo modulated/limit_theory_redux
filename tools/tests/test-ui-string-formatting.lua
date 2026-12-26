@@ -807,7 +807,7 @@ do
             "got=" .. tostring(got) .. " expected=" .. tostring(roleDef.label)
         )
     end
-    check("Config.game.npc.roles has all 50 roles", roleCount == 50, "got=" .. tostring(roleCount))
+    check("Config.game.npc.roles has all 51 roles", roleCount == 51, "got=" .. tostring(roleCount))
     check("ShowInfo.roleLabel('pirateScout') == 'Pirate Scout'", ShowInfo.roleLabel("pirateScout") == "Pirate Scout")
     check("ShowInfo.roleLabel('blockadeRunner') == 'Blockade Runner'", ShowInfo.roleLabel("blockadeRunner") == "Blockade Runner")
     check("ShowInfo.roleLabel('hiredWorker') == 'Station Crew'", ShowInfo.roleLabel("hiredWorker") == "Station Crew")

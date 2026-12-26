@@ -298,6 +298,7 @@ MODULE_LOOKS = {
     'Gravedigger Hive': ('workers', dict(kind='spade', many=True)),
     'Grotesques': ('grotesques', {}),
     'Hollow Choir': ('choir', {}),
+    'Unbroken World': ('world_shield', {}),
     'Kept Distance': ('containment', dict(core=(1.5, 1.4, 2.0), dark=True, swirl=0.2)),
     'Dread Standard': ('antenna', dict(mk2=True, lamp=(2.6, 0.15, 0.1))),
     'Censer Array': ('censer', {}),

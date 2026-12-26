@@ -105,6 +105,7 @@ FitPreview.FIGURES = {
     { key = "covenant",      section = "defense",  label = UiGlossary.stat("covenant"),      show = percent, points = true, rare = 0 },
     { key = "exposedArmor",  section = "defense",  label = UiGlossary.stat("exposedArmor"),  show = percent, points = true, value = Armor.share, rare = 0 },
     { key = "learnedResist", section = "defense",  label = UiGlossary.stat("learnedResist"), show = percent, points = true, rare = 0 },
+    { key = "breakerWard",   section = "defense",  label = UiGlossary.stat("breakerWard"),   show = percent, points = true, rare = 0 },
     { key = "thorns",        section = "defense",  label = UiGlossary.stat("thorns"),        show = percent, points = true, rare = 0 },
     { key = "killShield",    section = "defense",  label = UiGlossary.stat("killShield"),    show = percent, points = true, rare = 0 },
     { key = "warhorn",       section = "offense",  label = UiGlossary.stat("warhorn"),       show = percent, points = true, rare = 0 },

@@ -114,6 +114,7 @@ FittingDefinition.Stat = {
     WellThrust = "wellThrust",         -- add: thrust gained in a gravity well, all of it at the bottom
     ExposedArmor = "exposedArmor",     -- add: armor on top while the shield is down
     LearnedResist = "learnedResist",   -- add: most resistance to whatever weapon keeps hitting
+    BreakerWard = "breakerWard",       -- add: share of a Worldbreaker turned aside, and some of any capital beam
     Thorns = "thorns",                 -- add: share of a hit returned to an attacker within 25 km
     Mournveil = "mournveil",           -- add: above 0, swallows one huge hit and then goes dark
     SalvageHull = "salvageHull",       -- add: share of the hull repaired by each unit salvaged
@@ -266,6 +267,7 @@ FittingDefinition.STATS = {
     { key = "wellThrust",        label = UiGlossary.stat("wellThrust"),    percent = true },
     { key = "exposedArmor",      label = UiGlossary.stat("exposedArmor"),  unit = " points" },
     { key = "learnedResist",     label = UiGlossary.stat("learnedResist"), percent = true },
+    { key = "breakerWard",       label = UiGlossary.stat("breakerWard"),   percent = true },
     { key = "thorns",            label = UiGlossary.stat("thorns"),        percent = true },
     { key = "salvageHull",       label = UiGlossary.stat("salvageHull"),   percent = true },
     { key = "killShield",        label = UiGlossary.stat("killShield"),    percent = true },

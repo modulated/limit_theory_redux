@@ -2191,4 +2191,13 @@ class = "M"
 description = "Flies three haulers between your own stations in the system. They take what one station is short of from another that has it to spare. One shot down loses its load."
 ability = { key = "pallbearers", cooldown = 6 }
 
-# The next free module id: 222
+[[module]]
+id = 222
+name = "Unbroken World"
+item = "Unbroken World"
+slot = "keystone"
+class = "C"
+description = "Parts the beam of a Worldbreaker round the ship, and thins any capital beam. Shields fill slower for it, and guns hit softer. The people who made the gun made this too, and charged more."
+effects = { add = { breakerWard = 0.8 }, scale = { shieldRegen = 0.75, weaponDamage = 0.9 } }
+
+# The next free module id: 223
