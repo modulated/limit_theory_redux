@@ -45,6 +45,12 @@ local PURPOSES = {
     },
 }
 
+-- The Astral Conclave's, which go by names of their own
+local OBSERVATORIES = {
+    "Farlight", "Longwatch", "Coldglass", "Highlamp", "Nightglass", "Lastlamp",
+    "Stillwatch", "Palelight", "Farwatch", "Slowdawn", "Wakelight", "Deepnight",
+}
+
 local HIDEOUT_PREFIXES = {
     "Blackwater", "Corsair's", "Cinder", "Rusthook", "Wreckers'",
     "Bloodmoon", "Hollow", "Ashen", "Viper's", "Smugglers'",
@@ -75,6 +81,7 @@ end
 ---@return string|nil
 local function detectRole(station)
     if not station or not station.get then return nil end
+    if station.stationArchetype == "observatory" then return "observatory" end
     local prod = station:get(EconomyComponents.Production)
     if not prod or not prod.lines then return nil end
     local hasRefinery, hasFactory = false, false
@@ -104,6 +111,8 @@ local function generateCandidate(system, index, role, attempt, fallbackSeed)
     local sysKey = system and (tostring(system.seed or system.id or system.name or 1))
         or tostring(fallbackSeed or 1)
     local rng = RNG.Create(hash31(sysKey .. ":" .. tostring(index) .. ":" .. tostring(attempt)))
+
+    if role == "observatory" then return OBSERVATORIES[rng:getInt(1, #OBSERVATORIES)] .. " Observatory" end
 
     local purposes = PURPOSES[role] or PURPOSES.trade
     local purpose = purposes[rng:getInt(1, #purposes)]

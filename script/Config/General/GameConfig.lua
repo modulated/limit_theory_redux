@@ -458,7 +458,8 @@ Config.game = {
 
     -- Stations destroyed (Modules/NPC/StationSieges.lua).
     stationSieges = {
-        hull     = { tradeHub = 90000, shipyard = 80000, refinery = 70000, miningOutpost = 55000, hideout = 60000 },
+        hull     = { tradeHub = 90000, shipyard = 80000, refinery = 70000, miningOutpost = 55000, hideout = 60000,
+                     observatory = 65000 },
         shield   = 0.3,   -- shields, as a share of the hull
         recharge = 420,   -- seconds to fill them
         armor    = 6,
@@ -1042,7 +1043,8 @@ Config.game = {
         stockHours = 12,
         rateHours  = 6,
         population = {
-            byArchetype = { tradeHub = 4000, shipyard = 2500, refinery = 1500, outpost = 800, hideout = 600 },
+            byArchetype = { tradeHub = 4000, shipyard = 2500, refinery = 1500, outpost = 800, hideout = 600,
+                            observatory = 700 },
             basket = {
                 { "Water", 6 }, { "Oxygen", 3 }, { "Biomass", 2 }, { "Energy Cell", 10 },
                 { "Polymer Composite", 0.5 },
@@ -1088,7 +1090,8 @@ Config.game = {
             keep = 0.5,
             surplusBoost = 0.5,
             overflowBoost = 70.0,
-            byArchetype = { tradeHub = 1.0, shipyard = 0.65, refinery = 0.45, outpost = 0.15, hideout = 0.10 },
+            byArchetype = { tradeHub = 1.0, shipyard = 0.65, refinery = 0.45, outpost = 0.15, hideout = 0.10,
+                            observatory = 0.10 },
             basket = {
                 { "Xenon Gas", 65 },
                 { "Veilsoot", 65 },
@@ -1754,6 +1757,7 @@ Config.game = {
             refinery = { linesMin = 4, linesMax = 5, factories = 1, flexBays = 0, crew = 6, rentableLines = 4, budgetMult = 1.1 },
             hideout  = { linesMin = 2, linesMax = 2, refineries = 1, hullworks = 1, flexBays = 1, crew = 5, rentableLines = 3, budgetMult = 1.2 },
             outpost  = { linesMin = 2, linesMax = 3, flexBays = 0, crew = 3, rentableLines = 3, budgetMult = 1.0 },
+            observatory = { linesMin = 1, linesMax = 2, flexBays = 0, crew = 3, rentableLines = 2, budgetMult = 1.0 },
         },
         -- Profit & demand-driven station crafting (ProductionSystem + GalaxyEconomy)
         minProfitRatio     = 0.95,  -- skip idle line when live output < input * ratio (unless urgent/short)

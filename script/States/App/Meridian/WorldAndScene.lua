@@ -150,6 +150,7 @@ function Meridian:populateSystem()
                 position = body:getPos(),
                 radius = body:getBoundingRadius(),
                 faction = Factions.here(Config.game.docking.owner),
+                observatory = station.stationArchetype == "observatory" or nil,
             })
             -- The orders the player left here, back in the book, and (loading)
             -- the stock the save had
@@ -1033,6 +1034,7 @@ local STATION_BASE_TURRETS = {
     hideout = 3,
     miningOutpost = 2,
     outpost = 2,
+    observatory = 3,
 }
 
 --- Resolve a spawned station's combat team from hideout seizure state,
@@ -1255,8 +1257,11 @@ function Meridian:spawnStations()
     ---@type table<string, boolean>
     local usedNames = {}
     local numStations = math.min(cfg.maxStations, #self.planets)
-    for i = 1, numStations do
-        local planet = self.planets[i]
+    -- (the Conclave's observatory comes after the rest, by the last planet)
+    local Observatories = require("Modules.Exploration.Managers.Observatories")
+    local observatory = numStations > 0 and Observatories.at(self.galaxy, self.currentSystemId or 1)
+    for i = 1, numStations + (observatory and 1 or 0) do
+        local planet = self.planets[math.min(i, #self.planets)]
         local transform = planet:get(PhysicsComponents.Transform)
         ---@cast transform -nil
         local planetPos = transform:getPos()
@@ -1264,6 +1269,7 @@ function Meridian:spawnStations()
 
         local orbitDist = planetScale * cfg.stationOrbitMult
         local angle = (i - 1) * math.pi * 0.7
+        if i > numStations then angle = (#self.planets - 1) * math.pi * 0.7 + math.pi end
         local stationPos = Position(
             planetPos.x + math.cos(angle) * orbitDist,
             planetPos.y,
@@ -1273,7 +1279,9 @@ function Meridian:spawnStations()
         local hasHideout = self.systemHasHideout and self:systemHasHideout(numStations)
         ---@type string
         local stationArchetype
-        if i == 1 then
+        if i > numStations then
+            stationArchetype = "observatory"
+        elseif i == 1 then
             stationArchetype = "tradeHub"
         elseif hasHideout and i == numStations then
             stationArchetype = "hideout"
@@ -1292,7 +1300,7 @@ function Meridian:spawnStations()
             goto continue
         end
         -- The first still standing is the system's trade hub
-        local isHub = #self.stations == 0 and stationArchetype ~= "hideout"
+        local isHub = #self.stations == 0 and stationArchetype ~= "hideout" and stationArchetype ~= "observatory"
         local _, hostilityIdx = self:currentHostility()
         local RemnantOps = require("Modules.Economy.Managers.RemnantOps")
         local remnantLine = isHub and RemnantOps.supplies(self.galaxy,

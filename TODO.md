@@ -20,14 +20,20 @@ In order: each step builds on the one before.
          reduce the materials a run uses.
 
 2. **Agreed with the owner, in this order.**
-   - [ ] **Hidden places, the rest of them** (`res/data/landmarks.toml`, `LandmarkScenes`; the first
-         ten strange sights are in). Next, five places that do something: The Unlit Gate, The
-         Listening Ring, The Quiet Field, The Slingstone, The Old Pilot, with a sensor module sold at
-         the Astral Conclave's observatories that hears hidden places from further off. Then six
-         natural spectacles: The Glass Reef, The Scar, The Weeping Moon, The Flock, The Storm Wall,
-         Black Noon. Then twelve more: The Burrow, The Test Course, The Broken Seal, The Refrain, The
-         Keeper's Hut, The Door, The Flawed Casting, The Banked Fire, The Second Wake, The Galley, The
-         Tidy Rows, The Study. Story is told by places, never by dialogue or a quest log: no markers,
+   - [ ] **Jump gates that fit the lore.** New gate designs (the ones there were made before the lore was
+         written), and something in the ring that shows how much gatefire is left. Concepts first, for the
+         owner to choose from.
+   - [ ] **Two more specialised stations**, right after the gates (designs agreed:
+         https://claude.ai/artifact/MZCaXaf5fHbnybVrkrVAfT). The Astrolabe, a domed tower inside
+         turning rings: the Vesperate's navigators' school, one or two in a galaxy, where licensed
+         navigators are hired. The Long Eye, a great mirror of hexagons: a sun harvester close to
+         its star, which makes energy cells and other power goods cheaply.
+   - [ ] **Hidden places, the rest of them** (`res/data/landmarks.toml`, `LandmarkScenes`; ten
+         strange sights and five that do something are in). Next, six natural spectacles: The Glass
+         Reef, The Scar, The Weeping Moon, The Flock, The Storm Wall, Black Noon. Then twelve
+         more: The Burrow, The Test Course, The Broken Seal, The Refrain, The Keeper's Hut, The Door,
+         The Flawed Casting, The Banked Fire, The Second Wake, The Galley, The Tidy Rows, The Study.
+         Story is told by places, never by dialogue or a quest log: no markers,
          no reward screen, nothing to sell, and the Meridian Log never says how many are left.
    - [ ] **New lore cards and realm doctrines.** Cards for Groundfolk, The Long Dark, The realms, The
          clans, Keepers and Familiar Core (`res/data/lore.toml`). Each realm's doctrine

@@ -63,6 +63,7 @@ local NOTES = {
         return goods == 0 and "Nothing on sale" or StationFrame.plural(goods, "good") .. " on sale"
     end,
     fence = function() return "Buys what no one else will" end,
+    conclave = function() return "Instruments for sale" end,
     hangar = function(_, dock)
         local ships = #S.PlayerFleet:parkedAt(dock.key)
         return ships == 0 and "No other ships here" or StationFrame.plural(ships, "ship") .. " berthed"

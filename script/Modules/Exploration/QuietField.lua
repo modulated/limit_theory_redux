@@ -4,6 +4,7 @@
 ---@class (exact) QuietField
 ---@field at LandmarkPoint|nil its middle, while the field is there
 ---@field radius number
+---@field holds fun(body: RigidBody|nil): boolean
 local QuietField = { radius = 0 }
 
 --- Whether a ship or station there cannot fire.

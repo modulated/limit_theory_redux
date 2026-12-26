@@ -54,6 +54,7 @@ StationScene.KINDS = {
     shipyard = { "slip", "drydock", "ringdock" },
     refinery = { "pour", "tankfarm", "furnace" },
     outpost = { "window", "rockbay", "mast" },
+    observatory = { "window", "mast" },
     hideout = { "hollow", "deadhull", "nightmarket" },
 }
 

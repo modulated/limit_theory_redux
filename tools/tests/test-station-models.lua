@@ -105,7 +105,7 @@ end
 local STATIONS = {
     { archetype = "tradeHub", family = "skyline" }, { archetype = "tradeHub", family = "vigil" },
     { archetype = "tradeHub", family = "lantern" }, { archetype = "refinery" }, { archetype = "shipyard" },
-    { archetype = "outpost" }, { archetype = "hideout" },
+    { archetype = "outpost" }, { archetype = "hideout" }, { archetype = "observatory" },
 }
 for _, config in ipairs(STATIONS) do
     local name = config.family or config.archetype

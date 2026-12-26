@@ -1,6 +1,7 @@
 local StationKit = require("Shared.Gen.Models.StationKit")
+local ObservatoryModel = require("Shared.Gen.Models.ObservatoryModel")
 
---- Station and outpost models, in four families that say what a station is:
+--- Station and outpost models, in families that say what a station is:
 ---
 ---   skyline   an armoured city on a slab: most trade hubs
 ---   vigil     buttressed spires before a turning halo: the hubs of systems
@@ -10,6 +11,8 @@ local StationKit = require("Shared.Gen.Models.StationKit")
 ---   scaffold  tanks, cargo and bolted blocks on lattice girders: refineries,
 ---             shipyards and outposts (and the works on asteroid bases,
 ---             AsteroidBaseModels)
+---   curve     a lamp-lit arc round an old tower: the Conclave's
+---             observatories (ObservatoryModel)
 ---
 --- Models span roughly 8 to 11.5 units from the middle, so that station
 --- scale, docking distances and camera framing hold for all of them. `mesh`
@@ -34,6 +37,8 @@ local LOOKS = {
                  accent = { 1.00, 0.45, 0.15 }, beacon = { 1.00, 0.35, 0.20 } },
     shipyard = { finish = 2, hullTex = "01", paint = { 0.92, 0.66, 0.14, 1 }, accent = { 0.45, 0.80, 1.00 }, beacon = { 1.00, 0.50, 0.20 } },
     outpost  = { finish = 2, hullTex = "02_gray", paint = { 0.22, 0.66, 0.48, 1 }, accent = { 0.32, 0.98, 0.68 }, beacon = { 0.38, 0.90, 1.00 } },
+    curve    = { finish = 5, hullTex = "02_gray", trimTex = "01", paint = { 0.30, 0.48, 0.80, 1 }, warm = { 1.00, 0.72, 0.40 },
+                 accent = { 0.62, 0.84, 1.00 }, beacon = { 0.70, 0.85, 1.00 } },
     -- (a pirate den with no rock to hide in, where there is nothing to carve one with)
     hideout  = { finish = 4, hullTex = "03", trimTex = "01", paint = { 0.84, 0.24, 0.16, 1 }, warm = { 1.00, 0.60, 0.30 },
                  accent = { 1.00, 0.32, 0.16 }, beacon = { 1.00, 0.30, 0.15 } },
@@ -661,6 +666,7 @@ local FAMILIES = {
     refinery = { build = buildRefinery, look = "refinery", scale = 0.88, kit = { cool = 0.22 } },
     shipyard = { build = buildShipyard, look = "shipyard", scale = 0.92, kit = { cool = 0.22 } },
     outpost  = { build = buildOutpost, look = "outpost", scale = 1.1 },
+    curve    = { build = ObservatoryModel.build, look = "curve", scale = 1.0, kit = { accent = 0.12, cool = 0.10 } },
     hideout  = { build = buildOutpost, look = "hideout", scale = 1.1 },
 }
 
@@ -668,6 +674,7 @@ local FAMILIES = {
 local FAMILY_OF = {
     tradeHub = "skyline", refinery = "refinery", shipyard = "shipyard",
     outpost = "outpost", miningOutpost = "outpost", hideout = "hideout",
+    observatory = "curve",
 }
 
 --- The family a trade hub belongs to.

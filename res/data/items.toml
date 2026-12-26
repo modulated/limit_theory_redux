@@ -3475,4 +3475,13 @@ volume = 2.0
 price = 60
 description = "One toll each. Loaders chalk a name on the casing before a siege, and nobody says whose."
 
-# The next free item id: 399
+[[item]]
+id = 399
+name = "Deep Astrolabe"
+group = "Module"
+mass = 18
+volume = 22
+price = 9000
+description = "Rings within rings, all set by hand. The Conclave sells it to anyone, and never asks what you found. They do write down that you went."
+
+# The next free item id: 400

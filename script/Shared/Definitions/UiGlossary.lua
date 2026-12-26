@@ -68,6 +68,7 @@ UiGlossary.STATS = {
     signature         = "Noticed From",
     signatureRange    = "Signature Range",
     signatureAccuracy = "Track Accuracy",
+    placeRange        = "Hidden Place Range",
     marketReach       = "Market Reach",
     jumpRange         = "Jump Range",
     fleetAura         = "Fleet Aura",

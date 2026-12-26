@@ -2871,6 +2871,32 @@ def buckler(seed):
     return scene([(dish_, metal(IRON, 0.3)), (brass, metal(OLD_BRASS, 0.22)), (boss, glow(FIRE, 0.8, 0.3))], cam=(0, 0.4, 3.5))
 
 
+def astrolabe(seed):
+    """A star-taker: a brass plate and its pointer, hung inside turning rings."""
+    M = rot('x', -58) @ rot('z', 20)
+    tilts = [rot('x', 30) @ rot('z', 24), rot('x', 74) @ rot('z', -18)]
+
+    def plate(P):
+        Q = xf(P, M)
+        disc = cyl(Q, 0.5, 0.035)
+        cut = np.minimum(np.abs(np.hypot(Q[:, 0], Q[:, 2]) - 0.36) - 0.03, 0.1)
+        return np.maximum(disc, -np.maximum(cut, 0.02 - Q[:, 1]))
+
+    def rings_(P):
+        return np.minimum.reduce([torus(xf(P, m), r, w) for m, r, w in zip([M, *tilts], (0.6, 0.78, 0.94), (0.05, 0.04, 0.035))])
+
+    def pointer(P):
+        Q = xf(P, M @ rot('y', 34)) - c(0, 0.075, 0)
+        return np.minimum(box(Q, (0.56, 0.018, 0.045), 0.01), cyl(Q, 0.09, 0.04))
+
+    def stars(P):
+        found = [sphere(xf(P, M) - c(0.42 * np.cos(a), 0.05, 0.42 * np.sin(a)), 0.035) for a in (0.4, 1.7, 2.5, 3.9, 5.3)]
+        beads = [sphere(xf(P, m) - c(r, 0, 0), 0.075) for m, r in zip(tilts, (0.78, -0.94))]
+        return np.minimum.reduce(found + beads)
+    return scene([(plate, metal(IRON, 0.25)), (rings_, metal(OLD_BRASS, 0.2)), (pointer, metal(OLD_BRASS, 0.15)),
+                  (stars, glow((0.7, 1.4, 2.4), 0.9, 0.1))], cam=(0, 0.5, 3.5))
+
+
 def colossus(seed):
     """The Giant's Grip in stone, much older."""
     s = grip(seed)

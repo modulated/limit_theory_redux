@@ -96,6 +96,7 @@ FitPreview.FIGURES = {
     { key = "signature",         section = "avionics", label = UiGlossary.stat("signature"),         show = percent, rare = 1, less = true },
     { key = "signatureRange",    section = "avionics", label = UiGlossary.stat("signatureRange"),    show = times, rare = 1 },
     { key = "signatureAccuracy", section = "avionics", label = UiGlossary.stat("signatureAccuracy"), show = times, rare = 1 },
+    { key = "placeRange",        section = "avionics", label = UiGlossary.stat("placeRange"),        show = times, rare = 1 },
     { key = "marketReach",       section = "avionics", label = UiGlossary.stat("marketReach"),       show = jumps, rare = 0 },
     { key = "jumpRange",         section = "avionics", label = UiGlossary.stat("jumpRange"),         show = percent, points = true, rare = 0 },
     { key = "fleetAura",         section = "avionics", label = UiGlossary.stat("fleetAura"),         show = percent, points = true, rare = 0 },

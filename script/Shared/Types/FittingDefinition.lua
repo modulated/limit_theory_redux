@@ -55,6 +55,7 @@ local UiGlossary = require("Shared.Definitions.UiGlossary")
 ---@field ability FittingAbility|nil
 ---@field tool ToolSpec|nil a mounted tool (not a gun)
 ---@field prize boolean|nil
+---@field conclave boolean|nil sold only at the Conclave's observatories
 ---@field blackMarket boolean|nil
 ---@field forbidden boolean|nil outlawed everywhere: contraband, and sold nowhere
 ---@field line string|nil faction gear: its line (Config.game.factionGear.lines)
@@ -101,6 +102,7 @@ FittingDefinition.Stat = {
     Signature = "signature",     -- scale: how far off other ships notice this one
     SignatureRange = "signatureRange",       -- scale: how far off a ship's signature shows (sensors)
     SignatureAccuracy = "signatureAccuracy", -- scale: how closely a signature is placed (sensors)
+    PlaceRange = "placeRange",               -- scale: how far off a hidden place is heard (Landmarks)
     JumpRange = "jumpRange", -- add: how far the jump drive reaches, in shares of the galaxy's radius
     HiddenCargo = "hiddenCargo", -- add: m3 of illegal cargo a security scan cannot see (smuggler's hold)
     WeaponDamage = "weaponDamage",     -- scale: weapon damage multiplier (beams & projectiles)
@@ -160,6 +162,7 @@ FittingDefinition.Stat = {
 ---@field ability? FittingAbility
 ---@field tool? ToolSpec
 ---@field prize? boolean
+---@field conclave? boolean
 ---@field blackMarket? boolean
 ---@field forbidden? boolean
 ---@field line? string
@@ -196,6 +199,7 @@ function FittingDefinition.new(args)
     self.prize = args.prize == true
     -- Sold only by pirate fences, made by no recipe (the smuggler's holds)
     self.blackMarket = args.blackMarket == true
+    self.conclave = args.conclave == true
     self.forbidden = args.forbidden == true
     -- Faction gear: awarded for rank with a realm or clan, made by no recipe
     self.line = args.line
@@ -259,6 +263,7 @@ FittingDefinition.STATS = {
     { key = "signature",         label = UiGlossary.stat("signature"),     less = true },
     { key = "signatureRange",    label = UiGlossary.stat("signatureRange") },
     { key = "signatureAccuracy", label = UiGlossary.stat("signatureAccuracy") },
+    { key = "placeRange",        label = UiGlossary.stat("placeRange") },
     { key = "marketReach",       label = UiGlossary.stat("marketReach"),   unit = " jumps" },
     { key = "jumpRange",         label = UiGlossary.stat("jumpRange"),     percent = true, unit = " of galaxy radius" },
     { key = "fleetAura",         label = UiGlossary.stat("fleetAura"),     percent = true },

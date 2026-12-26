@@ -92,6 +92,9 @@ local function tabList()
     if dock and (hideout or require("Modules.NPC.PirateLord"):ownsFence(dock)) then
         trade[#trade + 1] = { id = "fence", label = Copy.stationTabLabel("fence") }
     end
+    if dock and dock.observatory then
+        trade[#trade + 1] = { id = "conclave", label = Copy.stationTabLabel("conclave") }
+    end
     trade[#trade + 1] = { id = "nearby", label = Copy.stationTabLabel("nearby") }
     group(trade)
 
@@ -121,7 +124,7 @@ local function tabList()
     if key and not npc and PlayerStations:lines(key) > 0 then
         industry[#industry + 1] = { id = "logistics", label = Copy.stationTabLabel("logistics") }
     end
-    if npc and dock and not hideout and not dock.outpost then
+    if npc and dock and not hideout and not dock.outpost and not dock.observatory then
         industry[#industry + 1] = { id = "equity", label = Copy.stationTabLabel("equity") }
     end
     group(industry)
@@ -179,11 +182,14 @@ local function drawTab(station, W, H)
     elseif Station.tab == "fence" and Meridian.docked
         and (Meridian.docked.hideout or require("Modules.NPC.PirateLord"):ownsFence(Meridian.docked)) then
         StationTabs.fence(station, W, H)
+    elseif Station.tab == "conclave" and Meridian.docked and Meridian.docked.observatory then
+        StationTabs.conclave(station, W, H)
     elseif Station.tab == "bounties" and not owned and not (Meridian.docked and Meridian.docked.hideout) then
         StationTabs.bounties(station, W, H)
     elseif Station.tab == "relief" and not owned and not (Meridian.docked and Meridian.docked.hideout) then
         StationTabs.relief(station, W, H)
-    elseif Station.tab == "equity" and not owned and not (Meridian.docked and Meridian.docked.hideout) then
+    elseif Station.tab == "equity" and not owned
+        and not (Meridian.docked and (Meridian.docked.hideout or Meridian.docked.observatory)) then
         StationTabs.equity(station, W, H)
     elseif Station.tab == "factions" and not owned then
         StationTabs.factions(station, W, H)
@@ -226,7 +232,8 @@ local function ammoAction(station, dock)
 end
 
 --- What sort of station it is, in words, by its archetype.
-local KINDS = { tradeHub = "Trade hub", refinery = "Refinery", shipyard = "Shipyard", hideout = "Pirate hideout" }
+local KINDS = { tradeHub = "Trade hub", refinery = "Refinery", shipyard = "Shipyard", hideout = "Pirate hideout",
+    observatory = "Conclave observatory" }
 
 --- A station's archetype, as far as the pilot is to know it: the scene
 --- behind the screen and the line under its name go by it.
@@ -267,6 +274,8 @@ local function screen()
     local StationEquity = require("Modules.Economy.Managers.StationEquity")
     if dock and dock.outpost then
         facts[#facts + 1] = { label = "Owner", value = "Your outpost", color = C.ACCENT }
+    elseif dock and dock.observatory then
+        facts[#facts + 1] = { label = "Owner", value = require("Modules.Exploration.Managers.Observatories").name }
     elseif dock and StationEquity:isMajority(dock.key) then
         -- The majority's colours: the player's faction's, once founded
         local PlayerFaction = require("Modules.NPC.PlayerFaction")
