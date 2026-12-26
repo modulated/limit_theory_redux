@@ -58,15 +58,6 @@ pub enum PassCmd {
     },
     /// The built-in unit quad (`VertexLayout::Fullscreen`).
     DrawFullscreen,
-    /// Instanced draw whose per-instance attributes (`InstanceData`, 84
-    /// bytes each, locations 4..9) were written into the vertex ring at
-    /// `instances`.
-    DrawMeshInstanced {
-        mesh: ResourceId,
-        index_count: u32,
-        instances: RingOffset,
-        count: u32,
-    },
     /// Texture-fetch instancing: `count` u32 indices (attribute location 10)
     /// into a static data texture, written into the vertex ring at `indices`.
     /// With `rel`, each index is followed by the instance's position relative
@@ -93,7 +84,6 @@ impl PassCmd {
             self,
             PassCmd::DrawMesh { .. }
                 | PassCmd::DrawFullscreen
-                | PassCmd::DrawMeshInstanced { .. }
                 | PassCmd::DrawInstancedIndices { .. }
                 | PassCmd::DrawImm { .. }
         )

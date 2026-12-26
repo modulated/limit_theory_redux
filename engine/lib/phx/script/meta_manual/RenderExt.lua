@@ -25,16 +25,13 @@
 ---@field public setPipeline fun(self: RenderPass, pipeline: Pipeline|integer)
 ---@field public setInputs fun(self: RenderPass, ...: TexView|Sampler|integer)
 ---@field public setInput fun(self: RenderPass, slot: integer, view: TexView, sampler: Sampler|integer)
----@field public clearInput fun(self: RenderPass, slot: integer)
 ---@field public setBindGroup fun(self: RenderPass, group: integer, bindGroup: BindGroup)
 ---@field public drawMesh fun(self: RenderPass, mesh: Mesh)
----@field public drawMeshInstanced fun(self: RenderPass, mesh: Mesh, instances: InstanceData, count: integer)
 ---@field public drawInstancedIndices fun(self: RenderPass, mesh: Mesh, indices: ffi.cdata*, count: integer)
 ---@field public drawFullscreen fun(self: RenderPass)
 ---@field public setViewport fun(self: RenderPass, x: number, y: number, width: number, height: number)
 ---@field public setScissor fun(self: RenderPass, x: number, y: number, width: number, height: number)
 ---@field public clearScissor fun(self: RenderPass)
----@field public setUiTransform fun(self: RenderPass, transform: Matrix)
 
 --- `pass:alloc(T)`: a zeroed `T*` for this draw's uniforms.
 ---@generic T

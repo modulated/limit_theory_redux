@@ -22,8 +22,11 @@ void main() {
 
   vec4 total = center;
   float tw = 1.0;
+  // Cap per-pass radius at 24 texels (12 paired iterations = 25 taps max) so
+  // large configured radii stay bounded while keeping uiBackdrop (radius 10) exact.
+  const int MAX_BLUR_RADIUS = 24;
   float v = variance * variance;
-  int maxRadius = min(radius, int(ceil(variance * 2.5)));
+  int maxRadius = min(min(radius, MAX_BLUR_RADIUS), int(ceil(variance * 2.5)));
   vec2 stepDir = dir / size;
 
   for (int i = 1; i <= maxRadius; i += 2) {

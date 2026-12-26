@@ -18,6 +18,7 @@ local Items = require("Shared.Registries.Items")
 ---@field rawId fun(): integer
 ---@field held fun(galaxy: Galaxy|nil, systemId: integer, hostility: integer|nil): number
 ---@field supplies fun(galaxy: Galaxy|nil, systemId: integer, hostility: integer|nil): integer|nil
+---@field hasNearbySupply fun(galaxy: Galaxy|nil, systemId: integer, hostility: integer|nil): boolean
 ---@field supply fun(crust: number, held: number, keep: number|nil, dt: number): number
 local RemnantOps = {}
 
@@ -55,6 +56,31 @@ end
 ---@return integer|nil itemId
 function RemnantOps.supplies(galaxy, systemId, hostility)
     return RemnantOps.held(galaxy, systemId, hostility) >= cfg().minUnits and RemnantOps.rawId() or nil
+end
+
+--- Whether a system or any linked neighbour has rifts worth raking
+--- (`RemnantOps.supplies`), so its trade hub can keep a Gatefire line fed.
+---@param galaxy Galaxy|nil
+---@param systemId integer
+---@param hostility integer|nil
+---@return boolean
+function RemnantOps.hasNearbySupply(galaxy, systemId, hostility)
+    if not galaxy or not galaxy.systems then return false end
+    if RemnantOps.supplies(galaxy, systemId, hostility) ~= nil then return true end
+    local system = galaxy.systems[systemId]
+    local links = galaxy.links
+    if not system or not system.links or not links then return false end
+    for _, linkId in ipairs(system.links) do
+        local link = links[linkId]
+        if link then
+            local otherId = link.a == systemId and link.b or link.a
+            local other = galaxy.systems[otherId]
+            if other and RemnantOps.supplies(galaxy, otherId, other.hostility) ~= nil then
+                return true
+            end
+        end
+    end
+    return false
 end
 
 --- Units the miners of a system off-screen bring its hub in `dt` seconds:

@@ -34,6 +34,9 @@ HeadlessEnv.setPreload("Modules.Exploration.Managers.CapitalBerths", function()
         ---@return CapitalBerthRecord|nil
         berthForDock = function(dock) return byDock[dock] end,
         isCapitalHull = function() return capital end,
+        ---@param dock StationDock
+        ---@return CapitalBerthRecord|nil
+        eligibleBerth = function(dock) return capital and byDock[dock] or nil end,
     }
 end)
 

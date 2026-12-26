@@ -51,7 +51,7 @@ COLOR_ALLOWLIST: frozenset[str] = frozenset({
 # Relative paths (under script/UI/HmGui/) allowed to call Cache.Font directly
 # inside Views/Gameplay/ because they use StationFrame's screen-space px() scale.
 GAMEPLAY_CACHE_FONT_ALLOWLIST: frozenset[str] = frozenset({
-    "Views/Gameplay/StationFrame.lua",
+    "Views/Gameplay/StationFrame/State.lua",
     "Views/Gameplay/StationTabs/Nearby.lua",
 })
 

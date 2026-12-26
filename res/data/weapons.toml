@@ -118,6 +118,7 @@ anti_swarm  = false
 Laser               = "laser"
 LaserGreen          = "laser"
 LaserBlue           = "laser"
+LaserViolet         = "laser"
 LaserBolt           = "laser_bolt"
 LaserBoltMk2        = "laser_bolt"
 CapitalBeam         = "capital_beam"
