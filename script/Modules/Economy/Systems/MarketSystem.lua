@@ -510,6 +510,7 @@ function MarketSystem:submit(station, key, side, itemId, units, price, owner, re
     -- their own goods and credits round in a circle)
     -- A player can only buy what their hangar has room for: this purchase,
     -- or a buy order of theirs that this sale fills
+    ---@return number
     local function roomFor()
         if not hangar then return math.huge end
         return hangar:getRoomFor(itemId)

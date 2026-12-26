@@ -29,6 +29,7 @@ local Items = require("Shared.Registries.Items")
 ---@field worth fun(stacks: ItemStack[]|nil): number
 local Manifests = {}
 
+---@return ConfigGameManifests
 local function cfg() return Config.game.manifests end
 
 ---@param def ItemDefinition

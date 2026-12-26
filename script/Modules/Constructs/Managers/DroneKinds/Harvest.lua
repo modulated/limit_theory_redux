@@ -33,6 +33,7 @@ local PlayerCargo = require("Modules.Economy.Managers.PlayerCargo")
 ---@field racked fun(game: Meridian, key: DroneKind): integer
 local Harvest = {}
 
+---@return ConfigGameDroneHarvest
 local function cfg() return Config.game.drones.harvest end
 
 --- How many the ship's racks of a kind hold together.

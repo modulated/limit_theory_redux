@@ -221,6 +221,7 @@ local Logistics = {
 ---@field itemId integer
 ---@field text string
 
+---@return ConfigGameLogistics
 local function cfg() return Config.game.logistics end
 
 ---@return PlayerFactories

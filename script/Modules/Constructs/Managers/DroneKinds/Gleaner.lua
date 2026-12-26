@@ -6,6 +6,7 @@ local ResourceZones = require("Modules.Exploration.Managers.ResourceZones")
 --- Gleaners: they fly into a gas cloud, a radiation zone or the edge of a
 --- rift, while the ship stays outside. A rift stirs under them as it does
 --- under a harrow.
+---@return ConfigGameDroneHarvest
 local function cfg() return Config.game.drones.harvest end
 
 --- A load from a zone, worked at `from`.

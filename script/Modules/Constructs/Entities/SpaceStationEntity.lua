@@ -23,6 +23,7 @@ local Core = require("Modules.Core.Components")
 -- Perimeter turret hardpoints in local station space (StationModels span
 -- ~7.5..11.5 units radius), placed outside the bounding envelope for clear
 -- 360-degree dorsal/ventral firing arcs.
+---@return StationTurretHardpoint[]
 local function defaultStationHardpoints()
     ---@type StationTurretHardpoint[]
     local hardpoints = {}

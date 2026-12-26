@@ -131,10 +131,15 @@ end
 function AutoPilotComponent:getMode()           return self._fsm:get() end
 
 -- GETTERS
+---@return boolean
 function AutoPilotComponent:isActive()         return not self._fsm:is(AutoPilotMode.Idle) end
+---@return Entity|nil
 function AutoPilotComponent:getTargetEntity()  return self._targetEntity end
+---@return Position|nil
 function AutoPilotComponent:getTargetPos()     return self._targetPos end
+---@return number
 function AutoPilotComponent:getArrivalRange()  return self._arrivalRange end
+---@return number
 function AutoPilotComponent:getElapsed()       return self._elapsed end
 
 -- SETTERS

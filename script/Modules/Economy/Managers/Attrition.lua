@@ -74,6 +74,7 @@ local Attrition = {
     stats = nil,
 }
 
+---@return ConfigGameAttrition
 local function cfg() return Config.game.attrition end
 
 --- A new game, or a new system.

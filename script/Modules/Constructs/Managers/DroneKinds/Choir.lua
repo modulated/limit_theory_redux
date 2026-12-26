@@ -6,6 +6,7 @@ local ProjectileSystem = require("Modules.Constructs.Systems.ProjectileSystem")
 --- A Hollow Choir: drones that sing the ship's own signal. Enemies shooting
 --- at the ship turn on one of them, and missiles meant for it fly at them.
 --- What comes out of a rift isn't fooled.
+---@return { count: integer, range: number, every: number, chance: number, missiles: number, radius: number }
 local function cfg() return Config.game.drones.choir end
 
 ---@type Entity[]

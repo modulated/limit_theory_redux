@@ -8,6 +8,7 @@ local SystemOverview = require("Modules.Navigation.Systems.SystemOverview")
 --- can't name, the selected one first, and charts it from close by. With no
 --- signal left each hangs by a jump gate, the one selected in the overview
 --- or else the nearest, and tells the ship who comes through.
+---@return { count: integer, reach: number, watch: number }
 local function cfg() return Config.game.drones.lantern end
 
 --- Where one has been sent.

@@ -14,6 +14,7 @@ local Productions = require("Shared.Registries.Productions")
 --- The goods stay on the books of the station they came from until they are
 --- handed over, so calling the drones back loses nothing. One shot down on
 --- its way loses its load.
+---@return { count: integer, hold: number, handling: number, reach: number, runs: integer }
 local function cfg() return Config.game.drones.pallbearer end
 
 --- What one is carrying, or on its way to fetch.

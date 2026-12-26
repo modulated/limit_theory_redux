@@ -66,6 +66,7 @@ local LootSystem = {
     count = 0,
 }
 
+---@return ConfigGameLoot
 local function cfg()
     return Config.game.loot
 end

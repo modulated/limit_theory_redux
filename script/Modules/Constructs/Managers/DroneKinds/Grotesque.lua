@@ -6,6 +6,7 @@ local Escort = require("Modules.NPC.Jobs.Escort")
 --- flown at it and its friends (ProjectileSystem, as the Gargoyle does). They
 --- leave their places only for something as small as they are. With one gone
 --- the other comes home, and both are built again.
+---@return { range: number }
 local function cfg() return Config.game.drones.grotesque end
 
 --- The nearest small thing of the enemy's: a drone, or a Mote.

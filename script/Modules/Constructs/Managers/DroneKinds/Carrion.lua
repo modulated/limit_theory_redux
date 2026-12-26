@@ -7,6 +7,7 @@ local SalvageSites = require("Modules.Exploration.Managers.SalvageSites")
 --- Carrion Drones: a small flock, with no guns. While the ship is hurt they
 --- strip the wrecks of the fight and bring back repairs. When a fight drags on
 --- and there is no wreck to be had, they feed on the enemy that is worst off.
+---@return { count: integer, range: number, reach: number, feed: number, repair: number, fightFor: number, circle: number, bite: number, repairLiving: number }
 local function cfg() return Config.game.drones.carrion end
 
 local fight = 0      -- seconds the enemy has been close

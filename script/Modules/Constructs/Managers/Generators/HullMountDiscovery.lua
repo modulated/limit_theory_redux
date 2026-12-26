@@ -705,6 +705,7 @@ function HullMountDiscovery:discover(mesh, seed, mountSpecs, options)
     local mounts = {}
     ---@type HullMeshGeometry|nil
     local geometryRead
+    ---@return HullMeshGeometry
     local function geometry()
         geometryRead = geometryRead or readGeometry(mesh)
         return geometryRead

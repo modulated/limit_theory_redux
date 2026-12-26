@@ -148,6 +148,7 @@ PlayerForces.HIREABLE_ORDER = {
     PlayerForces.Kind.Mercenary,
 }
 
+---@return ConfigGameForces
 local function cfg()
     return Config.game.forces
 end
