@@ -15,6 +15,7 @@ end
 ---@param tbl table<K, V>
 function SetLengthMetamethod(tbl)
     local mt = getmetatable(tbl) or {}
+    ---@return integer
     mt.__len = function()
         return countKeys(tbl)
     end

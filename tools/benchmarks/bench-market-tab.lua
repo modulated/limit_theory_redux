@@ -78,6 +78,7 @@ HeadlessEnv.setGlobal("Gui", {
 })
 
 local noop = function() end
+---@return {}
 local emptyTbl = function() return {} end
 
 HeadlessEnv.setPreload("Render.Cache", function()

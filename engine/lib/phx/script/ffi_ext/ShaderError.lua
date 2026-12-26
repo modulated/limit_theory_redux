@@ -6,10 +6,12 @@ local libphx = require('libphx').lib
 ---@param t ShaderError
 ---@param _mt FfiMetatable<ShaderError>
 function onDef_ShaderError(t, _mt)
+    ---@return integer
     t.GetCount = function()
         return libphx.ShaderError_GetCount(Renderer)
     end
 
+    ---@return boolean
     t.HasNewErrors = function()
         return libphx.ShaderError_HasNewErrors(Renderer)
     end
@@ -60,10 +62,12 @@ function onDef_ShaderError(t, _mt)
         libphx.ShaderError_Update(Renderer)
     end
 
+    ---@return ffi.cdata*
     t.GetLatestMessage = function()
         return libphx.ShaderError_GetLatestMessage(Renderer)
     end
 
+    ---@return ffi.cdata*
     t.GetLatestShaderKey = function()
         return libphx.ShaderError_GetLatestShaderKey(Renderer)
     end

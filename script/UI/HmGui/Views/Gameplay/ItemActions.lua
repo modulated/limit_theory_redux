@@ -126,6 +126,7 @@ end
 ---@param where "storage"|"hold"|"link"
 ---@param units integer|nil how many there are (asks how many to act on)
 function ItemActions.open(item, where, units)
+    ---@return StockComponent|nil
     local store = function()
         if where == "hold" then return PlayerCargo:get() end
         local _, key = dockedAt()

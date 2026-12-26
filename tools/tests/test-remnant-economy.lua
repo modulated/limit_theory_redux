@@ -137,6 +137,7 @@ check(GalaxyEconomy.stats.raked > 0 and short == 0,
     string.format("%d units raked in 6 h, and every refining hub has some refined or burning", GalaxyEconomy.stats.raked))
 -- With no rift worked, nothing arrives from anywhere
 local supply = RemnantOps.supply
+---@return number
 RemnantOps.supply = function() return 0 end
 for _, ledger in pairs(GalaxyEconomy.stations) do ledger.stock[raw], ledger.stock[refined] = 0, 0 end
 run(6)

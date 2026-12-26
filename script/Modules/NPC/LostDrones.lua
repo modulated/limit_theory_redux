@@ -143,6 +143,7 @@ local function show(game, lost)
         local record = game.npcs:spawn("lostDrone", lost.at, seed)
         if not record then return end
         record.label = lost.name
+        ---@return NpcAction
         record.mind = function() return hunt(game, record, lost.at) end
         lost.record = record
         game:alert("LOST DRONE", string.format("%s is still out here. Something else is flying it.", lost.name), WARN)
@@ -152,6 +153,7 @@ local function show(game, lost)
     if not record then return end
     record.label = lost.name
     record.carried = true
+    ---@return NpcAction
     record.mind = function() return require("Modules.NPC.Actions").Wait(5, "Waiting for you") end
     lost.record = record
 end

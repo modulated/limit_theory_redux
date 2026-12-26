@@ -253,6 +253,7 @@ check(count.ember == 0 and count.guttering == 0, string.format("after 8 hours ev
 check(GalaxyEconomy.stats.gatefire > 0, string.format("on %d units bought", GalaxyEconomy.stats.gatefire))
 -- The rifts stop giving, and the shelves are bare
 local supply = RemnantOps.supply
+---@return number
 RemnantOps.supply = function() return 0 end
 for _, ledger in pairs(GalaxyEconomy.stations) do ledger.stock[refined], ledger.stock[fire], ledger.stock[RemnantOps.rawId()] = 0, 0, 0 end
 count, clock = run(16, clock)

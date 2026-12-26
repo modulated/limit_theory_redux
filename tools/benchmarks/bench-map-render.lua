@@ -28,6 +28,7 @@ local HeadlessEnv = require("lib.headless_env")
 HeadlessEnv.setup({ repoRoot = repoRoot, loadGameConfig = true, quietWarn = true })
 
 local noop = function() end
+---@return {}
 local emptyList = function() return {} end
 
 HeadlessEnv.setGlobal("Color", setmetatable({

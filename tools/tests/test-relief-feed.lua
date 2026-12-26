@@ -45,6 +45,7 @@ end
 local Relief = require("Modules.Economy.Managers.Relief")
 local MarketNews = require("Modules.Economy.Managers.MarketNews")
 local Polities = require("Modules.NPC.Polities")
+---@return { id: integer, isPlayer: boolean }
 Polities.ownerOf = function(_, _) return { id = 7, isPlayer = false } end
 
 ---@class (exact) ReliefFeedMockGame : Meridian

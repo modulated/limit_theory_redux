@@ -41,6 +41,7 @@ local states = setmetatable({}, { __mode = 'k' })
 ---@param t SceneList
 ---@param _mt FfiMetatable<SceneList>
 function onDef_SceneList(t, _mt)
+    ---@return SceneList
     t.Create = function()
         local list = assert(Core.ManagedObject(libphx.SceneList_Create(), libphx.SceneList_Free))
         states[list] = { count = 0, items = {}, blends = {}, entities = {}, fns = {} }
@@ -68,6 +69,7 @@ function onDef_SceneList_t(_t, mt)
     --- camera-relative), `t.cx/cy/cz` (cull sphere centre, camera-relative) and
     --- `t.scale` (the body's scale; negative = no bounds, never cull). The
     --- pointer is valid until the next `addTransform` or `reset`.
+    ---@return SceneTransform
     index.addTransform = function(self)
         return libphx.SceneList_AddTransform(self)
     end
