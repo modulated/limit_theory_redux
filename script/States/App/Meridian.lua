@@ -1621,6 +1621,7 @@ function Meridian:onStateSim(data)
         OrbitalSystem:moveGates(self.jumpGates or {})
         Profiler.End()
     end
+    require("Modules.Navigation.GateWindow").update(self.jumpGates or {}, dt)
     Profiler.Begin('Sim.AsteroidFields')
     AsteroidFieldSystem:updatePositions(dt)
     Profiler.End()

@@ -636,6 +636,7 @@ local function gateAt(x, name)
         position = Position(x, 0, 0),
         axis = Vec3f(0, 0, 1),
         radius = 1,
+        design = "hearth",
     }
 end
 npcs.places.gates = { gateAt(50, "Kell"), gateAt(90, "Orrow") }

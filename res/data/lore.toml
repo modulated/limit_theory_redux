@@ -90,13 +90,13 @@ text = "The great gun of a Culverin garrison. The whole station turns to aim it.
 name = "Guttering"
 also = ["guttering"]
 kind = "Gate"
-text = "A gate that is low on gatefire. Tolls double, and capital ships are turned away unless a licensed navigator books them a passage."
+text = "A gate that is low on gatefire: the way through it tears and shakes. Tolls double, and capital ships are turned away unless a licensed navigator books them a passage."
 
 [[word]]
 name = "Embers"
 only = ["embers"]
 kind = "Gate"
-text = "A gate that has run out of gatefire. The Vesperate's own reserve keeps some traffic moving, and large ships wait their turn."
+text = "A gate that has run out of gatefire. The way through has shut, but for coals round the rim. The Vesperate's own reserve keeps some traffic moving, and large ships wait their turn."
 
 [[word]]
 name = "The Rite"
