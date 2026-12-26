@@ -23,6 +23,7 @@ function copy_game_files {
         --exclude='script/jit/dis_mips*' \
         --exclude='script/jit/dis_ppc.lua' \
         --exclude='res/images/meridian_icon.*' \
+        --exclude='res/tex2d/item/[0-9]*.png' \
         res script engine/lib/phx/script | tar -xf - -C "${destination}"
 }
 
