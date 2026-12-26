@@ -41,6 +41,15 @@ end
 ---@return number
 local function length(x, y, z) return math.sqrt(x * x + y * y + z * z) end
 
+---@param dock StationDock
+---@param position NpcPoint|Position
+function Convoy:redirectTo(dock, position)
+    self.dock = dock
+    self.to.dock = dock
+    self.to.gate = nil
+    self.to.position = position
+end
+
 ---@param npc NpcRecord
 ---@param ctx NpcSystem
 ---@param dt number
@@ -50,6 +59,18 @@ function Convoy:onUpdate(npc, ctx, dt)
     if not c or ConvoyLifecycle.isTerminal(c) then
         self:finish(npc)
         return
+    end
+    local targetDock = self.to.dock
+    if targetDock then
+        local StationSieges = require("Modules.NPC.StationSieges")
+        local lost = (targetDock.key and StationSieges.isLost(targetDock.key))
+            or not targetDock.entity
+            or not targetDock.entity:isValid()
+        if lost then
+            ConvoyLifecycle.transition(c, ConvoyLifecycleState.Abandoned, "destination station lost")
+            self:finish(npc)
+            return
+        end
     end
     local v = npc.pilot.velocity
     v.x, v.y, v.z = 0, 0, 0

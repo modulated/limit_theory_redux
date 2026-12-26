@@ -187,6 +187,7 @@ local CONTRACT_TRANSITIONS = {
     },
     [ContractLifecycleState.Ready] = {
         [ContractLifecycleState.Completed] = true,
+        [ContractLifecycleState.Void]      = true,
     },
     [ContractLifecycleState.Completed] = {},
     [ContractLifecycleState.Failed]    = {},
@@ -218,6 +219,7 @@ local function createContractLifecycle(k, initial)
             or to == ContractLifecycleState.Failed
             or to == ContractLifecycleState.Expired
             or to == ContractLifecycleState.Void then
+            if to == ContractLifecycleState.Void then k.ready = nil end
             k.expiresAt = nil
         end
     end)
@@ -1353,6 +1355,13 @@ function ContractBoard:offerValid(game, dock, offer)
     local now = game.simTime or 0
     if now - (offer.postedAt or now) > cfg().refresh then return false end
     if not dock.entity or not dock.entity:isValid() then return false end
+    local StationSieges = require("Modules.NPC.StationSieges")
+    if dock.key and StationSieges.isLost(dock.key) then return false end
+    if offer.destKey and StationSieges.isLost(offer.destKey) then return false end
+    if offer.escortTo and offer.escortTo.kind == "station" and offer.escortTo.key
+        and StationSieges.isLost(offer.escortTo.key) then
+        return false
+    end
     if (offer.kind == "raid" or offer.kind == "hit") and isHideoutTrucedWithLocal(game, dock) then
         return false
     end
@@ -2123,6 +2132,141 @@ function ContractBoard:leaveSystem(game)
         end
     end
     return out
+end
+
+---@class (exact) ContractStationLostResult
+---@field moved integer
+---@field voided integer
+---@field escortsMoved integer
+---@field escortsVoided integer
+
+--- Clean up boards, offers, active contracts, and escorts when a station falls.
+--- Reassigns only to a faction-aligned NPC refuge without collapsing carrying
+--- contracts onto their own origin; voids everything else with collateral refunds.
+---@param game Meridian|nil
+---@param dock StationDock
+---@param refugeDock StationDock|nil
+---@return ContractStationLostResult
+function ContractBoard:onStationLost(game, dock, refugeDock)
+    local PlayerStations = require("Modules.Economy.Managers.PlayerStations")
+    local StationSieges = require("Modules.NPC.StationSieges")
+    local key = dock.key
+    ---@type ContractStationLostResult
+    local result = { moved = 0, voided = 0, escortsMoved = 0, escortsVoided = 0 }
+    if not key then return result end
+
+    -- Clear the fallen station's boards and prune offers on other boards targeting it
+    self.boards[key] = nil
+    self.boards[key .. ":survey"] = nil
+    for _, board in pairs(self.boards) do
+        if board and board.offers then
+            for i = #board.offers, 1, -1 do
+                local o = board.offers[i]
+                if o.destKey == key
+                    or (o.escortTo and o.escortTo.kind == "station" and o.escortTo.key == key) then
+                    table.remove(board.offers, i)
+                end
+            end
+        end
+    end
+
+    local dockPirate = (dock.hideout == true) or Factions.isPirate(dock.faction)
+    ---@type StationDock|nil
+    local validRefuge = nil
+    if refugeDock and refugeDock ~= dock
+        and not refugeDock.outpost
+        and not PlayerStations.isOwnedKey(refugeDock.key)
+        and not StationSieges.isLost(refugeDock.key)
+        and refugeDock.entity and refugeDock.entity:isValid() then
+        local refugePirate = (refugeDock.hideout == true) or Factions.isPirate(refugeDock.faction)
+        if refugePirate == dockPirate then
+            validRefuge = refugeDock
+        end
+    end
+
+    for i = #self.contracts, 1, -1 do
+        local k = self.contracts[i]
+        local touchesIssuer = k.issuerKey == key
+        local touchesDest = k.destKey == key
+        local touchesEscortDest = k.kind == "escort"
+            and ContractBoard.isActive(k)
+            and k.escortTo ~= nil
+            and k.escortTo.kind == "station"
+            and k.escortTo.key == key
+
+        if touchesIssuer or touchesDest or touchesEscortDest then
+            local canReassign = validRefuge ~= nil
+            if canReassign and validRefuge then
+                local refugePirate = (validRefuge.hideout == true) or Factions.isPirate(validRefuge.faction)
+                if touchesIssuer and k.issuerFaction ~= nil
+                    and Factions.isPirate(k.issuerFaction) ~= refugePirate then
+                    canReassign = false
+                end
+                if canReassign and ContractBoard.carries(k.kind) then
+                    local nextIssuer = touchesIssuer and validRefuge.key or k.issuerKey
+                    local nextDest = touchesDest and validRefuge.key or k.destKey
+                    if nextIssuer ~= nil and nextIssuer == nextDest then
+                        canReassign = false
+                    end
+                end
+            end
+
+            if canReassign and validRefuge then
+                if touchesIssuer then
+                    k.issuerKey = validRefuge.key
+                    k.issuerLabel = validRefuge.label
+                    if validRefuge.faction then k.issuerFaction = validRefuge.faction end
+                end
+                if touchesDest then
+                    k.destKey = validRefuge.key
+                    k.destLabel = validRefuge.label
+                end
+                if touchesEscortDest and k.escortTo then
+                    k.escortTo.key = validRefuge.key
+                    k.escortTo.label = validRefuge.label
+                    k.escortTo.position = validRefuge.position
+                    local record = k.record
+                    local actions = record and record.pilot and record.pilot.actions
+                    if actions then
+                        local dockPos = (game and game.npcs and game.npcs.dockingPoint)
+                            and game.npcs:dockingPoint(validRefuge)
+                            or validRefuge.position
+                        for _, action in ipairs(actions) do
+                            if action.redirectTo then
+                                action:redirectTo(validRefuge, dockPos)
+                            end
+                        end
+                    end
+                end
+                if k.kind == "escort" then
+                    result.escortsMoved = result.escortsMoved + 1
+                else
+                    result.moved = result.moved + 1
+                end
+            else
+                local fsm = ensureContractLifecycle(k)
+                fsm:to(ContractLifecycleState.Void, "station lost")
+                k.ready = nil
+                k.expiresAt = nil
+                table.remove(self.contracts, i)
+                if ContractBoard.carries(k.kind) and (k.collateral or 0) > 0 then
+                    PlayerWallet:add(k.collateral, KIND_NAMES[k.kind] .. " deposit refund")
+                end
+                if k.kind == "escort" and k.record and k.record.convoy then
+                    ConvoyLifecycle.transition(k.record.convoy, ConvoyLifecycleState.Abandoned, "destination station lost")
+                end
+                ContractBoard.releaseConvoy(k)
+                k.record = nil
+                if k.kind == "escort" then
+                    result.escortsVoided = result.escortsVoided + 1
+                else
+                    result.voided = result.voided + 1
+                end
+            end
+        end
+    end
+
+    return result
 end
 
 ------------------------------------------------------------------------------
