@@ -10,34 +10,15 @@ statements at the function's own scope (ignoring bare `return` statements and
 returns inside nested inner functions), and flags any function whose doc block
 omits `---@return`, `---@type fun(...)`, and `---@overload fun(...)`.
 
-Existing occurrences are tracked per file in `missing_returns.json` as a
-downward-only ratchet: a file may not gain any, an unlisted file may have none,
-and a file whose count drops must have its baseline lowered with
-`python3 tools/ci/lua_check.py --update-missing-returns-baseline`.
+Every finding is enforced strictly with zero allowance.
 """
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from pathlib import Path
 
-from _lua_ratchet import (
-    RatchetResult,
-    count_by_file,
-    load_baseline as _load_baseline,
-    ratchet,
-    write_baseline as _write_baseline,
-)
 import untyped_params
-
-BASELINE_PATH = Path(__file__).resolve().parent / "missing_returns.json"
-_BASELINE_COMMENT = (
-    "Value-returning named Lua functions without `---@return` per file, from before the rule "
-    "(tools/ci/missing_returns.py). Counts only go down: add `---@return` (or `---@type fun(...)` / "
-    "`---@overload fun(...)`) to value-returning functions, then run "
-    "python3 tools/ci/lua_check.py --update-missing-returns-baseline"
-)
 
 _RETURN_DOC_RE = re.compile(r"^---@return\s+\S")
 _BLOCK_OPENERS = frozenset(("if", "do", "repeat"))
@@ -137,21 +118,7 @@ def scan(text: str) -> list[MissingReturn]:
     return found
 
 
-def load_baseline(path: Path = BASELINE_PATH) -> dict[str, int]:
-    return _load_baseline(path)
-
-
-def write_baseline(counts: dict[str, int], path: Path = BASELINE_PATH) -> None:
-    _write_baseline(counts, path, _BASELINE_COMMENT)
-
-
 __all__ = [
-    "BASELINE_PATH",
     "MissingReturn",
-    "RatchetResult",
-    "count_by_file",
-    "load_baseline",
-    "ratchet",
     "scan",
-    "write_baseline",
 ]

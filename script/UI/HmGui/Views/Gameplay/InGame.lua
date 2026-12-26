@@ -48,10 +48,12 @@ local hud = {
 
 -- A map (2D system or galaxy) is open: it sits under the UI (Meridian), and the
 -- HUD hides from it while its HmGui overlay panels and confirmation dialogs sit over it
+---@return boolean
 local function mapOpen()
     return Meridian ~= nil and Meridian:isMapOpen()
 end
 
+---@return boolean
 local function hudVisible()
     return InGame.hudShown and InGame.player ~= nil and not mapOpen()
 end
