@@ -19,6 +19,7 @@ local Repeat = Subclass("NpcRepeat", Action,
     self.name = name or "Working"
 end)
 
+---@return string
 function Repeat:getName() return self.name end
 
 ---@param npc NpcRecord

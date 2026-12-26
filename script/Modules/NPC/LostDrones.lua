@@ -10,6 +10,7 @@ local PlayerForces = require("Modules.Economy.Managers.PlayerForces")
 --- A module's drones are left when the ship jumps with them out of reach. An
 --- Assault Drone told to stay in a system without its home waits there too
 --- (PlayerForces has it until it turns).
+---@return { reach: number, turns: number, nearRift: number, rift: number, wakes: number, strike: number, pickUp: number }
 local function cfg() return Config.game.lostDrones end
 
 ---@class (exact) LostDroneSave

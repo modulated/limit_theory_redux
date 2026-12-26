@@ -122,6 +122,7 @@ end
 -- NpcSystem:isFighting looks for this on the stack
 Attack.isAttack = true
 
+---@return string
 function Attack:getName() return "Attacking" end
 
 --- Pick an NPC's preferred combat orbit radius (in GU) and whether it kites

@@ -25,6 +25,7 @@ local Convoy = Subclass("NpcConvoy", Action,
     self.to = to -- { position, dock = place|nil, gate = place|nil }
 end)
 
+---@return string
 function Convoy:getName()
     local c = self.convoy
     if not c then return "Under escort" end

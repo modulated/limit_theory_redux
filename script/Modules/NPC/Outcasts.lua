@@ -66,6 +66,7 @@ local GONE = {
     oathless = "The Oathless has crossed out.",
 }
 
+---@return ConfigGameOutcasts
 local function cfg() return Config.game.outcasts end
 
 ---@param game Meridian

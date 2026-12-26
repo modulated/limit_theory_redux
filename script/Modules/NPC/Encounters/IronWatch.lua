@@ -34,6 +34,7 @@ local WORDS = {
     "\"Hadder vaen isk orrim? Noor tesk. Noor tesk.\"",
 }
 
+---@return { from: integer, chance: number, distance: number[], guns: integer, ring: number, ships: integer, round: number, near: number, patience: integer, chase: number }
 local function cfg() return Config.game.encounters.ironWatch end
 
 ---@param id integer

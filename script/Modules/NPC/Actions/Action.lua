@@ -25,6 +25,7 @@
 ---@field dock? StationDock the station it is about to dock at
 local Action = Class("NpcAction")
 
+---@return string
 function Action:getName() return "Busy" end
 function Action:onStart(_npc, _ctx) end
 function Action:onUpdate(_npc, _ctx, _dt) end

@@ -119,6 +119,7 @@ local DeliverCargo = Subclass("PlayerDeliverCargo", Action,
     function(self, label)
     self.label = label or "Unloading cargo"
 end)
+---@return string
 function DeliverCargo:getName() return self.label end
 ---@param npc NpcRecord
 ---@param ctx NpcSystem
@@ -200,6 +201,7 @@ local CollectHarvest = Subclass("PlayerCollectHarvest", Action,
     self.itemName = itemName
     self.units = units
 end)
+---@return string
 function CollectHarvest:getName() return "Securing haul" end
 ---@param npc NpcRecord
 ---@param _ctx NpcSystem
@@ -235,6 +237,7 @@ local BuySupply = Subclass("PlayerBuySupply", Action,
     self.qty = qty
     self.itemName = itemName
 end)
+---@return string
 function BuySupply:getName() return "Buying supplies" end
 ---@param npc NpcRecord
 ---@param ctx NpcSystem
@@ -279,6 +282,7 @@ end
 --- Hired trader deposits purchased factory inputs into home hangar.
 ---@class (exact) PlayerDepositSupply: NpcAction
 local DepositSupply = Subclass("PlayerDepositSupply", Action)
+---@return string
 function DepositSupply:getName() return "Stocking storage" end
 ---@param npc NpcRecord
 ---@param ctx NpcSystem
@@ -342,6 +346,7 @@ local TradeLoad = Subclass("PlayerTradeLoad", Action,
     self.itemName = itemName
     self.srcLedger = srcLedger
 end)
+---@return string
 function TradeLoad:getName() return "Loading trade cargo" end
 ---@param npc NpcRecord
 ---@param _ctx NpcSystem
@@ -396,6 +401,7 @@ local TradeDeliver = Subclass("PlayerTradeDeliver", Action,
     self.dstLedger = dstLedger
     self.sellPrice = sellPrice
 end)
+---@return string
 function TradeDeliver:getName() return "Selling trade cargo" end
 ---@param npc NpcRecord
 ---@param ctx NpcSystem
@@ -449,6 +455,7 @@ local CrewShift = Subclass("PlayerCrewShift", Action,
     self.seconds = seconds
     self.left = seconds
 end)
+---@return string
 function CrewShift:getName() return "Working station shift" end
 ---@param npc NpcRecord
 ---@param ctx NpcSystem

@@ -17,6 +17,7 @@ local Pillage = Subclass("NpcPillage", Action,
     self.dock = dock -- the hideout's place
 end)
 
+---@return string
 function Pillage:getName() return "Hauling plunder" end
 
 --- Docked at the hideout: the plunder goes to the fence, the money into the
@@ -27,6 +28,7 @@ local UnloadPlunder = Subclass("NpcUnloadPlunder", Action,
     ---@param self NpcUnloadPlunder
     ---@param dock StationDock
     function(self, dock) self.dock = dock end)
+---@return string
 function UnloadPlunder:getName() return "Unloading plunder" end
 ---@param npc NpcRecord
 ---@param _ctx NpcSystem

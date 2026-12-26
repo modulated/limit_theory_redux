@@ -22,6 +22,7 @@ local Shift = Subclass("NpcShift", Action,
     self.left = seconds
 end)
 
+---@return string
 function Shift:getName() return "On shift" end
 
 ---@param _npc NpcRecord

@@ -111,6 +111,7 @@ local GAUNT_SEES = { large = true, capital = true }
 
 local LOOK_EVERY = 3 -- seconds between looks for prey
 
+---@return ConfigGameRiftEntities
 local function cfg() return Config.game.riftEntities end
 
 ---@param game Meridian

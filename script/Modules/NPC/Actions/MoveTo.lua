@@ -19,6 +19,7 @@ local MoveTo = Subclass("NpcMoveTo", Action,
     self.speedFactor = speedFactor
 end)
 
+---@return string
 function MoveTo:getName() return self.name end
 
 ---@param npc NpcRecord

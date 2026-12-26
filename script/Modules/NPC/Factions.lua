@@ -90,6 +90,7 @@ function Factions.polities()
 end
 
 --- Reputation, required late (it requires Factions).
+---@return Reputation
 function Factions.reputation()
     return require("Modules.NPC.Reputation")
 end

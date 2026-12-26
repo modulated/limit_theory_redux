@@ -11,6 +11,7 @@ local LeaveSystem = Subclass("NpcLeaveSystem", Action,
     self.gate = gate -- a JumpGatePlacement
 end)
 
+---@return string
 function LeaveSystem:getName()
     return "Leaving for " .. self.gate.destination.name
 end

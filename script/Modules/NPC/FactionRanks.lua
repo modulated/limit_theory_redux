@@ -36,6 +36,7 @@ local FactionRanks = {
     listeners = {},
 }
 
+---@return ConfigGameFactionGear
 local function cfg() return Config.game.factionGear end
 
 --- A new game.
