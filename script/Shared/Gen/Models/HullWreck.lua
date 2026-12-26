@@ -7,6 +7,8 @@ local MeshBuilder = require("Shared.Gen.Models.MeshBuilder")
 ---@class (exact) HullWreck
 ---@field build fun(parts: MeshWithMaterial[], seed: GameSeed, size: number|nil): MeshWithMaterial[]
 ---@field of fun(parts: MeshWithMaterial[], seed: GameSeed): MeshWithMaterial[]
+---@field prepare fun(parts: MeshWithMaterial[])
+---@field work fun(ms: number)
 local HullWreck = {}
 
 -- All in hull lengths
@@ -58,6 +60,34 @@ local sin, cos, sqrt, abs, max, min = math.sin, math.cos, math.sqrt, math.abs, m
 ---@field dy number
 ---@field dz number
 
+-- A wreck takes some 40 ms to make, so one likely to be wanted is made a
+-- little each frame beforehand (`prepare`, `work`): the making stops where
+-- it calls `breathe` once the frame's share of time is up.
+---@type TimeStamp|nil
+local started = nil
+---@type number
+local allowed = 0
+local STRIDE = 24 -- triangles between looks at the clock
+local strides = 0
+-- (what calls it also runs at once, outside any thread, and then never gets here)
+---@type fun()
+local pause = coroutine.yield
+
+--- Stop till the next frame (only while made ahead).
+local function rest()
+    if started then pause() end
+end
+
+--- Stop till the next frame once this one's share is up.
+local function breathe()
+    if not started then return end
+    strides = strides + 1
+    if strides >= STRIDE then
+        strides = 0
+        if started:getElapsedMs() >= allowed then pause() end
+    end
+end
+
 ---@param mesh Mesh
 ---@return WreckTriangle[]
 local function trianglesOf(mesh)
@@ -66,6 +96,7 @@ local function trianglesOf(mesh)
     for i = 0, mesh:getVertexCount() - 1 do
         local v = mesh:getVertex(i)
         corners[i] = { x = v.px, y = v.py, z = v.pz, nx = v.nx, ny = v.ny, nz = v.nz, u = v.uvx, v = v.uvy }
+        breathe()
     end
     ---@type WreckTriangle[]
     local out = {}
@@ -114,6 +145,7 @@ local function facet(tris, edge, breakAt, burnt)
     ---@type WreckTriangle[]
     local stack = tris
     while #stack > 0 do
+        breathe()
         ---@type WreckTriangle|nil
         local t = table.remove(stack)
         if not t then break end
@@ -299,6 +331,7 @@ function HullWreck.build(parts, seed, size)
         if kind ~= Materials.DriveGlow and kind ~= Materials.StationWindow and kind ~= Materials.DebugColor and kind ~= Materials.Beacon then
             local mesh = Mesh.Create()
             for _, t in ipairs(facet(tris[i], len * FACET, breakAt, len * SCORCH)) do
+                breathe()
                 local a, b, c = t.a, t.b, t.c
                 local at, near = breakAt((a.x + b.x + c.x) / 3, (a.y + b.y + c.y) / 3, (a.z + b.z + c.z) / 3)
                 -- Beside a break some of the plating has gone too
@@ -420,33 +453,118 @@ function HullWreck.build(parts, seed, size)
     out[#out + 1] = { mesh = shards, material = hullPart.material }
     out[#out + 1] = { mesh = inside, material = MeshBuilder.trimMaterial("01", { 0.16, 0.15, 0.15, 0.5 }) }
     out[#out + 1] = { mesh = ember, material = MeshBuilder.emissiveMaterial(0.95, 0.36, 0.10) }
-    return MeshBuilder.assemble(out)
+    -- One at a time: the form each has far off is a step of its own
+    ---@type MeshWithMaterial[]
+    local wreck = {}
+    for _, part in ipairs(out) do
+        rest()
+        for _, built in ipairs(MeshBuilder.assemble({ part })) do wreck[#wreck + 1] = built end
+    end
+    return wreck
 end
 
 -- How many ways each hull breaks up
 local WAYS = 3
 
---- Wrecks made, by the hull part list they are of: ships share their hull's
---- list, so its wrecks go when the last ship and the cache let go of it.
----@type table<MeshWithMaterial[], table<integer, MeshWithMaterial[]>>
+--- Wrecks made, by the hull they are of (the first of a ship's parts, which
+--- the ships of a model share, and which stays when its doors move): they go
+--- when the last ship and the cache let go of it.
+---@type table<MeshWithMaterial, table<integer, MeshWithMaterial[]>>
 local made = setmetatable({}, { __mode = "k" })
 
+---@class (exact) WreckJob
+---@field hull MeshWithMaterial
+---@field way integer
+---@field thread thread
+
+--- The wrecks being made ahead, the first of them now.
+---@type WreckJob[]
+local jobs = {}
+
+---@param hull MeshWithMaterial
+---@return table<integer, MeshWithMaterial[]>
+local function waysOf(hull)
+    local ways = made[hull]
+    if not ways then
+        ways = {}
+        made[hull] = ways
+    end
+    return ways
+end
+
+---@param hull MeshWithMaterial
+---@return integer|nil spot its job's, in `jobs`
+local function jobOf(hull)
+    for i, job in ipairs(jobs) do
+        if job.hull == hull then return i end
+    end
+    return nil
+end
+
+---@param parts MeshWithMaterial[]
+---@param hull MeshWithMaterial
+---@param way integer
+local function queue(parts, hull, way)
+    jobs[#jobs + 1] = {
+        hull = hull,
+        way = way,
+        ---@async
+        thread = coroutine.create(function() waysOf(hull)[way] = HullWreck.build(parts, way * 7919) end),
+    }
+end
+
+--- Carry the job at a place on, until its time is up or, given none, its end.
+---@param spot integer
+---@param ms number|nil
+local function carryOn(spot, ms)
+    local job = jobs[spot]
+    if not job then return end
+    started, allowed = ms and TimeStamp.Now() or nil, ms or 0
+    local ok, err = coroutine.resume(job.thread)
+    started = nil
+    if not ok or coroutine.status(job.thread) == "dead" then table.remove(jobs, spot) end
+    if not ok then
+        waysOf(job.hull) -- not tried again until the wreck is wanted
+        error(debug.traceback(job.thread, tostring(err)), 0)
+    end
+end
+
+--- Have a wreck of this hull ready, or on its way (`work`).
+---@param parts MeshWithMaterial[]
+function HullWreck.prepare(parts)
+    local hull = parts[1]
+    if hull and not made[hull] and not jobOf(hull) then queue(parts, hull, 1) end
+end
+
+--- Spend up to this long on the wrecks being made ahead: once a frame.
+---@param ms number
+function HullWreck.work(ms)
+    if #jobs > 0 then carryOn(1, ms) end
+end
+
 --- A ship's wreck, one of the few ways its hull breaks up, made once each.
+--- One that is ready is given before the seed's own, which is then made for
+--- the next ship lost.
 ---@param parts MeshWithMaterial[]
 ---@param seed GameSeed
 ---@return MeshWithMaterial[]
 function HullWreck.of(parts, seed)
-    local ways = made[parts]
-    if not ways then
-        ways = {}
-        made[parts] = ways
-    end
+    local hull = parts[1]
+    if not hull then return {} end
+    -- (one begun is finished: quicker than another)
+    local spot = jobOf(hull)
+    if spot and not made[hull] then carryOn(spot) end
+    local ways = waysOf(hull)
     local way = math.floor(tonumber(seed) or 0) % WAYS + 1
     local wreck = ways[way]
-    if not wreck then
-        wreck = HullWreck.build(parts, way * 7919)
-        ways[way] = wreck
+    if wreck then return wreck end
+    local _, ready = next(ways)
+    if ready then
+        if not jobOf(hull) then queue(parts, hull, way) end
+        return ready
     end
+    wreck = HullWreck.build(parts, way * 7919)
+    ways[way] = wreck
     return wreck
 end
 
