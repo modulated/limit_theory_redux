@@ -50,7 +50,7 @@ local BRACE_COOLDOWN_MAX = 24.0
 -- feel dynamic without stalling fights.
 local NPC_ABILITIES = {
     shieldBoost = {
-        displayName = "Shield Booster",
+        displayName = "Bulwark Aegis Projector",
         ability = { key = "shieldBoost", cooldown = 26, duration = 0, magnitude = 0.32 },
     },
     chaff = {
