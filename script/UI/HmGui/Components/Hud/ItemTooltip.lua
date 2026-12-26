@@ -202,39 +202,7 @@ function ItemTooltip.renderTextWithLinks(text, fontName, size, baseColor)
     Gui:endContainer()
 end
 
---- `text` broken into lines no wider than `maxW` (at spaces; a word wider
---- than a line is cut), at most `maxLines` of them, the last one ending in
---- an ellipsis when there was more.
----@param text string|nil
----@param font Font
----@param maxW number
----@param maxLines? integer
----@return string[]
-local function wrapText(text, font, maxW, maxLines)
-    ---@type string[]
-    local lines = {}
-    local cur = { line = "" }
-    for word in tostring(text or ""):gmatch("%S+") do
-        local candidate = cur.line == "" and word or (cur.line .. " " .. word)
-        if TooltipFrame.textWidth(font, candidate) <= maxW then
-            cur.line = candidate
-        else
-            if cur.line ~= "" then lines[#lines + 1] = cur.line end
-            cur.line = E.truncate(word, font, maxW)
-        end
-    end
-    if cur.line ~= "" then lines[#lines + 1] = cur.line end
-    if maxLines and #lines > maxLines then
-        ---@type string[]
-        local kept = {}
-        for i = 1, maxLines do kept[i] = lines[i] end
-        -- The next line's first word didn't fit after this one, so this
-        -- always cuts, and ends in the ellipsis
-        kept[maxLines] = E.truncate(kept[maxLines] .. " " .. lines[maxLines + 1], font, maxW)
-        lines = kept
-    end
-    return lines
-end
+local wrapText = TooltipFrame.wrapText
 
 local NAME_WEIGHT, NAME_SIZE   = "medium", 15
 local TAG_WEIGHT, TAG_SIZE     = "medium", 12

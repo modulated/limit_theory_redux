@@ -107,7 +107,7 @@ local function openMenu(game, slot)
             for other = 1, ActionBar.slots() do
                 local there = game:groupInSlot(other)
                 if there and there ~= group then
-                    items[#items + 1] = { label = string.format("Fire together with slot %d", other),
+                    items[#items + 1] = { label = string.format("Group with key %s", WeaponsPanel.slotKey(other)),
                         run = function() game:stackGroups(group, there) end }
                 end
             end
@@ -117,11 +117,11 @@ local function openMenu(game, slot)
                 for _, gun in ipairs(status.guns) do
                     if not listed[gun.name] then
                         listed[gun.name] = true
-                        items[#items + 1] = { label = "Take out one " .. gun.name,
+                        items[#items + 1] = { label = "Remove one " .. gun.name,
                             run = function() game:moveGun(gun.mountId, nil) end }
                     end
                 end
-                items[#items + 1] = { label = "A slot for each gun", run = function() game:splitGroup(group) end }
+                items[#items + 1] = { label = "Split into separate slots", run = function() game:splitGroup(group) end }
             end
         elseif info then
             items[1] = { label = info.active and "Stop" or "Start", enabled = info.active or info.ready,
@@ -146,7 +146,9 @@ local function handlePress(game, hovered)
     local pos = mouse:position()
     if hovered and not ContextMenu.isOpen() then
         if mouse:isPressed(MouseControl.Right) then
-            openMenu(game, hovered)
+            if not game:slotJam(hovered) then
+                openMenu(game, hovered)
+            end
         elseif mouse:isPressed(MouseControl.Left) then
             local shift = Input:isDown(Button.KeyboardShiftLeft) or Input:isDown(Button.KeyboardShiftRight)
             press = { slot = hovered, join = shift, x = pos.x, y = pos.y, dragging = false }
@@ -174,7 +176,7 @@ end
 ---@param info ActionSlotState
 ---@return string
 local function stateOf(info)
-    local left = info.remaining > 0.05 and string.format(" · %.0f s", math.ceil(info.remaining)) or ""
+    local left = info.remaining > 0.05 and string.format(" · %.0fs", math.ceil(info.remaining)) or ""
     if info.active then return "Running" .. left end
     return info.ready and "Ready" or "Recharging" .. left
 end
@@ -184,9 +186,13 @@ end
 ---@param info ActionSlotState
 ---@return HudSlotTooltipSpec
 local function buildTooltipSpec(index, info)
-    local use = info.active and "stop" or "start"
+    ---@type string
+    local actionHint
     if info.active and info.kind == "module" and not AbilitySystem:canEnd((info.icon:gsub("^ability_", ""))) then
-        use = "runs out by itself"
+        actionHint = "Runs until duration ends"
+    else
+        local use = info.active and "stop" or "start"
+        actionHint = string.format("Click or %s: %s", WeaponsPanel.slotKey(index), use)
     end
     return {
         key = "slot:" .. tostring(index),
@@ -194,7 +200,7 @@ local function buildTooltipSpec(index, info)
         meta = stateOf(info),
         metaColor = info.active and C.teal or C.sub,
         hints = {
-            string.format("Click or %s: %s", WeaponsPanel.slotKey(index), use),
+            actionHint,
             "Drag: move  ·  Right click: more",
         },
     }
@@ -236,7 +242,7 @@ local function drawSlot(index, info, highlight, slotSize, width, scale)
         iconTex = HotbarMark.texture(info.icon, info.kind)
         iconColor = E.alpha(color, seconds and 0.45 or 1)
         if seconds then
-            readout = string.format("%.0f", math.ceil(info.remaining))
+            readout = string.format("%.0fs", math.ceil(info.remaining))
         elseif info.active and info.kind == "module" and info.remaining > 0.05 then
             readout = string.format("%.0fs", math.ceil(info.remaining))
         end
@@ -268,17 +274,20 @@ end
 --- A slot something is jamming: closed, crossed off by a word, with the
 --- seconds left of it.
 ---@param index integer
+---@param title string
 ---@param iconTex Tex2D|nil
 ---@param left number seconds
 ---@param slotSize number
 ---@param width number
 ---@param scale number
 ---@return boolean
-local function drawJammed(index, iconTex, left, slotSize, width, scale)
+local function drawJammed(index, title, iconTex, left, slotSize, width, scale)
+    local secs = math.ceil(left)
     return HudSlot.draw({
         size = slotSize,
         width = width,
         scale = scale,
+        showHover = false,
         frameColor = C.hostile,
         frameFill = 1,
         frameThickness = 2.6,
@@ -287,11 +296,20 @@ local function drawJammed(index, iconTex, left, slotSize, width, scale)
         key = WeaponsPanel.slotKey(index),
         keyTextColor = C.dim,
         keyBorderColor = C.hostile,
-        readout = string.format("%.0fs", math.ceil(left)),
+        readout = string.format("%.0fs", secs),
         readoutColor = C.hostile,
         readoutBold = true,
         line = "Jammed",
         lineColor = C.hostile,
+        tooltip = (not press) and {
+            key = "jammed:" .. tostring(index),
+            title = title,
+            meta = string.format("Jammed · %.0fs", secs),
+            metaColor = C.hostile,
+            hints = {
+                "Slot is jammed and cannot be activated until it clears.",
+            },
+        } or nil,
     })
 end
 
@@ -364,8 +382,12 @@ function ActionBarPanel.render()
         local jam = game:slotJam(i)
         if jam then
             info = not status and game:actionSlot(i) or nil
-            on = drawJammed(i, status and WeaponsPanel.icon(status.lead.classKey)
-                or info and HotbarMark.texture(info.icon, info.kind) or nil, jam, slotSize, column, s)
+            local title = status and WeaponsPanel.contents(status.guns)
+                or (info and info.name)
+                or ("Slot " .. WeaponsPanel.slotKey(i))
+            local iconTex = status and WeaponsPanel.icon(status.lead.classKey)
+                or (info and HotbarMark.texture(info.icon, info.kind)) or nil
+            on = drawJammed(i, title, iconTex, jam, slotSize, column, s)
         elseif status then
             on = WeaponsPanel.drawGroup(status, i, slotSize, column, s, target, press ~= nil)
         else

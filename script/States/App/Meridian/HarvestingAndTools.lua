@@ -2374,13 +2374,16 @@ end
 function Meridian:useAction(index)
     local ship = PlayerFleet:active()
     local ref = ship and ActionBar.of(ship)[index]
+    local binding = D.GeneralActions and D.GeneralActions["Module" .. index]
+    local keyLabel = (binding and require("Input.ControlsHelp").keyOf(binding)) or tostring(index)
     if not ref then
-        self:notify(string.format("Slot %d of the action bar is empty.", index), { 0.7, 0.7, 0.7 })
+        self:notify(string.format("Slot %s of the action bar is empty.", keyLabel), { 0.7, 0.7, 0.7 })
         return
     end
     local jam = self:slotJam(index)
     if jam then
-        self:notify(string.format("Slot %d is jammed for %d seconds.", index, math.ceil(jam)), { 1.0, 0.45, 0.35 })
+        self:notify(string.format("Slot %s is jammed for %s.", keyLabel, Copy.durationSeconds(math.ceil(jam))),
+            { 1.0, 0.45, 0.35 })
         require("Shared.Audio.Sfx").play("ui_error", 0.6)
         return
     end
